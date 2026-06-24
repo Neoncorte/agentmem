@@ -1,0 +1,120 @@
+---
+description: agentmem library architecture, Neo4j conventions, and Python coding patterns
+globs: agentmem/**
+alwaysApply: false
+---
+
+# Coding Guidelines
+
+## Stack
+
+- Python 3.12+, **async** (`asyncio`)
+- **Neo4j** 5.26+ — sole graph store (no FalkorDB, Kuzu, etc.)
+- **Pydantic v2** — models, structured LLM output, API types
+- OpenAI-compatible clients for LLM and embeddings (transport layer only)
+- Package manager: **`uv`**
+
+```bash
+uv add <package-name>
+uv add --dev <package-name>
+```
+
+## General Coding Standards
+
+- All code comments, docstrings, and error messages must be in **English**
+- Avoid obvious comments; add comments only for non-obvious logic
+- Before implementing, examine similar existing code and follow established patterns
+- Use Python enums for fixed value sets: `class SourceType(str, Enum): FILE = "file"`
+- Prefer **Pydantic** models for API boundaries, extraction schemas, and DTOs
+- All imports at file top; inside functions only for circular deps (comment why)
+
+## Package Structure
+
+Organize by pipeline stage and concern, not by HTTP layer:
+
+```
+agentmem/
+  api/           # KnowledgeBase public facade
+  models/        # Document, Chunk, Entity, Fact, SearchFilters, IngestReport, errors
+  graph/         # Neo4j driver wrapper, schema bootstrap, Cypher queries
+  pipeline/      # chunking, normalize, extract, validate, resolve, temporal, persist
+  search/        # hybrid retrieval, RRF, cutoff, pre-filter
+  clients/       # LLMClient, EmbedderClient (+ replay implementations for tests)
+  config/        # tunable thresholds, prompt_version constants
+```
+
+Public surface: async methods on `KnowledgeBase` (`add_document`, `search`, `get_entity`, …) as defined in spec §9.
+
+## Layering
+
+1. **Models** — immutable-ish Pydantic types; no Neo4j or network I/O
+2. **Graph** — Cypher, transactions, index management; accepts/returns model DTOs
+3. **Pipeline / Search** — business logic orchestrating graph + clients
+4. **API** — thin facade wiring dependencies, tenant guards, ingest lock
+
+**Critical:**
+
+- Graph layer methods accept and return **DTOs / Pydantic models**, not raw driver records
+- Pure functions (validate, fuzzy score, temporal rules, fingerprint) live outside graph layer
+- LLM and embedder are **injected interfaces**; production uses live clients, tests use replay clients
+
+## Neo4j Conventions
+
+- Schema and index changes via versioned migrations/scripts in `agentmem/graph/` (or `migrations/neo4j/`), never ad-hoc in app code
+- Every `MATCH` / write includes `tenant_id = $tenant_id`
+- Composite indexes start with `tenant_id` (spec §4.3)
+- Use driver transactions for persist steps within a chunk; document-level ingest holds tenant lock for the full pipeline
+- Do not store document body on `Document` — text lives on `Chunk.content` only
+
+## Ingest Pipeline (implement in order)
+
+For each chunk, sequentially:
+
+```
+Extract (LLM) → Validate (deterministic) → Resolve entities → Resolve facts
+  → Temporal check → Persist + embed → next chunk
+```
+
+Respect invariants I1–I9 from the spec. Rejected validation items go to `IngestReport.warnings`, not the graph.
+
+**Resolve zones:** auto-merge (high confidence) → gray zone (cheap LLM batch) → create new (conservative on uncertain/timeout).
+
+**Entity summary:** set on create from extraction; on merge always use LLM summary merge — never string concatenation.
+
+## Search (read path)
+
+- Return **ChunkHit** as primary UI unit; facts/entities are structured supplements
+- Hybrid: BM25 on `Chunk.content` + vector on entity/fact embeddings → RRF → cutoff
+- Pre-filter documents via `SearchFilters` → `allowed_chunk_uuids` before retrieval
+- No cross-encoder, no LLM in query path
+
+## Async & Concurrency
+
+- `KnowledgeBase.add_document`: acquire per-tenant `asyncio.Lock` at start, release in `finally`
+- Concurrent ingest across **different** tenants is allowed; same tenant → `TenantIngestBusyError`
+- Chunks within one document: strictly sequential
+- Search/read operations do not take the ingest lock
+
+## LLM & Embeddings
+
+- Tag prompts with **`prompt_version`**; bump when prompt text changes (invalidates replay fixtures)
+- Structured extraction output via Pydantic JSON schema
+- Cheap-model-first: extraction and merge assist should work on small models; quality from pipeline structure
+
+## Configuration
+
+- Fuzzy thresholds, RRF/cutoff params, chunk token limits: tunable config with conservative v1 defaults from spec
+
+## Errors
+
+Use typed exceptions from spec §9.4:
+
+- `TenantIngestBusyError`, `ValidationError`, `AgentMemError` base
+- Include `tenant_id` (and `active_document_uuid` when known) on ingest conflicts
+
+## What Not to Build (v1 non-goals)
+
+- Saga / `NEXT_EPISODE` between documents, community detection, dialog turn parsing
+- Multimodal, FalkorDB/Kuzu/Neptune drivers, cross-encoder rerank
+- Redis or external lock service for tenant ingest
+- LLM in search/rerank path

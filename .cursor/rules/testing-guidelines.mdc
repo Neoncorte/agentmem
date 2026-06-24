@@ -1,0 +1,73 @@
+---
+description: agentmem pytest layers, record/replay fixtures, and CI policy
+globs: tests/**
+alwaysApply: false
+---
+
+# Testing Guidelines
+
+Authoritative reference: `docs/knowledge-base-testing-principles.md`.
+
+## Test Pyramid
+
+| Layer | Approach |
+|-------|----------|
+| Pure logic (validate, fuzzy, temporal, normalize) | Unit tests, no I/O |
+| LLM + embeddings | **Record/replay fixtures** — never hand-written mocks |
+| Graph I/O | Integration tests with real Neo4j (Docker) |
+| End-to-end | Golden corpus (~10 docs) + replay fixtures |
+
+Write tests for all new features and bug fixes. Aim for high coverage on deterministic code paths.
+
+## pytest Markers
+
+| Marker | Neo4j | LLM/Embeddings | When |
+|--------|-------|----------------|------|
+| *(none)* | no | no | Pure logic unit tests |
+| `@pytest.mark.replay` | optional | replay fixtures | Pipeline stages with recorded model I/O |
+| `@pytest.mark.integration` | yes (Docker) | replay | Persist, search, tenant isolation, ingest lock |
+| `@pytest.mark.golden` | yes (Docker) | replay | ~10 doc corpus, semantic graph assertions |
+
+## Running Tests
+
+```bash
+uv run pytest -m "not integration and not golden"   # pure + replay unit
+uv run pytest -m integration
+AGENTMEM_FIXTURE_MODE=replay uv run pytest -m golden
+
+docker compose -f docker-compose.agentmem-test.yml up -d neo4j   # integration / golden
+```
+
+Run the relevant suite before considering test work complete.
+
+## CI Policy
+
+- `AGENTMEM_FIXTURE_MODE=replay` — no live LLM or embedding API calls
+- Fixture fingerprint miss → test **fails** (not skip)
+- No API keys required on CI
+- conftest must assert `AGENTMEM_FIXTURE_MODE=replay` on CI; reject `record` on CI
+
+## Fixtures
+
+- Store under `tests/fixtures/llm/`, `tests/fixtures/embeddings/`, `tests/fixtures/golden/`
+- Fingerprint fixtures on request content (model, temperature, schema, messages) — not test name
+- Golden expected graph: semantic YAML (`match`, `fact_contains`, `invariants`) — not full Neo4j snapshots
+- Reset Neo4j between suites; use `docker-compose.agentmem-test.yml`
+
+## conftest Responsibilities
+
+- Provide `ReplayLLMClient`, `ReplayEmbedder`, shared fingerprint helper
+- Fixture miss → fail with actionable message (prompt_version, local `record-missing` hint)
+
+## Record / Replay Workflow
+
+Env: `AGENTMEM_FIXTURE_MODE` (`replay` | `record` | `record-missing`).
+
+After prompt, model, or embedder changes: locally run `record-missing`, review fixture diff, commit code + fixtures together.
+
+## Anti-patterns (never use)
+
+- Hand-written `AsyncMock` LLM responses
+- Hash-based fake embedders
+- Live inference in automated tests
+- Silent skip on missing fixtures

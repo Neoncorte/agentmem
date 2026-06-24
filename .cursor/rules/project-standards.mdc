@@ -1,0 +1,84 @@
+---
+description: agentmem project scope, design constraints, and development workflow
+alwaysApply: true
+---
+
+# agentmem Project Standards
+
+## Project Scope
+
+**agentmem** — Python library for incremental document ingestion, entity/fact extraction, and hybrid search on Neo4j. Domain-agnostic; multi-tenant via mandatory `tenant_id`.
+
+Authoritative design docs (when provided or requested):
+
+- `docs/knowledge-base-specification.md` — data model, pipeline, API, invariants I1–I9
+- `docs/knowledge-base-testing-principles.md` — record/replay, golden corpus, CI policy
+
+User task instructions take priority over documentation.
+
+## Repository Layout
+
+| Path | Purpose |
+|------|---------|
+| `agentmem/` | Library source (public `KnowledgeBase` API and internals) |
+| `tests/` | pytest suite, `fixtures/` (LLM, embeddings, golden corpus) |
+| `docs/` | Specification and planning docs |
+| `docs/<FEATURE_NAME>/` | Per-feature `feature-spec.md`, `implementation-spec.md`, `code-review.md` |
+| `code_samples/` | Reference snippets (not production code) |
+
+Package manager: **`uv`**. Never edit `pyproject.toml` directly — use `uv add` / `uv add --dev`.
+
+## Core Design Constraints (from spec)
+
+- **Chunk-first pipeline:** extract → validate → resolve → persist **per chunk**, sequentially; no document-level batch dedup in memory
+- **Multi-tenancy:** every read/write requires `tenant_id`; every Cypher query scopes by `tenant_id`
+- **Tenant ingest lock:** one active `add_document` per `tenant_id` (in-process `asyncio.Lock` in v1)
+- **No LLM on read path:** search uses BM25 + vector + RRF + cutoff only
+- **Provenance:** facts carry `source_chunk_uuids` on `RELATES_TO`; document metadata is not copied onto facts
+- **Explicit source descriptor:** `source_type` + `source_actor` on `Document`; no dialog parsing inside the library
+
+## Documentation
+
+- Do NOT create markdown docs or usage examples unless explicitly requested
+- Update `docs/` only when explicitly requested and after verifying accuracy against implementation
+- Per-feature docs live under `docs/<FEATURE_NAME>/`: `feature-spec.md`, `implementation-spec.md`, `code-review.md` (skills `features-spec`, `implementation-spec`, `code-review`)
+
+## Development Workflow
+
+Follow these stages in order. Do not skip ahead unless the user explicitly requests it.
+
+### 1. Feature spec
+
+Use skill **`features-spec`**. Write requirements to `docs/<FEATURE_NAME>/feature-spec.md` — no implementation details.
+
+Agree the spec with the user. Resolve all open questions before proceeding.
+
+### 2. Implementation spec
+
+Use skill **`implementation-spec`**. Write the technical plan to `docs/<FEATURE_NAME>/implementation-spec.md`, referencing the feature spec in the same folder.
+
+Agree the spec with the user before coding.
+
+### 3. Implementation
+
+Write production code per the implementation spec. Follow **`.cursor/rules/coding-guidelines.mdc`**.
+
+**Do not write tests at this stage.**
+
+### 4. Code review
+
+Run skill **`code-review`** against uncommitted changes; report goes to `docs/<FEATURE_NAME>/code-review.md`.
+
+### 5. Fix review findings
+
+Address code-review comments. Re-review if needed before moving to tests.
+
+### 6. Tests
+
+Write and run tests per the implementation spec. Follow **`.cursor/rules/testing-guidelines.mdc`**.
+
+Iterate until the relevant suites pass. After prompt, model, or embedder changes: locally `record-missing`, review fixture diff, include fixtures with the change.
+
+### 7. Commit / push
+
+Commit only when the user asks. Push only when the user asks.
