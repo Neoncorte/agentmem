@@ -3,3 +3,8 @@
 *.iml
 .env
 code_samples
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/

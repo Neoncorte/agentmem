@@ -1,0 +1,36 @@
+[project]
+name = "agentmem"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Evgeny Tarasenko", email = "tarasenko.evgeny@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "neo4j>=6.2.0",
+    "openai>=2.43.0",
+    "pydantic>=2.13.4",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
+    "testcontainers>=4.14.2",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+norecursedirs = ["code_samples"]
+markers = [
+    "integration: tests requiring Neo4j",
+    "replay: tests using LLM/embedder replay fixtures",
+]
