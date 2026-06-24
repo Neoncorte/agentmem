@@ -91,6 +91,43 @@ async def test_create_fact_with_provenance(knowledge_base, tenant_id):
 
 
 @pytest.mark.integration
+async def test_create_unary_fact_self_loop(knowledge_base, tenant_id):
+    doc = await knowledge_base.create_document(
+        tenant_id,
+        DocumentCreate(content_hash="hash-unary-fact"),
+    )
+    chunk = await knowledge_base.create_chunk(
+        tenant_id,
+        ChunkCreate(
+            document_uuid=doc.uuid,
+            index=0,
+            chunk_total=1,
+            content="CompanyX was founded in 2020.",
+        ),
+    )
+    company = await knowledge_base.create_entity(
+        tenant_id,
+        EntityCreate(canonical_name="CompanyX", entity_type="Organization"),
+    )
+
+    fact = await knowledge_base.create_fact(
+        tenant_id,
+        FactCreate(
+            source_entity_uuid=company.uuid,
+            target_entity_uuid=company.uuid,
+            predicate="FOUNDED_IN",
+            fact="CompanyX was founded in 2020",
+            source_chunk_uuids=[chunk.uuid],
+        ),
+    )
+    fetched = await knowledge_base.get_fact(tenant_id, fact.uuid)
+    assert fetched.source_entity_uuid == company.uuid
+    assert fetched.target_entity_uuid == company.uuid
+    assert fetched.predicate == "FOUNDED_IN"
+    assert fetched.source_chunk_uuids == [chunk.uuid]
+
+
+@pytest.mark.integration
 async def test_create_fact_rejects_empty_provenance(knowledge_base, tenant_id):
     source = await knowledge_base.create_entity(tenant_id, EntityCreate(canonical_name="Alice"))
     target = await knowledge_base.create_entity(tenant_id, EntityCreate(canonical_name="Bob"))

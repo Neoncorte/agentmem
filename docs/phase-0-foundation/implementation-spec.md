@@ -121,7 +121,7 @@ class DocumentStatus(str, Enum): PENDING = "pending"; PROCESSING = "processing";
 | `Chunk` / `ChunkCreate` / `ChunkUpdate` | spec §4.1 | `index` ≥ 0, `chunk_total` ≥ 1 |
 | `Entity` / `EntityCreate` / `EntityUpdate` | spec §4.1 | `aliases: list[str] = []`; `name_embedding` optional на create |
 | `Fact` | edge DTO: `uuid`, endpoints (`source_entity_uuid`, `target_entity_uuid`), свойства ребра | read shape |
-| `FactCreate` | predicate, fact, `source_chunk_uuids: list[str]` (min length 1), optional embeddings/temporal | валидирует I1 до graph write |
+| `FactCreate` | predicate, fact, `source_chunk_uuids: list[str]` (min length 1), optional embeddings/temporal; `source_entity_uuid` MAY equal `target_entity_uuid` (unary self-loop) | валидирует I1 до graph write |
 | `FactUpdate` | partial fact text / temporal / append provenance | tenant-scoped |
 | `IngestReport` | spec §9.3 | |
 
@@ -409,7 +409,7 @@ Session start: на CI (`CI=true`) assert mode ≠ `record`.
 | Integration — schema | `tests/integration/test_schema.py` | `@pytest.mark.integration` | да | нет |
 | Integration — document CRUD | `tests/integration/test_document_crud.py` | `@pytest.mark.integration` | да | нет |
 | Integration — chunk links | `tests/integration/test_chunk_links.py` | `@pytest.mark.integration` | да | нет |
-| Integration — entity/fact CRUD | `tests/integration/test_entity_fact_crud.py` | `@pytest.mark.integration` | да | нет |
+| Integration — entity/fact CRUD | `tests/integration/test_entity_fact_crud.py` | `@pytest.mark.integration` | да | нет (incl. unary self-loop) |
 | Integration — entity delete cascade | `tests/integration/test_entity_delete_cascade.py` | `@pytest.mark.integration` | да | нет |
 | Integration — tenant isolation | `tests/integration/test_tenant_isolation.py` | `@pytest.mark.integration` | да | нет |
 | Integration — uniqueness | `tests/integration/test_content_hash_unique.py` | `@pytest.mark.integration` | да | нет |
@@ -469,6 +469,7 @@ Chunking, extraction, validation gates, resolve/merge, search, полный pipe
 | 2 | `add_document` stub: ждать lock или fail-fast? | **Fail-fast** — сразу `TenantIngestBusyError`, без blocking |
 | 3 | `delete_entity` при существующих facts | **Cascade:** удалять entity вместе со всеми incident `RELATES_TO` (source или target). Практический сценарий удаления entity маловероятен; метод — для CRUD completeness и тестов |
 | 4 | Test harness для Neo4j | **testcontainers-python** — lifecycle в `conftest.py`; см. обоснование ниже |
+| 5 | Unary facts в CRUD | **Self-loop разрешён:** `create_fact` с `source_entity_uuid == target_entity_uuid`; без отдельной validation (ingestion gates — Phase 1+) |
 
 ---
 

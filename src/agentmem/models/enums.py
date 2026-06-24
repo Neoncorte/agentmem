@@ -10,7 +10,7 @@ class SourceType(str, Enum):
     FILE = "file"
     USER_MESSAGE = "user_message"
     AGENT_MESSAGE = "agent_message"
-    TOOL_INGEST = "tool_ingest"
+    AGENT_DOCUMENT = "agent_document"
 
 
 class DocumentStatus(str, Enum):

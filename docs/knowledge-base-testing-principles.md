@@ -224,7 +224,7 @@ facts:
     predicate: "works_at"
     fact_contains: ["CTO"]
 invariants:
-  - no_self_loops
+  - unary_self_loops_allowed
   - all_facts_have_provenance
 search:
   query: "who is CTO"

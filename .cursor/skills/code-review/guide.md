@@ -48,8 +48,8 @@ Keep layer boundaries in mind:
 | ID | Rule |
 |----|------|
 | I1 | Every `RELATES_TO` has non-empty `source_chunk_uuids` |
-| I2 | Fact endpoints appear in fact text |
-| I3 | No self-loop `Entity → Entity` |
+| I2 | Fact endpoints appear in fact text (binary: both; unary self-loop: entity name ≥ once) |
+| I3 | Unary facts as self-loop `Entity → Entity`; binary facts require distinct endpoints |
 | I4 | Entity auto-merge only at high confidence; gray zone → LLM |
 | I5 | Semantically same fact → one edge, union `source_chunk_uuids` |
 | I6 | Predicate contradiction → invalidation, not silent overwrite |

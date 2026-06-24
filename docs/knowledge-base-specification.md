@@ -26,13 +26,13 @@
 | Refined HTML → Markdown | `.md` | Основной кейс web ingestion |
 | PDF → Markdown | `.md` | Конвертация вне agentmem |
 | Диалог user ↔ agent | `.md` или structured JSON | Один document на **сообщение** или на сессию; тип через `source_type` (§1.4) |
-| Agent tool «добавить в память» | `.md` / JSON | `source_type=tool_ingest` + metadata tool/agent |
+| Документ, созданный агентом | `.md` / JSON | `source_type=agent_document`, `source_actor=AGENTNAME` |
 
 Предметная область **не влияет** на pipeline: отличия только в содержимом текста и **дескriptorе источника**, не в коде extraction.
 
 ### 1.3. Тип источника документа (provenance origin)
 
-Библиотека **не парсит** диалоги и **не строит** saga/community graph (см. non-goals), но каждый `Document` обязан нести **явный descriptor происхождения** — чтобы в search, UI и audit было видно *откуда* знание: файл, сообщение пользователя, ответ агента, tool ingest.
+Библиотека **не парсит** диалоги и **не строит** saga/community graph (см. non-goals), но каждый `Document` обязан нести **явный descriptor происхождения** — чтобы в search, UI и audit было видно *откуда* знание: файл, сообщение пользователя, ответ агента, документ агента.
 
 **First-class поля на `Document` (не прятать только в `metadata`):**
 
@@ -48,11 +48,11 @@ Thread/session grouping — через **`metadata`** (например `session
 | `file` | `null` | «Q3 Report.pdf» (из `title`) |
 | `user_message` | `USERNAME` | «User alice: …» |
 | `agent_message` | `AGENTNAME` | «Agent researcher: …» |
-| `tool_ingest` | agent/tool id | «Agent researcher (tool: add_memory)» |
+| `agent_document` | `AGENTNAME` | «Agent researcher document: …» |
 
 **Правила:**
 
-- `user_message` / `agent_message` → `source_actor` **обязателен** (API validation error иначе).
+- `user_message` / `agent_message` / `agent_document` → `source_actor` **обязателен** (API validation error иначе).
 - Склейка turn'ов в thread (session id и т.п.) — **metadata** + `index_keys`; agentmem **не** создаёт рёбер между documents одного thread.
 - Парсинг «`User: hello`» из текста — **вне библиотеки** (harness/agent layer). agentmem принимает уже выделенное body + typed source.
 
@@ -75,7 +75,7 @@ Thread/session grouping — через **`metadata`** (например `session
 - **Saga graph** — `NEXT_EPISODE` / `HAS_EPISODE` / ordered episode chains между documents (клиент группирует через metadata).
 - **Dialog turn parser** — автоматическое разбиение текста «Speaker: …» на documents; harness делает это до `add_document`.
 - Real-time streaming ingestion (batch / async job достаточно).
-- Автоматическое удаление документов из графа (v1: soft invalidation фактов; hard delete — позже).
+- Автоматическое удаление документов из графа по TTL / lifecycle policy (явный `delete_document` с каскадом — §9.1.1 — in scope).
 
 ---
 
@@ -112,8 +112,8 @@ Merge идёт **сразу после каждого chunk**, опираясь 
 | ID | Инвариант | Где обеспечивается |
 |----|-----------|-------------------|
 | I1 | У каждого `RELATES_TO` непустой `source_chunk_uuids` | Persist после merge |
-| I2 | Endpoints факта упоминаются в тексте `fact` | Validate (§6.5) |
-| I3 | Self-loop `Entity → Entity` запрещён | Validate |
+| I2 | Endpoints факта упоминаются в тексте `fact` (binary — оба имени; unary self-loop — имя entity ≥ 1 раз) | Validate (§6.5) |
+| I3 | Unary facts — self-loop `RELATES_TO` (`source == target`); binary facts — distinct endpoints | Validate + persist (§4.2, §6.5) |
 | I4 | Entity: auto-merge только при high confidence; gray → LLM | Resolve (§6.6) |
 | I5 | Fact: semantically same → одно ребро, union `source_chunk_uuids` | Resolve (§6.6) |
 | I6 | Противоречие по predicate → invalidation, не silent overwrite | Temporal (§5.2) |
@@ -252,8 +252,8 @@ Document {
   tenant_id: string         // REQUIRED — partition key (§2.2)
   title: string             // optional, derived from first heading or metadata
   content_type: enum        // "markdown" | "json" — формат body, не происхождение
-  source_type: enum         // file | user_message | agent_message | tool_ingest (§1.3)
-  source_actor: string?     // USERNAME / AGENTNAME / tool id; required for message types
+  source_type: enum         // file | user_message | agent_message | agent_document (§1.3)
+  source_actor: string?     // USERNAME / AGENTNAME; required for user_message, agent_message, agent_document
   content_hash: string      // SHA-256 полного normalized текста; unique per tenant
   ingested_at: datetime
   reference_time: datetime  // document-level timestamp (default: ingested_at)
@@ -314,13 +314,13 @@ Entity {
 
 #### `RELATES_TO` (Fact edge)
 
-Основное ребро знания. Направленное.
+Основное ребро знания. Направленное. **Binary facts** связывают две distinct `Entity`. **Unary facts** (атрибуты одной сущности: «CompanyX founded in 2020») кодируются **self-loop**: `(Entity)-[:RELATES_TO]->(Entity)` с тем же uuid на обоих концах; predicate несёт тип атрибута (`FOUNDED_IN`, `HAS_REVENUE`, …). Направление self-loop семантически не используется — display и search опираются на `fact` text.
 
 ```
 RELATES_TO {
   uuid: string
   tenant_id: string          // REQUIRED
-  predicate: string          // WORKS_AT, LOCATED_IN, ... SCREAMING_SNAKE_CASE
+  predicate: string          // WORKS_AT, LOCATED_IN, ... SCREAMING_SNAKE_CASE (§6.4: free + prefer reuse)
   fact: string               // natural language, self-contained
   fact_embedding: float[]
   fact_hash: string          // normalized hash for exact dedup
@@ -369,6 +369,14 @@ Provenance хранится **properties на самом `RELATES_TO`**:
   predicate: "WORKS_AT",
   source_chunk_uuids: ["chunk-uuid-1"]
 }]->(e2:Entity)
+
+// Unary fact (self-loop)
+(e:Entity {canonical_name: "CompanyX"})-[r:RELATES_TO {
+  fact: "CompanyX was founded in 2020",
+  predicate: "FOUNDED_IN",
+  valid_at: datetime("2020-01-01"),
+  source_chunk_uuids: ["chunk-uuid-2"]
+}]->(e)
 ```
 
 Citation / document metadata at search time:
@@ -461,7 +469,7 @@ Chunk упомянул сущность при extraction (для graph traversa
 
 **Сценарий B — смена значения того же predicate:**  
 `Vasya WORKS_AT CompanyY, valid_at=2024-07-05` →  
-1. Найти активные `Vasya WORKS_AT *` (same predicate family).  
+1. Найти активные `Vasya WORKS_AT *` (тот же **exact** `predicate`, §14).  
 2. Установить `invalid_at = 2024-07-05` (или `valid_at нового - 1 day` по policy) на старом.  
 3. Создать новое ребро.
 
@@ -512,7 +520,21 @@ add_document(tenant_id, content, content_type, metadata, reference_time?, chunks
 
 **Markdown:** collapse whitespace, normalize unicode, strip trailing spaces, preserve headings for chunk boundaries.
 
-**JSON:** canonical serialization (sorted keys) → treat as text for extraction OR flatten to readable key-value Markdown (v1: **flatten to pseudo-markdown** для единого extract prompt).
+**JSON:** алгоритмический **flatten** в YAML-like текст с отступами (без LLM) → единый extract prompt на chunk. Native JSONPath / schema mapping **не планируем** — один путь для произвольного JSON.
+
+**Почему отступы, а не dot-path:** иерархия видна визуально; LLM лучше читает вложенность; тот же алгоритмический шаг, без усложнения pipeline.
+
+**Правила flatten (детерминированно, canonical):**
+
+- Формат — подмножество YAML: `key: value`, вложенность через **2 пробела** на уровень, массивы через `- item`.
+- Ключи объекта на каждом уровне сортируются lexicographically.
+- Вложенный object → ключ, затем дочерние строки с отступом.
+- Массив scalars → `key:` + строки `- value` с отступом +2.
+- Массив objects → `key:` + для каждого элемента строка `-`, поля объекта с отступом +2 (и +2 на каждый уровень вложенности).
+- Скаляры: string без кавычек если не нужны (простые значения); number/bool как в JSON; `null` → `null`.
+- Многострочные string — implementation detail (v1: escape/newline replace или quoted scalar); главное — стабильный hash.
+
+Плоский объект:
 
 ```json
 {"company": "Acme", "role": "CTO"}
@@ -522,6 +544,39 @@ add_document(tenant_id, content, content_type, metadata, reference_time?, chunks
 company: Acme
 role: CTO
 ```
+
+Вложенные объекты и массивы:
+
+```json
+{
+  "company": "Acme",
+  "role": "CTO",
+  "address": {"city": "London", "country": "UK"},
+  "skills": ["Python", "Neo4j"],
+  "reports": [
+    {"name": "Alice", "title": "Engineer"},
+    {"name": "Bob", "title": "Designer"}
+  ]
+}
+```
+→
+```
+address:
+  city: London
+  country: UK
+company: Acme
+reports:
+  - name: Alice
+    title: Engineer
+  - name: Bob
+    title: Designer
+role: CTO
+skills:
+  - Python
+  - Neo4j
+```
+
+**Hash:** SHA-256 от canonical flattened text (фиксированные отступы, sorted keys, LF line endings).
 
 ### 6.3. Chunking
 
@@ -540,7 +595,7 @@ role: CTO
 
 ### 6.4. Extraction (один LLM call на chunk)
 
-**Input:** chunk text, `reference_time`, optional `entity_types` schema.
+**Input:** chunk text, `reference_time`, optional `entity_types` schema, **existing predicates** tenant'а (read path: distinct `predicate` на `RELATES_TO` в графе; при большом числе — top-K по частоте; cold start — пустой список).
 
 **Output (structured):**
 
@@ -572,17 +627,19 @@ class ExtractionResult:
 - No inference from world knowledge.
 - Prefer full names over partial (`Evgeny Tarasenko` not `Tarasenko` when full name present).
 - **`summary` на entity:** короткое описание **только из текущего chunk** — роль, контекст упоминания, без world knowledge. Не дублировать список всех facts; facts живут на рёбрах.
+- **Unary facts:** scalar attributes одной сущности (founding year, revenue, headcount, status) → `source_name == target_name`, predicate `SCREAMING_SNAKE_CASE` описывает атрибут. Не создавать synthetic entity («CompanyX founding») и не использовать год/число как target entity.
+- **Predicates (soft vocabulary):** LLM **может** ввести новый predicate в `SCREAMING_SNAKE_CASE`. В prompt передаётся список **existing predicates** tenant'а с инструкцией **prefer reuse**, если существующий predicate семантически эквивалентен; **не** натягивать близкий, но неверный match. Whitelist / reject по словарю **не** применяется — новый predicate persist'ится и попадает в prompt следующих ingest'ов.
 
 ### 6.5. Deterministic validation (без LLM)
 
 Reject **fact** if any check fails:
 
 1. **Evidence check:** `evidence` substring exists in chunk (normalized).
-2. **Endpoint-in-fact check:** both entity names (or fuzzy token match) appear in `fact` text.
+2. **Endpoint-in-fact check:** entity name(s) appear in `fact` text (fuzzy token match). **Binary** (`source != target`): оба имени. **Unary self-loop** (`source == target`): canonical name ≥ 1 раз.
 3. **Endpoint-in-evidence check:** at least one entity name in evidence.
-4. **Self-loop:** `source == target` → reject.
-5. **Empty / too short fact:** len(fact) < 10 → reject.
-6. **Entity exists:** both names in extracted entity list.
+4. **Empty / too short fact:** len(fact) < 10 → reject.
+5. **Entity exists:** `source_name` и `target_name` в extracted entity list (для unary допустимо одно и то же имя дважды в списке или одна запись — после resolve оба endpoint → одна canonical entity).
+6. **Predicate format:** non-empty; `SCREAMING_SNAKE_CASE` — `^[A-Z][A-Z0-9_]*$` (буквы, цифры, underscore; без whitelist).
 
 Reject **extracted entity** if:
 
@@ -817,7 +874,7 @@ class SourceCitation:
     """Document context для UI и фильтров; не отдельный hit в выдаче."""
     document_uuid: str
     document_title: str | None
-    source_type: str            # file | user_message | agent_message | tool_ingest
+    source_type: str            # file | user_message | agent_message | agent_document
     source_actor: str | None
     chunk_uuid: str
     chunk_index: int              # 0-based (matches Chunk.index)
@@ -880,7 +937,7 @@ class SearchResults:
 | `file` | `{title ?? uuid}[, part {i+1} of {total}]` |
 | `user_message` | `User {source_actor}[, part {i+1} of {total}]` |
 | `agent_message` | `Agent {source_actor}[, part {i+1} of {total}]` |
-| `tool_ingest` | `Agent {source_actor} (tool)[, part {i+1} of {total}]` |
+| `agent_document` | `Agent {source_actor} document[, part {i+1} of {total}]` |
 
 Если `chunk_total == 1` — suffix `part … of …` опускается при `citation_format="compact"`.
 
@@ -1013,7 +1070,7 @@ class KnowledgeBase:
         *,
         tenant_id: str,        # REQUIRED
         content_type: Literal["markdown", "json"] = "markdown",
-        source_type: Literal["file", "user_message", "agent_message", "tool_ingest"] = "file",
+        source_type: Literal["file", "user_message", "agent_message", "agent_document"] = "file",
         source_actor: str | None = None,
         title: str | None = None,
         metadata: dict[str, Any] | None = None,
@@ -1026,10 +1083,32 @@ class KnowledgeBase:
     # Raises TenantIngestBusyError if another ingest is active for tenant_id
 
     async def get_document(self, tenant_id: str, uuid: str) -> Document
-    async def delete_document(
-        self, tenant_id: str, uuid: str, *, invalidate_facts: bool = True
-    ) -> None
+    async def delete_document(self, tenant_id: str, uuid: str) -> None
 ```
+
+#### 9.1.1. `delete_document` — каскадное удаление
+
+Hard delete document с каскадной очисткой связанных facts и orphan entities. **Не** soft invalidation (`expired_at`) — факт с единственным источником удаляется из графа.
+
+**Вход:** `tenant_id`, `document_uuid`. Document MUST exist в scope tenant; иначе `NotFoundError`.
+
+**Алгоритм** (порядок обязателен):
+
+1. **Собрать chunks документа** — все `Chunk` с `document_uuid = document_uuid` (через `HAS_CHUNK` + `NEXT_CHUNK` chain или lookup по `Chunk.document_uuid`).
+2. **Facts по provenance** — для каждого `RELATES_TO`, где `source_chunk_uuids` пересекается с UUID удаляемых chunks:
+   - **Единственный источник** — все `source_chunk_uuids` принадлежат chunks этого document → **hard delete** ребра `RELATES_TO`.
+   - **Multi-provenance** — хотя бы один chunk UUID из другого document → **удалить** UUID удаляемых chunks из `source_chunk_uuids`; ребро **оставить** (инвариант I1: массив непуст).
+3. **MENTIONS** — удалить все `(Chunk)-[:MENTIONS]->(Entity)` для chunks документа.
+4. **Orphan entities** — для каждой `Entity`, у которой в шаге 3 были удалены incident `MENTIONS`:
+   - если **нет** оставшихся `MENTIONS` **и** **нет** incident `RELATES_TO` (source или target) → **hard delete** entity;
+   - иначе → entity **оставить** (есть facts и/или mentions из других documents).
+5. **Document + chunks** — hard delete всех chunks документа и самого `Document` (`DETACH DELETE`).
+
+**Семантика multi-provenance:** fact с `source_chunk_uuids: [A, B]`, где A — chunk удаляемого document, B — другого → после delete остаётся `[B]`; fact по-прежнему активен и проходит metadata pre-filter через document B (§8.3).
+
+**Phase 0 (interim):** только шаг 5 — Document + Chunks; facts, entities и `MENTIONS` не трогаются.
+
+**Целевая фаза:** **Phase 1** — полный каскад §9.1.1 **обязателен** в той же фазе, что и persist facts/`MENTIONS` при `add_document` (иначе после ingest `delete_document` оставляет orphan facts в графе).
 
 ### 9.2. Read
 
@@ -1128,7 +1207,7 @@ CI блокирует merge если metrics по integration corpus degrade.
 | Validation | Name in entity list | + evidence + endpoint-in-fact |
 | Node dedup | MinHash + LLM | Per-chunk fuzzy vs graph; auto-merge / gray LLM |
 | Edge dedup | Exact + per-edge LLM | Per-chunk fuzzy vs graph; auto-merge / gray LLM |
-| Self-edges | Allowed in combined mode | Forbidden |
+| Self-edges | Allowed in combined mode | Unary facts via self-loop; binary requires distinct endpoints |
 | Summary | Concat edge facts / append per ingest | Extract short summary; **LLM merge** on entity merge (§6.6.5) |
 | Search rerank | Often cross-encoder | RRF + cutoff; **Chunk** FTS + fact/entity vector → ChunkHit |
 | Backends | 4 graph DBs | Neo4j only |
@@ -1151,17 +1230,17 @@ CI блокирует merge если metrics по integration corpus degrade.
 - OpenAI-compatible LLM + embedder clients
 
 ### Phase 1 — Ingestion MVP
-- Markdown + JSON flatten
-- Always create Document + ≥1 Chunk; extract + validate + persist per chunk
-- Exact dedup only
+- **Normalize:** Markdown (§6.2); JSON → YAML-like flatten (§6.2)
+- **Chunking (minimal):** весь normalized текст → **один** Chunk (`index=0`, `chunk_total=1`); без split по размеру/заголовкам; `HAS_CHUNK` от Document
+- **Ingest pipeline:** `add_document` — persist Document + Chunk; extract + validate + persist per chunk (exact dedup only); persist `MENTIONS`
+- **`delete_document` cascade (§9.1.1):** hard delete facts (sole source) / trim `source_chunk_uuids` (multi-provenance); remove chunk `MENTIONS`; delete orphan entities; then Document + Chunks
 - Basic search (vector OR fulltext)
 
 ### Phase 2 — Integrity
 - Per-chunk entity resolve (alias index + fuzzy + gray-zone LLM)
 - Entity summary: extract inline + LLM merge on merge (§6.6.5)
 - Per-chunk fact resolve против existing graph (fuzzy + gray-zone LLM)
-- Pluggable / pre-chunked input (`chunks[]`)
-- Default chunker (no overlap) + `HAS_CHUNK` / `NEXT_CHUNK` chain
+- **Chunking (full):** default chunker — split по heading/size (§6.3, no overlap); multi-chunk → `NEXT_CHUNK` chain; pluggable pre-chunked input (`chunks[]`)
 
 ### Phase 3 — Temporal
 - valid_at / invalid_at extraction
@@ -1184,12 +1263,13 @@ CI блокирует merge если metrics по integration corpus degrade.
 
 ## 14. Открытые вопросы (для planning session)
 
-1. **Unary facts** («CompanyX founded in 2020») — v1 через synthetic entity (`CompanyX founding`) или отложить?
-2. **JSON structured mode** — flatten vs native JSONPath extraction в v2?
-3. **Hard delete document** — cascade invalidation vs orphan facts?
-4. **Predicate ontology** — свободный SCREAMING_SNAKE_CASE vs controlled vocabulary per tenant?
-5. **Predicate ontology** — свободный SCREAMING_SNAKE_CASE vs controlled vocabulary per tenant?
-6. **`tool_ingest` semantics** — отдельный `source_type` или частный случай `agent_message` + metadata?
+**Решено:**
+
+- **`agent_document`** — отдельный `source_type` для документов, создаваемых агентом (в т.ч. «добавить в память»); `source_actor` = **AGENTNAME** (обязателен, как у `agent_message`); привязки к конкретному tool нет (§1.3).
+- **Predicate ontology** — свободный `SCREAMING_SNAKE_CASE`; при extraction в prompt передаётся список уже использованных predicates tenant'а (read path, без LLM) с инструкцией **prefer reuse** при семантической эквивалентности; новый predicate допустим, если ни один существующий не подходит; whitelist/reject не применяется (§6.4–6.5). Temporal invalidation (§5.2) — по **exact** `predicate` string; synonym drift между predicates — out of scope v1.
+- **Hard delete document** — каскад по §9.1.1: facts с единственным источником — hard delete; multi-provenance — вычесть chunk UUID из `source_chunk_uuids`; orphan entities (нет `MENTIONS` и нет incident facts) — hard delete; затем Document + Chunks. **Phase 0:** только Document + Chunks; **Phase 1:** полный каскад (deliverable ingest MVP).
+- **Unary facts** — self-loop `RELATES_TO` (`source_entity_uuid == target_entity_uuid`), predicate = тип атрибута; без synthetic entity (§4.2, §6.4–6.5, I3).
+- **JSON ingestion** — только алгоритмический flatten → YAML-like text → общий LLM extract на chunk (§6.2). JSONPath / per-schema deterministic mapping не делаем.
 
 ---
 
@@ -1200,10 +1280,11 @@ CI блокирует merge если metrics по integration corpus degrade.
 | **Document** | Контейнер ingestion: metadata, hash, status; текст только на chunks |
 | **Chunk** | Единственная единица текста и extraction; ≥ 1 на document; несёт `index` + `chunk_total` для citation |
 | **Entity** | Canonical node; `summary` = consolidated description (§6.6.5) |
-| **Fact** | Directed `RELATES_TO` edge with natural language assertion |
+| **Fact** | Directed `RELATES_TO` edge with natural language assertion; unary facts — self-loop on one `Entity` |
+| **Unary fact** | Attribute of a single entity, encoded as self-loop `(Entity)-[:RELATES_TO]->(Entity)`; e.g. `FOUNDED_IN` for «CompanyX founded in 2020» |
 | **Provenance** | `source_chunk_uuids[]` on `RELATES_TO`; document via `Chunk.document_uuid` |
-| **source_type** | Происхождение document: `file`, `user_message`, `agent_message`, `tool_ingest` |
-| **source_actor** | USERNAME / AGENTNAME (обязателен для message-типов) |
+| **source_type** | Происхождение document: `file`, `user_message`, `agent_message`, `agent_document` |
+| **source_actor** | USERNAME / AGENTNAME (обязателен для `user_message`, `agent_message`, `agent_document`) |
 | **tenant_id** | Обязательный ключ изоляции; все данные и запросы scoped by tenant |
 | **Tenant ingest lock** | Сериализация `add_document` per tenant; parallel ingest → `TenantIngestBusyError` |
 | **Event time** | `valid_at` / `invalid_at` — when truth changed in the world |
@@ -1211,4 +1292,4 @@ CI блокирует merge если metrics по integration corpus degrade.
 
 ---
 
-*Document version: 0.10 — Entity.summary: extract short + LLM merge on entity merge*
+*Document version: 0.13 — `agent_document` replaces `tool_ingest`; no tool binding (§1.3, §14)*

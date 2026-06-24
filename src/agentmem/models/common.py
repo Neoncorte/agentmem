@@ -9,7 +9,9 @@ def require_tenant_id(tenant_id: str) -> str:
     return normalized
 
 
-_MESSAGE_SOURCE_TYPES = frozenset({"user_message", "agent_message"})
+_SOURCE_TYPES_REQUIRING_ACTOR = frozenset(
+    {"user_message", "agent_message", "agent_document"},
+)
 
 
 def validate_source_actor(
@@ -18,8 +20,8 @@ def validate_source_actor(
         *,
         tenant_id: str | None = None,
 ) -> None:
-    """Require non-empty source_actor for user_message and agent_message source types."""
-    if source_type not in _MESSAGE_SOURCE_TYPES:
+    """Require non-empty source_actor for user_message, agent_message, and agent_document."""
+    if source_type not in _SOURCE_TYPES_REQUIRING_ACTOR:
         return
     if not source_actor or not source_actor.strip():
         raise AgentMemValidationError(

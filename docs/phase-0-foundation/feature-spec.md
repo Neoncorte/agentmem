@@ -144,6 +144,14 @@ Chunking, extraction, validation, resolve, merge, search и полный pipelin
 
 ---
 
+### Create unary Fact (self-loop)
+**Given** один Entity и Chunk uuid в одном tenant  
+**When** persist Fact с `source_entity_uuid == target_entity_uuid` (unary attribute, e.g. founding year)  
+**Then** self-loop `RELATES_TO` сохранено с `tenant_id` и непустым `source_chunk_uuids`  
+**And** read по fact uuid возвращает те же endpoint uuid на source и target  
+
+---
+
 ### Отклонение Fact без provenance
 **Given** валидный tenant и пара entity  
 **When** попытка записи Fact с пустым `source_chunk_uuids`  
@@ -232,7 +240,8 @@ Chunking, extraction, validation, resolve, merge, search и полный pipelin
 - Search: fulltext, vector, hybrid, RRF, metadata pre-filter (Phase 1 basic, Phase 4 full).
 - `IngestReport`, idempotency skip, `force` re-ingest (Phase 5).
 - Async job queue, observability, full regression corpus in CI (Phase 5).
-- Hard delete cascade, unary facts, predicate ontology (открытые продуктовые вопросы основной спеки).
+- Полный каскад `delete_document` (§9.1.1) — **Phase 1** (вместе с persist facts/`MENTIONS` при ingest); Phase 0 — только Document + Chunks.
+- Predicate ontology (открытый продуктовый вопрос основной спеки).
 - Multi-process ingest coordination (ответственность клиента / deployment).
 - `ALIAS_OF` graph edges (v1 — inline `aliases[]`).
 - Community detection, saga graph, dialog parsing (non-goals).
@@ -251,3 +260,4 @@ Chunking, extraction, validation, resolve, merge, search и полный pipelin
 | Dev/test | **В Phase 0:** pytest, test harness; Neo4j auto start/stop при pytest, без volume, пустая база на прогон |
 | Инициализация KB | **DI:** LLM client + embedder + Neo4j driver; фабричный async init + apply schema; без cross_encoder |
 | HAS_CHUNK | **От Document ко всем chunks**; `NEXT_CHUNK` — дополнительная цепочка порядка |
+| Unary facts | **Self-loop** `RELATES_TO` (`source_entity_uuid == target_entity_uuid`); CRUD layer не запрещает; ingestion validation — Phase 1+ |

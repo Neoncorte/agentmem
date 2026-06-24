@@ -10,13 +10,19 @@ def test_document_create_allows_file_without_source_actor():
     assert doc.source_actor is None
 
 
-@pytest.mark.parametrize("source_type", [SourceType.USER_MESSAGE, SourceType.AGENT_MESSAGE])
+@pytest.mark.parametrize(
+    "source_type",
+    [SourceType.USER_MESSAGE, SourceType.AGENT_MESSAGE, SourceType.AGENT_DOCUMENT],
+)
 def test_document_create_requires_source_actor_for_messages(source_type):
     with pytest.raises(AgentMemValidationError, match="source_actor is required"):
         DocumentCreate(content_hash="abc123", source_type=source_type)
 
 
-@pytest.mark.parametrize("source_type", [SourceType.USER_MESSAGE, SourceType.AGENT_MESSAGE])
+@pytest.mark.parametrize(
+    "source_type",
+    [SourceType.USER_MESSAGE, SourceType.AGENT_MESSAGE, SourceType.AGENT_DOCUMENT],
+)
 def test_document_create_rejects_blank_source_actor(source_type):
     with pytest.raises(AgentMemValidationError, match="source_actor is required"):
         DocumentCreate(
