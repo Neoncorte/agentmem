@@ -40,7 +40,7 @@ agentmem/
   pipeline/      # chunking, normalize, extract, validate, resolve, temporal, persist
   search/        # hybrid retrieval, RRF, cutoff, pre-filter
   clients/       # LLMClient, EmbedderClient (+ replay implementations for tests)
-  config/        # tunable thresholds, prompt_version constants
+  config.py      # library defaults (constants); runtime settings via DI at caller
 ```
 
 Public surface: async methods on `KnowledgeBase` (`add_document`, `search`, `get_entity`, …) as defined in spec §9.
@@ -103,7 +103,8 @@ Respect invariants I1–I9 from the spec. Rejected validation items go to `Inges
 
 ## Configuration
 
-- Fuzzy thresholds, RRF/cutoff params, chunk token limits: tunable config with conservative v1 defaults from spec
+- Library defaults as module-level constants in `agentmem/config.py` (embedding dimensions, retry limits; later fuzzy/RRF/chunk limits, `prompt_version`)
+- Caller supplies runtime config via DI: Neo4j driver, LLM/embedder clients, optional overrides on `create_knowledge_base`
 
 ## Errors
 

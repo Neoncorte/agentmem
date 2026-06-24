@@ -1084,11 +1084,13 @@ class IngestReport:
 
 ## 11. Качество и eval (для плана разработки)
 
-> **Стратегия тестирования:** [knowledge-base-testing-principles.md](./knowledge-base-testing-principles.md) — record/replay LLM и embeddings, golden corpus, Neo4j integration; CI только replay, без live API.
+> **Стратегия тестирования:** [knowledge-base-testing-principles.md](./knowledge-base-testing-principles.md) — record/replay LLM и embeddings, unit + integration, regression corpus в fixtures; CI только replay, без live API.
 
-### 11.1. Golden test suite
+### 11.1. Regression corpus (integration)
 
-Набор документов + expected graph (entities, facts, temporal bounds):
+Набор **~10 реальных документов** в `tests/fixtures/documents/` + semantic expected YAML. Покрывается **integration**-тестами (не отдельный test layer): record/replay LLM на этапах pipeline → unit; полный ingest + graph + search → integration.
+
+Сценарии в корпусе:
 
 - duplicate names (`Tarasenko` / `Evgeny Tarasenko`) + **summary merge** across chunks
 - spelling variants (`Lin Gang` / `Lingang`)
@@ -1104,16 +1106,16 @@ class IngestReport:
 
 | Metric | Target v1 |
 |--------|-----------|
-| Duplicate fact rate | < 2% on golden set |
+| Duplicate fact rate | < 2% on regression corpus |
 | Wrong endpoint rate | 0% (validator) |
-| Cross-doc contamination | 0% on golden set |
+| Cross-doc contamination | 0% on regression corpus |
 | Idempotent re-ingest | 100% same graph |
-| Search P@5 (golden queries) | > 80% |
+| Search P@5 (corpus queries) | > 80% |
 | Search p95 latency (no LLM) | < 200ms local Neo4j |
 
 ### 11.3. Regression gates
 
-CI блокирует merge если golden metrics degrade.
+CI блокирует merge если metrics по integration corpus degrade.
 
 ---
 
@@ -1176,7 +1178,7 @@ CI блокирует merge если golden metrics degrade.
 - Idempotency
 - Async job queue
 - IngestReport + observability
-- Golden eval suite in CI
+- Regression corpus integration tests in CI
 
 ---
 

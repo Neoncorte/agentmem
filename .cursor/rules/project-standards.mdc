@@ -12,7 +12,7 @@ alwaysApply: true
 Authoritative design docs (when provided or requested):
 
 - `docs/knowledge-base-specification.md` — data model, pipeline, API, invariants I1–I9
-- `docs/knowledge-base-testing-principles.md` — record/replay, golden corpus, CI policy
+- `docs/knowledge-base-testing-principles.md` — record/replay, unit + integration, CI policy
 
 User task instructions take priority over documentation.
 
@@ -21,7 +21,7 @@ User task instructions take priority over documentation.
 | Path | Purpose |
 |------|---------|
 | `agentmem/` | Library source (public `KnowledgeBase` API and internals) |
-| `tests/` | pytest suite, `fixtures/` (LLM, embeddings, golden corpus) |
+| `tests/` | pytest suite, `fixtures/` (LLM, embeddings, documents, expected) |
 | `docs/` | Specification and planning docs |
 | `docs/<FEATURE_NAME>/` | Per-feature `feature-spec.md`, `implementation-spec.md`, `code-review.md` |
 | `code_samples/` | Reference snippets (not production code) |

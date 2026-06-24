@@ -13,29 +13,24 @@ Authoritative reference: `docs/knowledge-base-testing-principles.md`.
 | Layer | Approach |
 |-------|----------|
 | Pure logic (validate, fuzzy, temporal, normalize) | Unit tests, no I/O |
-| LLM + embeddings | **Record/replay fixtures** — never hand-written mocks |
-| Graph I/O | Integration tests with real Neo4j (Docker) |
-| End-to-end | Golden corpus (~10 docs) + replay fixtures |
+| LLM + embeddings | **Record/replay fixtures** — never hand-written mocks; used in unit (`@pytest.mark.replay`) and integration |
+| Graph I/O + E2E | Integration tests with real Neo4j; ~10 real docs in `tests/fixtures/documents/` |
 
-Write tests for all new features and bug fixes. Aim for high coverage on deterministic code paths.
+Two test layers only: **unit** and **integration**. Record/replay is a mechanism, not a third layer.
 
 ## pytest Markers
 
 | Marker | Neo4j | LLM/Embeddings | When |
 |--------|-------|----------------|------|
 | *(none)* | no | no | Pure logic unit tests |
-| `@pytest.mark.replay` | optional | replay fixtures | Pipeline stages with recorded model I/O |
-| `@pytest.mark.integration` | yes (Docker) | replay | Persist, search, tenant isolation, ingest lock |
-| `@pytest.mark.golden` | yes (Docker) | replay | ~10 doc corpus, semantic graph assertions |
+| `@pytest.mark.replay` | no | replay fixtures | Pipeline stages with recorded model I/O (unit) |
+| `@pytest.mark.integration` | yes (Docker) | replay when pipeline/search involved | CRUD, tenant, lock, ingest E2E on corpus docs |
 
 ## Running Tests
 
 ```bash
-uv run pytest -m "not integration and not golden"   # pure + replay unit
-uv run pytest -m integration
-AGENTMEM_FIXTURE_MODE=replay uv run pytest -m golden
-
-docker compose -f docker-compose.agentmem-test.yml up -d neo4j   # integration / golden
+uv run pytest -m "not integration"    # pure + replay unit
+uv run pytest -m integration          # Neo4j + replay
 ```
 
 Run the relevant suite before considering test work complete.
@@ -49,10 +44,11 @@ Run the relevant suite before considering test work complete.
 
 ## Fixtures
 
-- Store under `tests/fixtures/llm/`, `tests/fixtures/embeddings/`, `tests/fixtures/golden/`
+- `tests/fixtures/llm/`, `tests/fixtures/embeddings/` — record/replay
+- `tests/fixtures/documents/` — ~10 real documents for integration E2E
+- `tests/fixtures/expected/` — semantic YAML (`match`, `fact_contains`, `invariants`) — not Neo4j snapshots
 - Fingerprint fixtures on request content (model, temperature, schema, messages) — not test name
-- Golden expected graph: semantic YAML (`match`, `fact_contains`, `invariants`) — not full Neo4j snapshots
-- Reset Neo4j between suites; use `docker-compose.agentmem-test.yml`
+- Neo4j lifecycle via testcontainers in conftest (session-scoped)
 
 ## conftest Responsibilities
 
@@ -71,3 +67,4 @@ After prompt, model, or embedder changes: locally run `record-missing`, review f
 - Hash-based fake embedders
 - Live inference in automated tests
 - Silent skip on missing fixtures
+- Separate «golden» test layer (use integration + shared fixtures instead)

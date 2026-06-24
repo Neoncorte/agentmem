@@ -61,8 +61,8 @@
 ### LLM и embeddings (`agentmem/clients/`)
 [Нужны ли новые промпты; `prompt_version` (bump при изменении текста); structured output schema]
 
-### Конфигурация (`agentmem/config/`)
-[Новые пороги, лимиты, константы — значения по умолчанию из spec]
+### Дефолты (`agentmem/config.py`)
+[Константы библиотеки с defaults; runtime — через DI у caller]
 
 ---
 
@@ -81,15 +81,14 @@
 | Слой | Файл(ы) | Маркер | Fixtures / Neo4j |
 |------|---------|--------|------------------|
 | Unit (pure) | `tests/unit/...` | — | нет |
-| Replay | `tests/...` | `@pytest.mark.replay` | LLM/embeddings record-replay |
-| Integration | `tests/integration/...` | `@pytest.mark.integration` | Docker Neo4j + replay |
-| Golden | `tests/golden/...` | `@pytest.mark.golden` | golden corpus YAML |
+| Unit (replay) | `tests/unit/...` | `@pytest.mark.replay` | LLM/embeddings record-replay |
+| Integration | `tests/integration/...` | `@pytest.mark.integration` | Neo4j + replay; corpus docs в `fixtures/documents/` |
 
 ### Record/replay
 [Нужна ли запись fixtures; изменился ли `prompt_version` → локально `AGENTMEM_FIXTURE_MODE=record-missing`]
 
-### Golden (если применимо)
-[Новые документы в corpus; ожидания в semantic YAML (`match`, `fact_contains`, `invariants`)]
+### Regression corpus (если применимо)
+[~10 docs в `tests/fixtures/documents/`; semantic YAML в `fixtures/expected/` — покрывается integration, не отдельный слой]
 
 ---
 
@@ -103,13 +102,12 @@
 - [ ] 6. Replay-тесты (+ запись fixtures при необходимости)
 - [ ] 7. `KnowledgeBase` — wiring, tenant guard, ingest lock
 - [ ] 8. Integration-тесты (Neo4j)
-- [ ] 9. Golden-тесты (если end-to-end)
-- [ ] 10. Прогон: `uv run pytest -m "not integration and not golden"`; при необходимости integration / golden
+- [ ] 9. Прогон: `uv run pytest -m "not integration"`; `uv run pytest -m integration`
 
 ---
 
 ## Вне scope
-[Что явно НЕ реализуем в этой итерации — v1 non-goals из coding-guidelines]
+[Границы этой итерации — что не входит в план. Без истории отказов и без упоминания удалённых черновиков.]
 
 ## Открытые вопросы
 [Нерешённые решения, влияющие на реализацию]

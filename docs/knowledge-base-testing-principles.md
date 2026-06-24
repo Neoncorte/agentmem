@@ -14,11 +14,12 @@ agentmem — pipeline из детерминированных стадий и в
 | Слой | Примеры | Как тестируем |
 |------|---------|---------------|
 | **Pure logic** | normalize, validate, fuzzy score, temporal rules, chunk indexing | Unit-тесты, без I/O, без fixtures |
-| **LLM + Embeddings** | extract, merge assist, entity/fact vectors, query embedding | **Record/replay** реальных ответов → на CI это **unit-тесты** |
-| **Graph I/O** | schema, migrations, Cypher, tenant isolation, ingest lock | Integration + Neo4j |
-| **End-to-end** | document → graph → search | Golden corpus + Neo4j + LLM/embedding fixtures (replay) |
+| **LLM + Embeddings** | extract, merge assist, entity/fact vectors, query embedding | **Record/replay** реальных ответов → unit-тесты с `@pytest.mark.replay` |
+| **Graph I/O и E2E** | schema, Cypher, tenant isolation, ingest lock, document → graph → search | **Integration** + Neo4j + те же replay fixtures |
 
 **Принцип:** внешние модели не мокаются hand-written JSON. Один раз записали реальный inference локально — на CI только replay. Pipeline после модели всегда **настоящий код**.
+
+**Record/replay** — не отдельный слой пирамиды, а **механизм** подмены LLM/embeddings в unit- и integration-тестах.
 
 ### 1.2. CI vs локальная разработка
 
@@ -35,31 +36,31 @@ agentmem — pipeline из детерминированных стадий и в
 
 ### 1.3. Real documents, not toy strings
 
-Golden corpus — **~10 реальных документов** из production-like источников. Мини-строки допустимы только в pure unit-тестах validator'а и normalize.
+**~10 реальных документов** из production-like источников — shared fixtures в `tests/fixtures/documents/`. Используются в **integration**-тестах (полный ingest, search, cross-doc сценарии). Мини-строки допустимы только в pure unit-тестах validator'а и normalize.
+
+Отдельного набора тестов «golden» нет: корпус документов и semantic expected YAML — часть integration suite.
 
 ---
 
 ## 2. Пирамида тестов
 
 ```
-              ┌─────────────────────┐
-              │     Golden E2E      │  ~10 docs, Neo4j + replay LLM + replay embeddings
-              └──────────┬──────────┘
-         ┌───────────────┴───────────────┐
-         │   Integration (Neo4j)         │  persist, search, tenant, lock (+ replay embed)
-         └───────────────┬───────────────┘
-    ┌────────────────────┴────────────────────┐
-    │  Unit: pure logic                       │
-    │  Unit: pipeline + record/replay fixtures│  extract→validate→resolve, search rank
-    └─────────────────────────────────────────┘
+         ┌─────────────────────────────────────────┐
+         │  Integration (Neo4j)                    │
+         │  • точечные сценарии (CRUD, tenant, lock)│
+         │  • E2E на корпусе ~10 docs + replay     │
+         └──────────────────┬──────────────────────┘
+    ┌──────────────────────┴──────────────────────┐
+    │  Unit: pure logic                             │
+    │  Unit: pipeline + record/replay fixtures      │
+    └───────────────────────────────────────────────┘
 ```
 
 | Уровень | Маркер pytest | Neo4j | LLM / Embeddings | CI |
 |---------|---------------|-------|------------------|-----|
 | Unit (pure) | *(none)* | нет | нет | да |
 | Unit (replay) | `@pytest.mark.replay` | нет | **replay** | да |
-| Integration | `@pytest.mark.integration` | да | replay | да |
-| Golden | `@pytest.mark.golden` | да | replay | да |
+| Integration | `@pytest.mark.integration` | да | replay (если pipeline/search) | да |
 
 Тесты с `@pytest.mark.replay` — полноценные unit-тесты на CI: реальные ответы моделей из fixtures, нулевая сеть.
 
@@ -110,17 +111,17 @@ fingerprint = hash(
 ```
 tests/
   fixtures/
+    documents/              # ~10 реальных docs (markdown, json, …)
+    expected/               # semantic YAML per doc/suite (optional)
     llm/
       extract-v1.2/
         gpt-4.1-mini/
           a3f2....json
     embeddings/
       text-embedding-3-small/
-        c4e1....json              # one file per fingerprint (may contain vector[])
-    golden/
-      documents/
-      expected/
-      manifest.yaml
+        c4e1....json        # one file per fingerprint (may contain vector[])
+  unit/
+  integration/
 ```
 
 **LLM fixture:**
@@ -169,9 +170,9 @@ CI **жёстко** выставляет `AGENTMEM_FIXTURE_MODE=replay`. Поп�
 
 ### 3.6. Search и embeddings
 
-Hybrid search (BM25 + vector + RRF) тестируется на **записанных** векторах:
+Hybrid search (BM25 + vector + RRF) тестируется на **записанных** векторах в integration-тестах:
 
-- ingest golden doc → embedding fixtures → реальные cosine/RRF scores;
+- ingest doc из корпуса → embedding fixtures → реальные cosine/RRF scores;
 - assertions на **порядок top-K** (uuid или semantic match), cutoff, tenant filter.
 
 Выдуманные `hash(text) → vector` **запрещены** — они не проверяют ranking.
@@ -184,10 +185,13 @@ Hybrid search (BM25 + vector + RRF) тестируется на **записан
 - Skip при отсутствии API key (тест должен падать или не собираться без fixtures).
 - Silent skip при miss fixture.
 - Record на CI.
+- Отдельный слой тестов «golden» — корпус документов живёт в fixtures и покрывается integration.
 
 ---
 
-## 4. Golden corpus (~10 документов)
+## 4. Regression corpus (~10 документов)
+
+Фиксированный набор документов для integration-тестов (не отдельный test runner).
 
 ### 4.1. Набор
 
@@ -204,9 +208,11 @@ Hybrid search (BM25 + vector + RRF) тестируется на **записан
 | 9 | Tenant isolation |
 | 10 | Noisy / edge case (tables, lists) |
 
-### 4.2. Expected graph
+Для каждого doc: record LLM/embeddings на этапах pipeline → replay в unit; полный ingest + assert graph/search → integration (`tests/integration/`).
 
-Семантические assertions, не snapshot uuid:
+### 4.2. Expected graph (semantic YAML)
+
+Семантические assertions, не snapshot uuid — в `tests/fixtures/expected/` или inline в тесте:
 
 ```yaml
 entities:
@@ -228,28 +234,21 @@ search:
 
 Search assertions опираются на replay embeddings → **реальный** порядок результатов.
 
-### 4.3. Manifest
+### 4.3. Организация integration-тестов
 
-```yaml
-suites:
-  - name: cross_doc
-    docs: [doc_05a, doc_05b]
-    reset_db: true
-```
+- **E2E на корпусе** — те же `@pytest.mark.integration`, doc из `fixtures/documents/`, expected YAML из `fixtures/expected/`.
 
 ---
 
 ## 5. Neo4j в тестах
 
-Integration и golden — **реальный** Neo4j 5.26+ в Docker, пустая база, `RESET` между suite.
+Integration — **реальный** Neo4j 5.26+ (testcontainers в pytest session), пустая база, cleanup между тестами/suite.
 
 Проверяем: schema, `tenant_id`, chunk chain, provenance, ingest lock, hybrid search с replay vectors.
 
 ```bash
-docker compose -f docker-compose.agentmem-test.yml up -d neo4j
-uv run pytest -m "not integration and not golden"    # pure + replay unit
-uv run pytest -m integration
-AGENTMEM_FIXTURE_MODE=replay uv run pytest -m golden
+uv run pytest -m "not integration"    # pure + replay unit
+uv run pytest -m integration           # Neo4j + replay (включая corpus docs)
 ```
 
 ---
@@ -264,7 +263,7 @@ Validator, normalize, fuzzy thresholds, temporal logic, fingerprint hash, Ingest
 
 Pipeline-куски с записанными LLM и embeddings:
 
-- extract → validate → resolve (in-memory graph stub или empty Neo4j optional);
+- extract → validate → resolve (in-memory graph stub);
 - embedding client возвращает vectors из fixture;
 - search rank на in-memory index с replay vectors.
 
@@ -272,17 +271,36 @@ Pipeline-куски с записанными LLM и embeddings:
 
 ---
 
-## 7. CI policy
+## 7. Integration-тесты
 
-### 7.1. PR gate (всё без API keys)
+### 7.1. Точечные сценарии
+
+CRUD, tenant isolation, ingest lock, schema idempotency, uniqueness — синтетические данные, быстрые.
+
+### 7.2. E2E на корпусе документов
+
+Тот же record/replay LLM/embeddings, что и в unit, плюс Neo4j:
+
+- `add_document` на doc из `fixtures/documents/`;
+- assert graph по semantic YAML из `fixtures/expected/`;
+- assert search (replay query embedding).
+
+Один doc = один integration test file или parametrized suite — не отдельная инфраструктура.
+
+---
+
+## 8. CI policy
+
+### 8.1. PR gate (всё без API keys)
 
 ```
-make test-unit      # pure + replay
-make test-integration
-make test-golden    # AGENTMEM_FIXTURE_MODE=replay enforced in conftest
+make test-unit           # pure + replay  (pytest -m "not integration")
+make test-integration    # pytest -m integration
 ```
 
-### 7.2. Fixture miss = fail
+`AGENTMEM_FIXTURE_MODE=replay` enforced in conftest.
+
+### 8.2. Fixture miss = fail
 
 ```
 Fixture miss (LLM): fingerprint=a3f2…
@@ -292,63 +310,62 @@ Fixture miss (LLM): fingerprint=a3f2…
   Then commit tests/fixtures/llm/ and tests/fixtures/embeddings/
 ```
 
-Аналогично для embedding fixture miss.
-
-### 7.3. PR checklist при смене prompts / embedder / golden docs
+### 8.3. PR checklist при смене prompts / embedder / corpus docs
 
 1. Локально `record-missing` для затронутых тестов.
 2. Review diff fixtures (LLM parsed JSON, embedding dims).
-3. Обновить `expected/*.graph.yaml` и search assertions если семантика легитимно изменилась.
+3. Обновить `fixtures/expected/*.yaml` если семантика легитимно изменилась.
 4. Один PR: code + fixtures + expected.
 
 ---
 
-## 8. Workflow: изменение prompts или embedder
+## 9. Workflow: изменение prompts или embedder
 
 ```
 1. Edit prompt / bump prompt_version  (или смена embedder model)
-2. AGENTMEM_FIXTURE_MODE=record-missing pytest -m "replay or golden"
+2. AGENTMEM_FIXTURE_MODE=record-missing pytest -m "replay or integration"
 3. Review diff: tests/fixtures/llm/ + tests/fixtures/embeddings/
-4. Update expected/*.graph.yaml if needed
+4. Update fixtures/expected/*.yaml if needed
 5. Commit everything together
 ```
 
 ---
 
-## 9. Анти-patterns
+## 10. Анти-patterns
 
 | Anti-pattern | Почему плохо |
 |--------------|--------------|
-| Hand-written LLM mock | Тест проверяет фантазию, не pipeline |
+| Hand-written LLM mock | Тест проверяет фантазию, not pipeline |
 | Fake / hash embedder | Не проверяет реальные distances и RRF |
-| Live LLM/embed on CI или nightly | Flaky, costly, non-reproducible |
+| Live LLM/embed on CI | Flaky, costly, non-reproducible |
 | Skip if no API key | CI silently не ловит regressions |
 | Miss fixture → skip | Должен быть fail |
 | Snapshot entire Neo4j | Хрупко (uuid, timestamps) |
-| Record on CI | Секреты, недетерминизм, не воспроизводимо |
+| Record on CI | Секреты, недетерминизм |
+| Отдельный слой «golden» | Дублирует integration + те же fixtures |
 
 ---
 
-## 10. Связь со спецификацией
+## 11. Связь со спецификацией
 
 | Spec | Testing |
 |------|---------|
-| Invariants I1–I9 | Assert helpers + golden `invariants:` |
-| Per-chunk resolve (§6.6) | Replay unit + golden |
-| Search без LLM (§7) | Integration/golden с **replay** embeddings |
-| Metrics (§11.2) | Golden suite reporter |
+| Invariants I1–I9 | Assert helpers + `invariants:` в expected YAML |
+| Per-chunk resolve (§6.6) | Replay unit + integration на corpus docs |
+| Search без LLM (§7) | Integration с **replay** embeddings |
+| Metrics (§11.2) | Reporter поверх integration corpus (optional) |
 
 ---
 
-## 11. Bootstrap (Phase 0)
+## 12. Bootstrap (Phase 0)
 
-1. Markers: `replay`, `integration`, `golden`
+1. Markers: `replay`, `integration`
 2. `ReplayLLMClient` + `ReplayEmbedder` + shared fingerprint util
-3. `conftest`: CI forces `AGENTMEM_FIXTURE_MODE=replay`; record modes only if not CI
-4. `docker-compose.agentmem-test.yml`
-5. PoC: 1 doc, 1 LLM fixture, 1 embedding fixture, 1 replay unit test
-6. Расширить до ~10 golden docs
+3. `conftest`: CI forces `AGENTMEM_FIXTURE_MODE=replay`; Neo4j via testcontainers
+4. `docker-compose.agentmem-test.yml` — только ручной дебаг
+5. PoC: 1 LLM fixture, 1 embedding fixture, 1 replay unit test, 1 integration CRUD test
+6. Phase 1+: расширить до ~10 docs в `fixtures/documents/` + integration E2E
 
 ---
 
-*Document version: 0.2 — embeddings record/replay only; no live inference in automated tests*
+*Document version: 0.3 — unit + integration only; record/replay as mechanism; regression corpus in fixtures*

@@ -21,7 +21,8 @@ description: >-
 
 - **Implementation plan**: layers, signatures, Cypher, tests, work order.
 - Do not duplicate requirements from the feature spec — only reference `docs/<FEATURE_NAME>/feature-spec.md`.
-- Language — English; class names, methods, fields, Cypher parameters, and pytest markers — as in the code (English).
+- **Language — Russian.** Шаблон [template.md](template.md) на русском намеренно: заголовки разделов, описания, таблицы и шаги реализации пишутся по-русски. Имена классов, методов, полей, Cypher-параметров и pytest-маркеров — **на английском**, как в коде.
+- **Только план, без «археологии».** Спека описывает то, что **будет** реализовано. Не оставлять упоминаний удалённого при согласовании: «без X», «убрали Y», «не отдельный Z», «explicit non-goal» про то, чего в плане и так нет. Исключение: **«Вне scope»** — краткие границы итерации; не дублировать feature spec и не вести changelog.
 
 ## Output
 
@@ -36,7 +37,7 @@ If the user explicitly specified a different path — use it.
 - Every read/write in the graph layer — with `tenant_id`.
 - Ingest: chunk-first, sequential; lock on `tenant_id` in `add_document`.
 - Read path (search): no LLM; BM25 + vector + RRF + cutoff.
-- Tests: specify markers (`replay`, `integration`, `golden`) and whether record/replay fixtures are needed.
+- Tests: specify markers (`replay`, `integration`) and whether record/replay fixtures are needed.
 - Dependencies — via `uv add` / `uv add --dev`, not manual edits to `pyproject.toml`.
 
 ## After writing

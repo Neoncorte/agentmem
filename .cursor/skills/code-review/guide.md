@@ -21,12 +21,12 @@ Do not add praise or generic comments. Prefer a short list of high-value finding
 
 Unless the code clearly shows otherwise, assume:
 
-- Library layout under `agentmem/`: `api/`, `models/`, `graph/`, `pipeline/`, `search/`, `clients/`, `config/`
+- Library layout under `agentmem/`: `api/`, `models/`, `graph/`, `pipeline/`, `search/`, `clients/`, `config.py`
 - Package manager: **`uv`** — dependencies via `uv add`, not hand-edited `pyproject.toml`
 - Sole graph store: **Neo4j 5.26+**; every query scoped by `tenant_id`
 - Ingest: **chunk-first**, sequential per chunk; one active `add_document` per `tenant_id` (asyncio lock)
 - Read path: **no LLM** in search
-- Tests: unit (pure logic), `@pytest.mark.replay`, `@pytest.mark.integration`, `@pytest.mark.golden` — LLM/embeddings via record/replay fixtures only
+- Tests: unit (pure logic), `@pytest.mark.replay`, `@pytest.mark.integration` — LLM/embeddings via record/replay fixtures only
 - Authoritative spec: `docs/knowledge-base-specification.md`; testing policy: `docs/knowledge-base-testing-principles.md`
 
 ## Repo-specific review lens
@@ -160,7 +160,7 @@ If tests are present, check whether they cover:
 - Changed invariant or validation rules (unit tests, no I/O)
 - Graph persist/search/lock behavior (`@pytest.mark.integration`)
 - Prompt or model output shape changes (`@pytest.mark.replay` + fixtures)
-- End-to-end ingest/search regressions (`@pytest.mark.golden`) when behavior is user-visible
+- End-to-end ingest/search regressions on corpus docs (`@pytest.mark.integration`) when behavior is user-visible
 
 If tests are missing, suggest only the **highest-value** tests:
 
