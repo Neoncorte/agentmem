@@ -237,7 +237,7 @@ Chunking, extraction, validation, resolve, merge, search и полный pipelin
 - LLM extraction, deterministic validation, entity/fact resolve, merge, генерация embeddings при ingest (Phase 1–2).
 - Persist Document/Chunk внутри `add_document` — только stub (Phase 1).
 - Temporal invalidation и `as_of` filters (Phase 3).
-- Search: fulltext, vector, hybrid, RRF, metadata pre-filter (Phase 1 basic, Phase 4 full).
+- Search: `search_scope` — independent FTS/vector channels (Phase 1); full hybrid FTS (`Entity.summary` incl.) + vector + RRF, provenance materialize, metadata pre-filter (Phase 4).
 - `IngestReport`, idempotency skip, `force` re-ingest (Phase 5).
 - Async job queue, observability, full regression corpus in CI (Phase 5).
 - Полный каскад `delete_document` (§9.1.1) — **Phase 1** (вместе с persist facts/`MENTIONS` при ingest); Phase 0 — только Document + Chunks.

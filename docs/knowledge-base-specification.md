@@ -90,7 +90,7 @@ Thread/session grouping — через **`metadata`** (например `session
 ```
 1. Chunking     → список chunks (без overlap; §6.3)
 2. Extract      → entities + facts из текста chunk (один LLM call)
-3. Validate     → deterministic gates (evidence, endpoints, …)
+3. Validate     → deterministic gates (§6.5; Phase 1 — structural only)
 4. Resolve      → fuzzy match entities/facts против **текущего графа** tenant
 5. Merge/Persist→ auto-merge | LLM (серая зона) | создать новое
 ```
@@ -224,7 +224,7 @@ Merge/dedup/extraction должны работать на моделях уро�
 **Document** и **Chunk** — не peer-объекты одного уровня. Это контейнер и его части:
 
 ```
-Document (metadata, hash, status)
+Document (metadata, hash)
     └── Chunk[0] (text) ──NEXT_CHUNK── Chunk[1] ──NEXT_CHUNK── …
 ```
 
@@ -258,10 +258,11 @@ Document {
   ingested_at: datetime
   reference_time: datetime  // document-level timestamp (default: ingested_at)
   metadata: map             // arbitrary user metadata (indexed keys, см. §8)
-  status: enum              // pending | processing | completed | failed
   chunk_count: int          // >= 1 после успешного ingest
 }
 ```
+
+**Lifecycle status отсутствует:** Document persist'ится **только** после успешного ingest. Hard failure → rollback writes этого вызова + exception caller'у. Progress/UI — ответственность клиента; библиотека не хранит `pending` / `processing` / `failed` / `completed`.
 
 #### `Chunk`
 
@@ -511,8 +512,10 @@ add_document(tenant_id, content, content_type, metadata, reference_time?, chunks
   │     ├─ 5d. Fact Resolve — fuzzy vs existing graph (§6.6)
   │     ├─ 5e. Temporal resolve (contradiction → invalidation, §5.2)
   │     └─ 5f. Persist entities/facts + embed (Neo4j write)
-  └─ 6. Mark document completed, release lock, return IngestReport
+  └─ 6. Commit (Document + все writes ingest), release lock, return IngestReport
 ```
+
+**Atomic ingest:** шаг 6 — единственная точка, где Document появляется в графе (или вся транзакция откатывается). Нет промежуточных состояний Document в Neo4j.
 
 **Ключевое отличие от Graphiti:** нет фазы «собрать все facts документа → dedup batch → persist». Каждый chunk **сразу** сливается с уже существующим графом tenant.
 
@@ -595,7 +598,16 @@ skills:
 
 ### 6.4. Extraction (один LLM call на chunk)
 
-**Input:** chunk text, `reference_time`, optional `entity_types` schema, **existing predicates** tenant'а (read path: distinct `predicate` на `RELATES_TO` в графе; при большом числе — top-K по частоте; cold start — пустой список).
+**Input:** chunk text, `reference_time`, optional `entity_types` schema, **existing predicates** tenant'а (read path: distinct `predicate` на `RELATES_TO` в графе; cold start — пустой список).
+
+**Список predicates в prompt по фазам:**
+
+| Фаза | Поведение |
+|------|-----------|
+| **Phase 1–4** | Все distinct predicates tenant'а (без cap) |
+| **Phase 5** | При превышении порога — **top-K по частоте** (tunable K); иначе все distinct |
+
+Phase 5 нужен, когда vocabulary tenant'а разрастается и полный список не помещается в prompt / ухудшает reuse signal.
 
 **Output (structured):**
 
@@ -613,7 +625,7 @@ class ExtractedFact:
     fact: str
     valid_at: datetime | None
     invalid_at: datetime | None
-    evidence: str  # verbatim quote from chunk, max 300 chars
+    evidence: str | None  # Phase 6+: verbatim quote(s); Phase 1 — optional, не валидируется
 
 class ExtractionResult:
     entities: list[ExtractedEntity]
@@ -623,7 +635,6 @@ class ExtractionResult:
 **Prompt policy:**
 
 - Extract **only** from chunk text.
-- Every fact must include `evidence` quote from chunk.
 - No inference from world knowledge.
 - Prefer full names over partial (`Evgeny Tarasenko` not `Tarasenko` when full name present).
 - **`summary` на entity:** короткое описание **только из текущего chunk** — роль, контекст упоминания, без world knowledge. Не дублировать список всех facts; facts живут на рёбрах.
@@ -632,20 +643,40 @@ class ExtractionResult:
 
 ### 6.5. Deterministic validation (без LLM)
 
+**По фазам:**
+
+| Фаза | Fact validation |
+|------|-----------------|
+| **Phase 1** | Structural gates only (см. ниже); **без** evidence/substring привязки к chunk |
+| **Phase 6** | Eval-driven anti-hallucination, если regression corpus покажет проблему (§13) |
+
+#### Phase 1 — structural gates
+
 Reject **fact** if any check fails:
 
-1. **Evidence check:** `evidence` substring exists in chunk (normalized).
-2. **Endpoint-in-fact check:** entity name(s) appear in `fact` text (fuzzy token match). **Binary** (`source != target`): оба имени. **Unary self-loop** (`source == target`): canonical name ≥ 1 раз.
-3. **Endpoint-in-evidence check:** at least one entity name in evidence.
-4. **Empty / too short fact:** len(fact) < 10 → reject.
-5. **Entity exists:** `source_name` и `target_name` в extracted entity list (для unary допустимо одно и то же имя дважды в списке или одна запись — после resolve оба endpoint → одна canonical entity).
-6. **Predicate format:** non-empty; `SCREAMING_SNAKE_CASE` — `^[A-Z][A-Z0-9_]*$` (буквы, цифры, underscore; без whitelist).
+1. **Endpoint-in-fact check:** entity name(s) appear in `fact` text (fuzzy token match). **Binary** (`source != target`): оба имени. **Unary self-loop** (`source == target`): canonical name ≥ 1 раз.
+2. **Empty / too short fact:** len(fact) < 10 → reject.
+3. **Entity exists:** `source_name` и `target_name` в extracted entity list (для unary допустимо одно и то же имя дважды в списке или одна запись — после resolve оба endpoint → одна canonical entity).
+4. **Predicate format:** non-empty after strip; normalize — `upper()`; затем `SCREAMING_SNAKE_CASE` — `^[A-Z][A-Z0-9_]*$` (буквы, цифры, underscore; без whitelist). Lowercase snake_case от LLM (напр. `works_at` → `WORKS_AT`) допустим; пробелы и прочие символы вне `[A-Z0-9_]` — reject.
 
 Reject **extracted entity** if:
 
 1. **Summary empty** after strip, or `len(summary) > 300`.
 
 Rejected items → `IngestReport.warnings`, не попадают в граф.
+
+**Phase 1 explicitly out:** evidence substring in chunk; fact/evidence as verbatim substring of chunk; endpoint-in-evidence.
+
+#### Phase 6 — eval-driven citation validation (optional)
+
+Включается **только если** integration/regression corpus показывает unacceptable hallucination rate. Не блокер MVP.
+
+1. Extraction prompt: LLM возвращает **fact + одну или несколько verbatim quotes** из chunk (цитаты, не paraphrase).
+2. **Quote substring check:** каждая quote — substring normalized chunk text.
+3. **Semantic proximity:** embedding(`fact`) и embedding(quote) — cosine ≥ tunable threshold (или min по quotes).
+4. Fail → soft reject (как §6.5 Phase 1) или warning tier — решение при внедрении Phase 6.
+
+Rationale: paraphrase facts без дословной цитаты допустимы в Phase 1; strict substring-only режим отложен до эмпирической необходимости.
 
 ### 6.6. Resolve & merge (per chunk)
 
@@ -747,14 +778,17 @@ Output:
 
 **Единица выдачи — Chunk с текстом**, не Document. Document — контейнер metadata и фильтров.
 
-**Два канала retrieval:**
+**Три scope retrieval** (включаются через `search_scope`, §7.1):
 
-| Канал | Индекс | Назначение |
-|-------|--------|------------|
-| **Keyword / literal** | fulltext на `Chunk.content` | Прямой поиск по исходному тексту |
-| **Semantic** | vector на `Entity`, `RELATES_TO.fact` | Structured match → chunk через `source_chunk_uuids` / `MENTIONS` |
+| Scope | Keyword (FTS) | Vector | Назначение |
+|-------|---------------|--------|------------|
+| **`chunks`** | `Chunk.content` | — | Прямой поиск по исходному тексту |
+| **`entities`** | `Entity.canonical_name`, `Entity.aliases`, `Entity.summary` (FTS — Phase 4) | `Entity.name_embedding` | Structured entity match |
+| **`facts`** | `RELATES_TO.fact` (FTS — Phase 4) | `RELATES_TO.fact_embedding` | Structured fact match |
 
-Chunk **не** имеет embedding: семантика уже captured в extracted facts; дублировать весь `content` в vector index избыточно и дорого.
+По умолчанию (`search_scope=None`) активны **все три** scope. Caller MAY сузить набор, например `search_scope=["entities", "facts"]` — без FTS по raw chunk text.
+
+Chunk **не** имеет embedding: семантика captured в extracted facts; дублировать весь `content` в vector index избыточно и дорого.
 
 ### 7.1. Query API
 
@@ -765,13 +799,16 @@ search(
     tenant_id: str,            # REQUIRED — все результаты только из этого tenant
     limit: int = 20,
     filters: SearchFilters | None = None,
-    search_mode: "chunks" | "facts" | "entities" | "hybrid" = "hybrid",
+    search_scope: list[Literal["chunks", "facts", "entities"]] | None = None,
+    # None → все scope: chunks + facts + entities
     as_of: datetime | None = None,
-    center_entity_uuid: str | None = None,  # optional graph bias
+    center_entity_uuid: str | None = None,  # optional graph bias (Phase 4)
     expand_adjacent_chunks: bool = False,   # при hit — включить NEXT_CHUNK neighbors в выдачу
     snippet_max_chars: int = 400,           # excerpt вокруг match; 0 = full content
 ) -> SearchResults
 ```
+
+**`search_scope`:** опциональное ограничение каналов retrieval. `None` или опущен — эквивалент `["chunks", "facts", "entities"]`. Каждый scope выполняется **независимо**; результат — union соответствующих списков в `SearchResults` (§7.7). Пустой список → validation error.
 
 ### 7.2. SearchFilters
 
@@ -808,33 +845,35 @@ class SearchFilters:
 
 **Применение filters в search:** если заданы `source_type`, `source_actor`, `document_metadata`, `document_uuids` — **pre-filter** → множество разрешённых `chunk_uuid` (§8.3); retrieval (§7.3) работает только внутри этого scope.
 
-### 7.3. Hybrid retrieval pipeline
+### 7.3. Retrieval pipeline
+
+**Effective scope:** `search_scope or ["chunks", "facts", "entities"]`.
 
 ```
-0. Pre-filter (optional) → allowed_chunk_uuids from Document filters (§8.3)
-query
-  ├─ fulltext / BM25 (scoped to allowed chunks / facts / entities)
-  │     ├─ Chunk.content               ← primary keyword; hits = chunks with text
-  │     ├─ RELATES_TO.fact
-  │     └─ Entity.canonical_name, Entity.aliases
-  ├─ embed query → vector search
-  │     ├─ RELATES_TO.fact_embedding   → resolve source_chunk_uuids → Chunk.content
-  │     └─ Entity.name_embedding       → MENTIONS / fact traversal → chunks
-  └─ optional: 1-hop BFS from center_entity_uuid or top entity hits
-        │
-        ▼
-  candidate pool (union; dedupe by chunk_uuid)
-        │
-        ▼
-  RRF rerank (k=60) across chunk-FTS / fact-vector / entity-vector rank lists
-        │
-        ▼
-  score cutoff → SearchResults (ChunkHit with content/snippet — §7.7)
+0. Pre-filter (optional, Phase 4) → allowed_chunk_uuids from Document filters (§8.3)
+
+For each scope in effective scope (независимо):
+
+  "chunks"  → FTS / BM25 на Chunk.content
+  "entities"→ vector на Entity.name_embedding
+              (+ FTS на canonical_name, aliases, summary — Phase 4)
+  "facts"   → vector на RELATES_TO.fact_embedding
+              (+ FTS на RELATES_TO.fact — Phase 4)
+
+Phase 4 — full hybrid (§13):
+  ├─ optional: 1-hop BFS from center_entity_uuid or top entity hits
+  ├─ materialize: vector hit по fact/entity → Chunk.content через source_chunk_uuids / MENTIONS
+  ├─ candidate pool (union; dedupe by chunk_uuid для ChunkHit)
+  ├─ RRF rerank (k=60) across chunk-FTS / fact-FTS+vector / entity-FTS+vector rank lists
+  └─ score cutoff → SearchResults (§7.7)
+
+Phase 1 — simplified (§13): scope-каналы выполняются независимо; без materialize в chunks,
+  без RRF, без graph hop; EntityHit / FactHit / ChunkHit возвращаются напрямую из своего канала.
 ```
 
-**Правило:** vector hit по fact/entity **не** возвращается без chunk — подтягивается `Chunk.content` из provenance. Document как отдельная строка результата **не возвращается**.
+**Правило (Phase 4+):** vector hit по fact/entity **materialize'ится** в chunk — подтягивается `Chunk.content` из provenance для `ChunkHit` и `FactHit.source_chunk`. Document как отдельная строка результата **не возвращается**.
 
-**`search_mode=chunks`:** только fulltext по `Chunk.content` (без vector).
+**`search_scope=["chunks"]`:** только FTS по `Chunk.content`; списки `facts` / `entities` пусты.
 
 ### 7.4. Reranking (алгоритмический)
 
@@ -909,26 +948,27 @@ class FactHit:
     invalid_at: datetime | None
     score: float
     source: SourceCitation        # → chunk; use with source chunk text in UI
-    source_chunk: ChunkHit | None # populated when search_mode includes facts
+    source_chunk: ChunkHit | None # populated when "facts" in scope и provenance materialize (Phase 4+)
 
 class SearchResults:
     chunks: list[ChunkHit]         # PRIMARY — текст источника
-    facts: list[FactHit]           # if search_mode in (facts, hybrid)
-    entities: list[EntityHit]      # if search_mode in (entities, hybrid)
+    facts: list[FactHit]           # if "facts" in search_scope
+    entities: list[EntityHit]      # if "entities" in search_scope
     total_candidates: int
     latency_ms: float
 ```
 
-**`search_mode` и выдача:**
+**`search_scope` и выдача:**
 
-| Mode | `chunks` | `facts` | `entities` | Retrieval |
-|------|----------|---------|------------|-----------|
-| `chunks` | да | — | — | FTS на `Chunk.content` only |
-| `facts` | — | да | — | vector + FTS на facts → chunk provenance |
-| `entities` | — | — | да | vector + FTS на entities |
-| `hybrid` | да (primary UI) | да | да | FTS chunks + vector facts/entities → RRF |
+| `search_scope` | `chunks` | `facts` | `entities` | Retrieval (Phase 4) |
+|------------------|----------|---------|------------|---------------------|
+| `None` (default) | да | да | да | все каналы → RRF → materialize |
+| `["chunks"]` | да | — | — | FTS `Chunk.content` only |
+| `["facts"]` | — | да | — | vector (+ FTS) facts → provenance |
+| `["entities"]` | — | — | да | vector (+ FTS incl. `summary`) entities → provenance |
+| `["entities", "facts"]` | — | да | да | structured layer only |
 
-В `hybrid` клиент показывает **chunks с текстом**; `facts` / `entities` — структурированное дополнение. Каждый `FactHit` дублирует provenance через `source` / опционально `source_chunk`.
+При default scope клиент показывает **chunks с текстом** как primary UI; `facts` / `entities` — структурированное дополнение. Каждый `FactHit` дублирует provenance через `source` / опционально `source_chunk` (Phase 4+).
 
 **Формат `SourceCitation.label` (default):**
 
@@ -1024,11 +1064,14 @@ RELATES_TO.source_chunk_uuids[]
 1. По `SearchFilters` выбрать `Document`, удовлетворяющие `tenant_id` + `source_type` + `source_actor` + `document_metadata` (B-tree на `Document.metadata_*`).
 2. Собрать все `Chunk.uuid` этих documents (`HAS_CHUNK` + `NEXT_CHUNK` chain, или `Chunk.document_uuid IN …`).
 3. Передать `allowed_chunk_uuids` в retrieval:
-   - **chunks mode:** FTS только по chunks из списка;
-   - **facts mode:** fact попадает в pool, если **хотя бы один** `source_chunk_uuid ∈ allowed_chunk_uuids`;
-   - **entities mode:** entity через `MENTIONS` или fact traversal из scoped chunks/facts.
+   - **`"chunks"` in scope:** FTS только по chunks из списка;
+   - **`"facts"` in scope:** fact попадает в pool, если **хотя бы один** `source_chunk_uuid ∈ allowed_chunk_uuids`;
+   - **`"entities"` in scope:** entity проходит filter по **OR**:
+     - есть `MENTIONS` от `Chunk`, где `chunk_uuid ∈ allowed_chunk_uuids`, **или**
+     - есть incident `RELATES_TO` (source/target), у которого в `source_chunk_uuids` есть хотя бы один `chunk_uuid ∈ allowed_chunk_uuids`.
 
 **Семантика multi-provenance:** fact с `source_chunk_uuids: [A, B]` проходит filter `session_id=sess-42`, если **любой** source chunk ведёт к document с этим metadata (OR).
+Для entities действует тот же принцип OR через provenance: entity возвращается, если она подтверждается **хотя бы одним** допустимым chunk по одному из путей выше.
 
 **Cypher (pre-filter, conceptual):**
 
@@ -1050,6 +1093,25 @@ MATCH (c:Chunk {uuid: chunk_uuid, tenant_id: $tenant_id})
 MATCH (d:Document {uuid: c.document_uuid, tenant_id: $tenant_id})
 WHERE d.metadata_session_id = $session_id
 RETURN r LIMIT 1
+```
+
+**Cypher (entity hit + filter check, OR semantics):**
+
+```cypher
+MATCH (e:Entity {tenant_id: $tenant_id})
+WHERE e.uuid = $entity_uuid
+  AND (
+    EXISTS {
+      MATCH (c:Chunk {tenant_id: $tenant_id})-[:MENTIONS]->(e)
+      WHERE c.uuid IN $allowed_chunk_uuids
+    }
+    OR EXISTS {
+      MATCH (e)-[r:RELATES_TO {tenant_id: $tenant_id}]-(:Entity)
+      UNWIND r.source_chunk_uuids AS chunk_uuid
+      WHERE chunk_uuid IN $allowed_chunk_uuids
+    }
+  )
+RETURN e
 ```
 
 **Производительность:** promoted keys (`index_keys`) на `Document` — для pre-filter без scan по map. Полный JSON `metadata` map на Document для read/display; фильтруемые ключи **дублируются** в `metadata_{key}` только на Document, не на fact/chunk.
@@ -1125,16 +1187,17 @@ Hard delete document с каскадной очисткой связанных f
 ```python
 class IngestReport:
     document_uuid: str
-    status: str
     entities_created: int
     entities_merged: int
     facts_created: int
     facts_merged: int
-    facts_invalidated: int
+    facts_invalidated: int   # Phase 3+
     facts_rejected: int
     warnings: list[str]
     processing_time_ms: float
 ```
+
+Возвращается **только при успешном** ingest. Hard failure → exception, не IngestReport. Поле **`status` не используется** — успех/ошибка определяются наличием Document в графе vs raised exception.
 
 ### 9.4. Errors (write path)
 
@@ -1204,12 +1267,12 @@ CI блокирует merge если metrics по integration corpus degrade.
 |--------|----------|-----|
 | Unit of input | Episode (message/text/json) | Document → Chunk(s), extract always on Chunk |
 | Extraction context | Previous episodes in edges | Current document only |
-| Validation | Name in entity list | + evidence + endpoint-in-fact |
+| Validation | Name in entity list | Phase 1: structural gates (endpoints-in-fact, predicate format, …); Phase 6: + citation/vector anti-hallucination |
 | Node dedup | MinHash + LLM | Per-chunk fuzzy vs graph; auto-merge / gray LLM |
 | Edge dedup | Exact + per-edge LLM | Per-chunk fuzzy vs graph; auto-merge / gray LLM |
 | Self-edges | Allowed in combined mode | Unary facts via self-loop; binary requires distinct endpoints |
 | Summary | Concat edge facts / append per ingest | Extract short summary; **LLM merge** on entity merge (§6.6.5) |
-| Search rerank | Often cross-encoder | RRF + cutoff; **Chunk** FTS + fact/entity vector → ChunkHit |
+| Search rerank | Often cross-encoder | RRF + cutoff; **`search_scope`** — Chunk FTS + entity/fact vector (+ FTS incl. `summary` in Phase 4) → ChunkHit |
 | Backends | 4 graph DBs | Neo4j only |
 | Metadata filter | Partial | First-class `index_keys` |
 | Multi-tenancy | `group_id` / database clone | Mandatory `tenant_id` on all nodes/edges/queries |
@@ -1232,9 +1295,9 @@ CI блокирует merge если metrics по integration corpus degrade.
 ### Phase 1 — Ingestion MVP
 - **Normalize:** Markdown (§6.2); JSON → YAML-like flatten (§6.2)
 - **Chunking (minimal):** весь normalized текст → **один** Chunk (`index=0`, `chunk_total=1`); без split по размеру/заголовкам; `HAS_CHUNK` от Document
-- **Ingest pipeline:** `add_document` — persist Document + Chunk; extract + validate + persist per chunk (exact dedup only); persist `MENTIONS`
+- **Ingest pipeline:** `add_document` — persist Document + Chunk; extract + validate + persist per chunk (exact dedup only); persist `MENTIONS`; extraction prompt — **все** distinct predicates tenant'а
 - **`delete_document` cascade (§9.1.1):** hard delete facts (sole source) / trim `source_chunk_uuids` (multi-provenance); remove chunk `MENTIONS`; delete orphan entities; then Document + Chunks
-- Basic search (vector OR fulltext)
+- **Search:** `search_scope` (default — все каналы); независимо per scope: FTS `chunks` / vector `entities` / vector `facts`; без provenance hop в chunks, без rerank (Phase 4)
 
 ### Phase 2 — Integrity
 - Per-chunk entity resolve (alias index + fuzzy + gray-zone LLM)
@@ -1248,8 +1311,9 @@ CI блокирует merge если metrics по integration corpus degrade.
 - `as_of` search filter
 
 ### Phase 4 — Search
-- Hybrid BM25 + vector + RRF
-- Metadata filters
+- Full hybrid: FTS (`Chunk.content`, `RELATES_TO.fact`, `Entity.canonical_name` / `aliases` / **`summary`**) + vector + RRF
+- Provenance materialize: entity/fact vector hits → `Chunk.content` через `source_chunk_uuids` / `MENTIONS`
+- Metadata filters (pre-filter → `allowed_chunk_uuids`)
 - Graph 1-hop expansion
 - Score cutoff tuning
 
@@ -1258,6 +1322,15 @@ CI блокирует merge если metrics по integration corpus degrade.
 - Async job queue
 - IngestReport + observability
 - Regression corpus integration tests in CI
+- **Extraction prompt:** top-K predicates by frequency when tenant vocabulary exceeds threshold (§6.4)
+
+### Phase 6 — Eval-driven quality (optional)
+
+> Не блокер релиза MVP. Стартует **по результатам** regression corpus / integration eval, если метрики hallucination/wrong-fact недопустимы.
+
+- **Citation validation (§6.5):** LLM → fact + verbatim quotes; quotes ⊆ chunk; vector proximity fact↔quotes
+- Дополнительные validation gates и prompt policy по итогам eval
+- Пороги и reject vs warning tier — tunable при внедрении
 
 ---
 
@@ -1270,6 +1343,10 @@ CI блокирует merge если metrics по integration corpus degrade.
 - **Hard delete document** — каскад по §9.1.1: facts с единственным источником — hard delete; multi-provenance — вычесть chunk UUID из `source_chunk_uuids`; orphan entities (нет `MENTIONS` и нет incident facts) — hard delete; затем Document + Chunks. **Phase 0:** только Document + Chunks; **Phase 1:** полный каскад (deliverable ingest MVP).
 - **Unary facts** — self-loop `RELATES_TO` (`source_entity_uuid == target_entity_uuid`), predicate = тип атрибута; без synthetic entity (§4.2, §6.4–6.5, I3).
 - **JSON ingestion** — только алгоритмический flatten → YAML-like text → общий LLM extract на chunk (§6.2). JSONPath / per-schema deterministic mapping не делаем.
+- **`search_scope`** — вместо `search_mode`: default `None` = все каналы (`chunks`, `facts`, `entities`); опциональное сужение списка. Phase 1 — независимые каналы (FTS chunks / vector entities / vector facts), без materialize и rerank; Phase 4 — full hybrid FTS (incl. `Entity.summary`) + vector + RRF + provenance → chunks (§7).
+- **Document / ingest lifecycle status** — **non-goal.** Библиотека без UI: `add_document` успешен → Document в графе + IngestReport; ошибка → rollback + exception. Progress tracking — клиент. Поле `status` на Document не используется.
+- **Existing predicates в extraction prompt** — Phase 1–4: все distinct predicates tenant'а (cold start — пустой список). Top-K cap по частоте — **Phase 5** (§6.4).
+- **Evidence / citation validation** — **Phase 1:** structural gates only; fact не обязан быть substring chunk; `evidence` не требуется. **Phase 6 (eval-driven):** fact + verbatim quotes, quote substring match, vector proximity (§6.5).
 
 ---
 
@@ -1277,7 +1354,7 @@ CI блокирует merge если metrics по integration corpus degrade.
 
 | Term | Definition |
 |------|------------|
-| **Document** | Контейнер ingestion: metadata, hash, status; текст только на chunks |
+| **Document** | Контейнер ingestion: metadata, hash; текст только на chunks; в графе только после успешного ingest |
 | **Chunk** | Единственная единица текста и extraction; ≥ 1 на document; несёт `index` + `chunk_total` для citation |
 | **Entity** | Canonical node; `summary` = consolidated description (§6.6.5) |
 | **Fact** | Directed `RELATES_TO` edge with natural language assertion; unary facts — self-loop on one `Entity` |
