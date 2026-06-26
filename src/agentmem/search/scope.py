@@ -1,0 +1,12 @@
+from agentmem.models.errors import AgentMemValidationError
+from agentmem.models.search import SearchScope
+
+_ALL_SCOPES: list[SearchScope] = ["chunks", "facts", "entities"]
+
+
+def resolve_search_scope(search_scope: list[SearchScope] | None) -> list[SearchScope]:
+    if search_scope is None:
+        return list(_ALL_SCOPES)
+    if not search_scope:
+        raise AgentMemValidationError("search_scope must not be empty")
+    return list(search_scope)

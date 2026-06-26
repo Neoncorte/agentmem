@@ -1,0 +1,111 @@
+{
+  "response": {
+    "entities": [
+      {
+        "entity_type": "Organization",
+        "mentions": [
+          "Neoncorte Bio sits at the intersection of artificial intelligence and protein & enzyme engineering.",
+          "What services does Neoncorte Bio provide?"
+        ],
+        "name": "Neoncorte Bio",
+        "summary": "Neoncorte Bio operates at the intersection of artificial intelligence and protein & enzyme engineering, providing AI-powered solutions for enzyme and protein engineering, aptamer design, and antibody discovery."
+      },
+      {
+        "entity_type": "Organization",
+        "mentions": [
+          "NVIDIA Inception \u2013 Access to cutting\u2011edge GPU technologies, expert guidance, and a global AI ecosystem."
+        ],
+        "name": "NVIDIA Inception",
+        "summary": "NVIDIA Inception is a global AI program that provides access to cutting-edge GPU technologies, expert guidance, and a global AI ecosystem."
+      },
+      {
+        "entity_type": "Organization",
+        "mentions": [
+          "Nebius for Startups \u2013 High\u2011performance compute infrastructure optimized for large\u2011scale AI workloads and technical support."
+        ],
+        "name": "Nebius for Startups",
+        "summary": "Nebius for Startups provides high-performance compute infrastructure optimized for large-scale AI workloads and technical support."
+      },
+      {
+        "entity_type": "Person",
+        "mentions": [
+          "ResearchGate profile](https://www.researchgate.net/profile/Nikolai-Russkikh/research)"
+        ],
+        "name": "Nikolai Russkikh",
+        "summary": "Nikolai Russkikh has a ResearchGate profile listing their publications."
+      },
+      {
+        "entity_type": null,
+        "mentions": [
+          "Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI\u2011driven Multiparametric Rational Design (July 2024)"
+        ],
+        "name": "Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI\u2011driven Multiparametric Rational Design",
+        "summary": "A publication by Neoncorte Bio from July 2024 available on ResearchGate."
+      },
+      {
+        "entity_type": null,
+        "mentions": [
+          "Rectangular Knot Diagrams Classification with Deep Learning (October 2022)"
+        ],
+        "name": "Rectangular Knot Diagrams Classification with Deep Learning",
+        "summary": "A publication from October 2022 available on ResearchGate."
+      }
+    ],
+    "facts": [
+      {
+        "evidence": "Proud Member of Leading Global AI Programs \u2013 NVIDIA Inception",
+        "fact": "Neoncorte Bio is a proud member of the NVIDIA Inception global AI program.",
+        "invalid_at": null,
+        "predicate": "MEMBER_OF",
+        "source_name": "Neoncorte Bio",
+        "target_name": "NVIDIA Inception",
+        "valid_at": null
+      },
+      {
+        "evidence": "Proud Member of Leading Global AI Programs \u2013 Nebius for Startups",
+        "fact": "Neoncorte Bio is a proud member of the Nebius for Startups program.",
+        "invalid_at": null,
+        "predicate": "MEMBER_OF",
+        "source_name": "Neoncorte Bio",
+        "target_name": "Nebius for Startups",
+        "valid_at": null
+      },
+      {
+        "evidence": "AI\u2011powered solutions for enzyme engineering, protein engineering, aptamer design, and antibody discovery.",
+        "fact": "Neoncorte Bio provides AI-powered solutions for enzyme engineering, protein engineering, aptamer design, and antibody discovery.",
+        "invalid_at": null,
+        "predicate": "PROVIDES_SERVICES_IN",
+        "source_name": "Neoncorte Bio",
+        "target_name": "Neoncorte Bio",
+        "valid_at": null
+      },
+      {
+        "evidence": "Our team of computational biologists, bioinformaticians, and machine\u2011learning experts accelerates innovation in enzyme design, reducing costs and shortening development timelines.",
+        "fact": "Neoncorte Bio accelerates innovation in enzyme design, reducing costs and shortening development timelines.",
+        "invalid_at": null,
+        "predicate": "ACCELERATES_INNOVATION_IN",
+        "source_name": "Neoncorte Bio",
+        "target_name": "Neoncorte Bio",
+        "valid_at": null
+      },
+      {
+        "evidence": "Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI\u2011driven Multiparametric Rational Design (July 2024)",
+        "fact": "Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI-driven Multiparametric Rational Design is a publication from July 2024 by Neoncorte Bio.",
+        "invalid_at": null,
+        "predicate": "PUBLISHED_BY",
+        "source_name": "Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI\u2011driven Multiparametric Rational Design",
+        "target_name": "Neoncorte Bio",
+        "valid_at": "2024-07-01T00:00:00Z"
+      },
+      {
+        "evidence": "It integrates deep learning, molecular dynamics, and data\u2011driven predictive modeling to generate and rank candidate biomolecules based on user\u2011provided targets and desired functions.",
+        "fact": "Neoncorte Bio's AI platform integrates deep learning, molecular dynamics, and data-driven predictive modeling to generate and rank candidate biomolecules.",
+        "invalid_at": null,
+        "predicate": "PLATFORM_INTEGRATES",
+        "source_name": "Neoncorte Bio",
+        "target_name": "Neoncorte Bio",
+        "valid_at": null
+      }
+    ]
+  }
+}

@@ -1,4 +1,8 @@
+import re
+
 from agentmem.models.errors import AgentMemValidationError
+
+_INDEX_KEY_RE = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]*$")
 
 
 def require_tenant_id(tenant_id: str) -> str:
@@ -12,6 +16,22 @@ def require_tenant_id(tenant_id: str) -> str:
 _SOURCE_TYPES_REQUIRING_ACTOR = frozenset(
     {"user_message", "agent_message", "agent_document"},
 )
+
+
+def validate_index_keys(
+        index_keys: list[str] | None,
+        *,
+        tenant_id: str | None = None,
+) -> None:
+    """Reject index_keys that are unsafe for dynamic Cypher property names."""
+    if not index_keys:
+        return
+    for key in index_keys:
+        if not _INDEX_KEY_RE.match(key):
+            raise AgentMemValidationError(
+                f"Invalid index_key {key!r}: must match {_INDEX_KEY_RE.pattern}",
+                tenant_id=tenant_id,
+            )
 
 
 def validate_source_actor(

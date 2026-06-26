@@ -169,3 +169,86 @@ async def delete_fact(
             resource_type="Fact",
             uuid=fact_uuid,
         )
+
+
+async def find_fact_by_dedup_key(
+        session: AsyncSession,
+        tenant_id: str,
+        source_uuid: str,
+        target_uuid: str,
+        predicate: str,
+        fact_hash: str,
+) -> Fact | None:
+    query = """
+    MATCH (a:Entity {uuid: $source_uuid, tenant_id: $tenant_id})
+          -[r:RELATES_TO {tenant_id: $tenant_id, predicate: $predicate, fact_hash: $fact_hash}]
+          ->(b:Entity {uuid: $target_uuid, tenant_id: $tenant_id})
+    RETURN r, a.uuid AS source_entity_uuid, b.uuid AS target_entity_uuid
+    """
+    result = await session.run(
+        query,
+        tenant_id=tenant_id,
+        source_uuid=source_uuid,
+        target_uuid=target_uuid,
+        predicate=predicate,
+        fact_hash=fact_hash,
+    )
+    record = await result.single()
+    if record is None:
+        return None
+    return _relationship_to_fact(
+        record["r"],
+        source_entity_uuid=record["source_entity_uuid"],
+        target_entity_uuid=record["target_entity_uuid"],
+    )
+
+
+async def append_fact_provenance(
+        session: AsyncSession,
+        tenant_id: str,
+        fact_uuid: str,
+        chunk_uuid: str,
+) -> Fact:
+    query = """
+    MATCH ()-[r:RELATES_TO {uuid: $fact_uuid, tenant_id: $tenant_id}]->()
+    SET r.source_chunk_uuids = [
+        x IN r.source_chunk_uuids + [$chunk_uuid]
+        WHERE NOT x IN r.source_chunk_uuids
+    ]
+    WITH r
+    MATCH (a:Entity {tenant_id: $tenant_id})-[r]->(b:Entity {tenant_id: $tenant_id})
+    RETURN r, a.uuid AS source_entity_uuid, b.uuid AS target_entity_uuid
+    """
+    result = await session.run(
+        query,
+        fact_uuid=fact_uuid,
+        tenant_id=tenant_id,
+        chunk_uuid=chunk_uuid,
+    )
+    record = await result.single()
+    if record is None:
+        raise NotFoundError(
+            f"Fact {fact_uuid!r} not found",
+            tenant_id=tenant_id,
+            resource_type="Fact",
+            uuid=fact_uuid,
+        )
+    return _relationship_to_fact(
+        record["r"],
+        source_entity_uuid=record["source_entity_uuid"],
+        target_entity_uuid=record["target_entity_uuid"],
+    )
+
+
+async def list_distinct_predicates(
+        session: AsyncSession,
+        tenant_id: str,
+) -> list[str]:
+    query = """
+    MATCH ()-[r:RELATES_TO {tenant_id: $tenant_id}]->()
+    RETURN DISTINCT r.predicate AS predicate
+    ORDER BY predicate
+    """
+    result = await session.run(query, tenant_id=tenant_id)
+    records = await result.data()
+    return [record["predicate"] for record in records if record.get("predicate")]

@@ -1,0 +1,12 @@
+{
+  "city": "Daejeon",
+  "name": "Lignum Inc.",
+  "domain": "lignum.co.kr",
+  "country": "South Korea",
+  "industry": "BIOTECHNOLOGY",
+  "description": "Lignum is a biomaterials company, not a protein engineering or biotech R&D operation. Their SSEIF® Biofiller technology is purely chemical/physical processing of lignin for automotive plastics. Despite Dr. Oh-Jin Park's impressive biocatalysis publication history (enzyme-catalyzed synthesis, chiral lactones), this expertise is not currently applied at Lignum and appears to be dormant.\n\nThe company is capital-constrained (~$500K raised, building demo plant) with no evidence of discretionary R&D budget for external ML/AI partnerships. Their wet-lab infrastructure is materials-focused (polymer characterization, injection molding), not suited for protein validation.\n\nHowever, Dr. Park operates 3PLINK International as a consulting platform for \"science-based businesses\" and maintains an academic position with international collaborations (ExpandFibre ecosystem). This creates a potential indirect pathway: he could broker introductions to biotech clients in his network or identify opportunities where Neoncorte's technology applies to biorefinery enzyme optimization. But this is speculative networking, not a near-term pilot opportunity.",
+  "agent_dossier": "147",
+  "numberofemployees": 10,
+  "scientific_domain": "Industrial Biotech",
+  "linkedin_company_page": "https://linkedin.com/company/lignum-inc"
+}

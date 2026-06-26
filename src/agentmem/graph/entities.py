@@ -126,3 +126,59 @@ async def delete_entity(
             resource_type="Entity",
             uuid=entity_uuid,
         )
+
+
+async def find_entity_by_normalized_name(
+        session: AsyncSession,
+        tenant_id: str,
+        normalized: str,
+) -> Entity | None:
+    query = """
+    MATCH (e:Entity {tenant_id: $tenant_id})
+    WHERE toLower(trim(e.canonical_name)) = $normalized
+       OR ANY(a IN e.aliases WHERE toLower(trim(a)) = $normalized)
+    RETURN e
+    LIMIT 1
+    """
+    result = await session.run(query, tenant_id=tenant_id, normalized=normalized)
+    record = await result.single()
+    if record is None:
+        return None
+    return Entity.model_validate(node_to_dict(record["e"]))
+
+
+async def merge_entity_aliases(
+        session: AsyncSession,
+        tenant_id: str,
+        entity_uuid: str,
+        new_aliases: list[str],
+) -> Entity:
+    now = datetime.now(tz=UTC)
+    query = """
+    MATCH (e:Entity {uuid: $uuid, tenant_id: $tenant_id})
+    SET e.aliases = [x IN e.aliases + $new_aliases WHERE x IS NOT NULL AND trim(x) <> ""]
+    WITH e
+    SET e.aliases = reduce(
+        acc = [],
+        x IN e.aliases |
+        CASE WHEN x IN acc THEN acc ELSE acc + x END
+    )
+    SET e.updated_at = $updated_at
+    RETURN e
+    """
+    result = await session.run(
+        query,
+        uuid=entity_uuid,
+        tenant_id=tenant_id,
+        new_aliases=new_aliases,
+        updated_at=now,
+    )
+    record = await result.single()
+    if record is None:
+        raise NotFoundError(
+            f"Entity {entity_uuid!r} not found",
+            tenant_id=tenant_id,
+            resource_type="Entity",
+            uuid=entity_uuid,
+        )
+    return Entity.model_validate(node_to_dict(record["e"]))

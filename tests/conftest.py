@@ -8,13 +8,23 @@ from agentmem import create_knowledge_base
 from agentmem.clients.replay import fixture_mode
 from agentmem.clients.replay_embedder import ReplayEmbedderClient
 from agentmem.clients.replay_llm import ReplayLLMClient
+from datetime import (
+    UTC,
+    datetime,
+)
+from dotenv import load_dotenv
 from neo4j import AsyncGraphDatabase
+from pathlib import Path
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import LogMessageWaitStrategy
+
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 NEO4J_IMAGE = "neo4j:5.26.2"
 NEO4J_BOLT_PORT = 7687
 NEO4J_AUTH = ("neo4j", "password")
+
+REFERENCE_TIME = datetime(2025, 6, 1, 12, 0, 0, tzinfo=UTC)
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -61,12 +71,8 @@ def tenant_id(request) -> str:
 
 
 @pytest.fixture
-async def knowledge_base(neo4j_driver, replay_llm, replay_embedder):
-    return await create_knowledge_base(
-        driver=neo4j_driver,
-        llm_client=replay_llm,
-        embedder_client=replay_embedder,
-    )
+def reference_time() -> datetime:
+    return REFERENCE_TIME
 
 
 @pytest.fixture
@@ -93,4 +99,17 @@ def replay_embedder():
     return ReplayEmbedderClient(
         live,
         embedding_model=os.environ.get("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small"),
+    )
+
+
+@pytest.fixture
+async def knowledge_base(neo4j_driver, replay_llm, replay_embedder):
+    embedding_dimensions = int(
+        os.environ.get("AGENTMEM_EMBEDDING_DIMENSIONS", "1536"),
+    )
+    return await create_knowledge_base(
+        driver=neo4j_driver,
+        llm_client=replay_llm,
+        embedder_client=replay_embedder,
+        embedding_dimensions=embedding_dimensions,
     )

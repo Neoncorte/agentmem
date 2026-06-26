@@ -1,8 +1,11 @@
-import time
 from agentmem.api.ingest_lock import TenantIngestLock
 from agentmem.clients.protocols import (
     EmbedderClient,
     LLMClient,
+)
+from agentmem.config import (
+    DEFAULT_SEARCH_LIMIT,
+    DEFAULT_SNIPPET_MAX_CHARS,
 )
 from agentmem.graph import (
     chunk_links,
@@ -35,19 +38,25 @@ from agentmem.models.enums import (
     ContentType,
     SourceType,
 )
-from agentmem.models.errors import TenantIngestBusyError
 from agentmem.models.fact import (
     Fact,
     FactCreate,
     FactUpdate,
 )
 from agentmem.models.ingest import IngestReport
+from agentmem.models.search import (
+    SearchFilters,
+    SearchResults,
+    SearchScope,
+)
+from agentmem.pipeline.ingest import run_add_document
+from agentmem.search.service import search as run_search
 from datetime import datetime
 from typing import Any
 
 
 class KnowledgeBase:
-    """Public facade for tenant-scoped graph CRUD and stub document ingest."""
+    """Public facade for tenant-scoped graph CRUD, ingest, and search."""
 
     def __init__(
             self,
@@ -187,7 +196,7 @@ class KnowledgeBase:
             force: bool = False,
             chunks: list[str] | None = None,
     ) -> IngestReport:
-        del content, title, metadata, index_keys, reference_time, idempotency_key, force, chunks
+        del idempotency_key, force
 
         tenant_id = require_tenant_id(tenant_id)
         if isinstance(content_type, str):
@@ -196,19 +205,46 @@ class KnowledgeBase:
             source_type = SourceType(source_type)
         validate_source_actor(source_type.value, source_actor, tenant_id=tenant_id)
 
-        if not await self._ingest_lock.try_acquire(tenant_id):
-            raise TenantIngestBusyError(
-                f"Ingest already active for tenant {tenant_id!r}",
-                tenant_id=tenant_id,
-                active_document_uuid=self._ingest_lock.active_document_uuid(tenant_id),
-            )
+        return await run_add_document(
+            graph=self._graph,
+            llm_client=self.llm_client,
+            embedder_client=self.embedder_client,
+            ingest_lock=self._ingest_lock,
+            content=content,
+            tenant_id=tenant_id,
+            content_type=content_type,
+            source_type=source_type,
+            source_actor=source_actor,
+            title=title,
+            metadata=metadata,
+            index_keys=index_keys,
+            reference_time=reference_time,
+            chunks=chunks,
+        )
 
-        started = time.perf_counter()
-        try:
-            return IngestReport(
-                document_uuid="",
-                status="stub",
-                processing_time_ms=(time.perf_counter() - started) * 1000,
-            )
-        finally:
-            await self._ingest_lock.release(tenant_id)
+    async def search(
+            self,
+            query: str,
+            *,
+            tenant_id: str,
+            limit: int = DEFAULT_SEARCH_LIMIT,
+            filters: SearchFilters | None = None,
+            search_scope: list[SearchScope] | None = None,
+            as_of: datetime | None = None,
+            center_entity_uuid: str | None = None,
+            expand_adjacent_chunks: bool = False,
+            snippet_max_chars: int = DEFAULT_SNIPPET_MAX_CHARS,
+    ) -> SearchResults:
+        return await run_search(
+            self._graph,
+            self.embedder_client,
+            query,
+            tenant_id=tenant_id,
+            limit=limit,
+            filters=filters,
+            search_scope=search_scope,
+            as_of=as_of,
+            center_entity_uuid=center_entity_uuid,
+            expand_adjacent_chunks=expand_adjacent_chunks,
+            snippet_max_chars=snippet_max_chars,
+        )

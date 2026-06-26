@@ -1,0 +1,74 @@
+import pytest
+
+from agentmem.models.enums import (
+    ContentType,
+    SourceType,
+)
+from tests.helpers import (
+    REFERENCE_TIME,
+    count_nodes,
+    count_relationships,
+    list_entity_names,
+    load_document,
+    load_expected,
+)
+
+
+@pytest.mark.integration
+async def test_add_document_ingests_json_happy_path(knowledge_base, tenant_id):
+    expected = load_expected("company_info.yaml")
+    content = load_document("company_info.json")
+
+    report = await knowledge_base.add_document(
+        content,
+        tenant_id=tenant_id,
+        content_type=ContentType.JSON,
+        source_type=SourceType.FILE,
+        title="Lignum company profile",
+        reference_time=REFERENCE_TIME,
+    )
+
+    assert report.document_uuid
+    assert report.entities_created >= 1
+    assert report.facts_created >= 1
+    assert report.processing_time_ms >= 0
+
+    doc = await knowledge_base.get_document(tenant_id, report.document_uuid)
+    assert doc.chunk_count == 1
+    assert doc.title == "Lignum company profile"
+
+    chunks = await knowledge_base.list_chunks_for_document(tenant_id, report.document_uuid)
+    assert len(chunks) == 1
+    assert chunks[0].index == 0
+    assert chunks[0].chunk_total == 1
+    assert "Lignum Inc." in chunks[0].content
+
+    entity_names = await list_entity_names(knowledge_base._graph, tenant_id)
+    for spec in expected["entities"]:
+        target = spec["match"]["canonical_name"]
+        assert target in entity_names
+
+    assert await count_nodes(knowledge_base._graph, tenant_id, "Document") == 1
+    assert await count_nodes(knowledge_base._graph, tenant_id, "Chunk") == 1
+    assert await count_relationships(knowledge_base._graph, tenant_id, "MENTIONS") >= 1
+
+
+@pytest.mark.integration
+async def test_add_document_ingests_markdown_happy_path(knowledge_base, tenant_id):
+    content = load_document("neoncorte_about.md")
+
+    report = await knowledge_base.add_document(
+        content,
+        tenant_id=tenant_id,
+        content_type=ContentType.MARKDOWN,
+        source_type=SourceType.FILE,
+        title="Neoncorte About",
+        reference_time=REFERENCE_TIME,
+    )
+
+    assert report.document_uuid
+    assert report.entities_created >= 1
+
+    chunks = await knowledge_base.list_chunks_for_document(tenant_id, report.document_uuid)
+    assert len(chunks) == 1
+    assert "Neoncorte Bio" in chunks[0].content

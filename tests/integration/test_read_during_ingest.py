@@ -25,7 +25,7 @@ async def test_read_during_active_ingest_does_not_wait(knowledge_base, tenant_id
         try:
             hold.set()
             await release.wait()
-            return IngestReport(document_uuid="", status="stub")
+            return IngestReport(document_uuid="")
         finally:
             await knowledge_base._ingest_lock.release(tenant)
 

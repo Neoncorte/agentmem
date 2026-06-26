@@ -6,7 +6,6 @@ from agentmem.models.document import (
 )
 from agentmem.models.enums import (
     ContentType,
-    DocumentStatus,
     SourceType,
 )
 from agentmem.models.errors import (
@@ -44,10 +43,9 @@ async def test_update_and_delete_document(knowledge_base, tenant_id):
     updated = await knowledge_base.update_document(
         tenant_id,
         created.uuid,
-        DocumentUpdate(title="Updated", status=DocumentStatus.COMPLETED),
+        DocumentUpdate(title="Updated"),
     )
     assert updated.title == "Updated"
-    assert updated.status == DocumentStatus.COMPLETED
 
     await knowledge_base.delete_document(tenant_id, created.uuid)
     with pytest.raises(NotFoundError):

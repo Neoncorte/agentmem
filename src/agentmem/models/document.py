@@ -1,7 +1,6 @@
 from agentmem.models.common import validate_source_actor
 from agentmem.models.enums import (
     ContentType,
-    DocumentStatus,
     SourceType,
 )
 from datetime import datetime
@@ -16,7 +15,7 @@ from typing import Any
 
 
 class Document(BaseModel):
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="ignore")
 
     uuid: str
     tenant_id: str
@@ -28,7 +27,6 @@ class Document(BaseModel):
     ingested_at: datetime
     reference_time: datetime
     metadata: dict[str, Any] = Field(default_factory=dict)
-    status: DocumentStatus
     chunk_count: int = Field(ge=1)
 
 
@@ -40,7 +38,6 @@ class DocumentCreate(BaseModel):
     content_hash: str
     reference_time: datetime | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
-    status: DocumentStatus = DocumentStatus.PENDING
     chunk_count: int = Field(default=1, ge=1)
 
     @model_validator(mode="after")
@@ -59,5 +56,4 @@ class DocumentCreate(BaseModel):
 class DocumentUpdate(BaseModel):
     title: str | None = None
     metadata: dict[str, Any] | None = None
-    status: DocumentStatus | None = None
     chunk_count: int | None = Field(default=None, ge=1)

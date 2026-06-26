@@ -1,0 +1,74 @@
+{
+  "response": {
+    "entities": [
+      {
+        "entity_type": "Organization",
+        "mentions": [
+          "Lignum Inc."
+        ],
+        "name": "Lignum Inc.",
+        "summary": "Lignum Inc. is a company that operates in South Korea, led by Dr. Oh-Jin Park."
+      },
+      {
+        "entity_type": "Person",
+        "mentions": [
+          "Dr. Oh-Jin Park"
+        ],
+        "name": "Dr. Oh-Jin Park",
+        "summary": "Dr. Oh-Jin Park is the leader of Lignum Inc."
+      },
+      {
+        "entity_type": "Location",
+        "mentions": [
+          "South Korea"
+        ],
+        "name": "South Korea",
+        "summary": "South Korea is where Lignum Inc. operates."
+      },
+      {
+        "entity_type": "Organization",
+        "mentions": [],
+        "name": "Ghost Corp",
+        "summary": ""
+      }
+    ],
+    "facts": [
+      {
+        "evidence": "Lignum Inc. operates in South Korea.",
+        "fact": "Lignum Inc. operates in South Korea.",
+        "invalid_at": null,
+        "predicate": "OPERATES_IN",
+        "source_name": "Lignum Inc.",
+        "target_name": "South Korea",
+        "valid_at": "2025-06-01T12:00:00Z"
+      },
+      {
+        "evidence": "Dr. Oh-Jin Park leads the company.",
+        "fact": "Dr. Oh-Jin Park leads Lignum Inc.",
+        "invalid_at": null,
+        "predicate": "LEADS",
+        "source_name": "Dr. Oh-Jin Park",
+        "target_name": "Lignum Inc.",
+        "valid_at": "2025-06-01T12:00:00Z"
+      },
+      {
+        "evidence": "ignored",
+        "fact": "short",
+        "invalid_at": null,
+        "predicate": "bad-predicate",
+        "source_name": "Lignum Inc.",
+        "target_name": "South Korea",
+        "valid_at": null
+      },
+      {
+        "evidence": "ignored",
+        "fact": "Ghost Corp appears in this invalid fact sentence.",
+        "invalid_at": null,
+        "predicate": "UNKNOWN",
+        "source_name": "Ghost Corp",
+        "target_name": "South Korea",
+        "valid_at": null
+      }
+    ]
+  }
+}

@@ -2,26 +2,36 @@ import asyncio
 
 import pytest
 
+from agentmem.models.enums import (
+    ContentType,
+    SourceType,
+)
 from agentmem.models.errors import (
     AgentMemValidationError,
     TenantIngestBusyError,
 )
 from agentmem.models.ingest import IngestReport
-
-
-@pytest.mark.integration
-async def test_add_document_stub_returns_placeholder(knowledge_base, tenant_id):
-    report = await knowledge_base.add_document("body", tenant_id=tenant_id)
-    assert report.document_uuid == ""
-    assert report.status == "stub"
-    assert report.entities_created == 0
-    assert report.facts_created == 0
+from tests.helpers import REFERENCE_TIME
 
 
 @pytest.mark.integration
 async def test_add_document_rejects_empty_tenant_id(knowledge_base):
     with pytest.raises(AgentMemValidationError, match="tenant_id is required"):
         await knowledge_base.add_document("body", tenant_id="")
+
+
+@pytest.mark.integration
+async def test_add_document_completes_under_ingest_lock(knowledge_base, tenant_id):
+    report = await knowledge_base.add_document(
+        "Short markdown body for lock smoke test.",
+        tenant_id=tenant_id,
+        content_type=ContentType.MARKDOWN,
+        source_type=SourceType.FILE,
+        reference_time=REFERENCE_TIME,
+    )
+    assert report.document_uuid
+    doc = await knowledge_base.get_document(tenant_id, report.document_uuid)
+    assert doc.chunk_count == 1
 
 
 @pytest.mark.integration
@@ -42,7 +52,7 @@ async def test_concurrent_add_document_same_tenant_raises_busy(knowledge_base, t
         try:
             hold.set()
             await release.wait()
-            return IngestReport(document_uuid="", status="stub")
+            return IngestReport(document_uuid="")
         finally:
             await knowledge_base._ingest_lock.release(tenant)
 
@@ -56,7 +66,7 @@ async def test_concurrent_add_document_same_tenant_raises_busy(knowledge_base, t
 
         release.set()
         report = await asyncio.wait_for(first, timeout=2.0)
-        assert report.status == "stub"
+        assert report.document_uuid == ""
     finally:
         knowledge_base.add_document = original
 
@@ -80,7 +90,7 @@ async def test_concurrent_add_document_different_tenants_allowed(knowledge_base)
             if tenant == "tenant-a":
                 hold_a.set()
                 await release.wait()
-            return IngestReport(document_uuid="", status="stub")
+            return IngestReport(document_uuid="")
         finally:
             await knowledge_base._ingest_lock.release(tenant)
 
@@ -90,10 +100,10 @@ async def test_concurrent_add_document_different_tenants_allowed(knowledge_base)
         await asyncio.wait_for(hold_a.wait(), timeout=2.0)
 
         report_b = await knowledge_base.add_document("second", tenant_id="tenant-b")
-        assert report_b.status == "stub"
+        assert report_b.document_uuid == ""
 
         release.set()
         report_a = await asyncio.wait_for(first, timeout=2.0)
-        assert report_a.status == "stub"
+        assert report_a.document_uuid == ""
     finally:
         knowledge_base.add_document = original

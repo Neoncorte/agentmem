@@ -11,10 +11,3 @@ class SourceType(str, Enum):
     USER_MESSAGE = "user_message"
     AGENT_MESSAGE = "agent_message"
     AGENT_DOCUMENT = "agent_document"
-
-
-class DocumentStatus(str, Enum):
-    PENDING = "pending"
-    PROCESSING = "processing"
-    COMPLETED = "completed"
-    FAILED = "failed"

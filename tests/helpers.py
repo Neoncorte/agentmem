@@ -1,0 +1,109 @@
+"""Shared helpers for integration and replay tests."""
+
+import yaml
+from agentmem.graph.driver import GraphSessionFactory
+from datetime import (
+    UTC,
+    datetime,
+)
+from pathlib import Path
+from typing import Any
+
+FIXTURES_ROOT = Path(__file__).resolve().parent / "fixtures"
+DOCUMENTS_DIR = FIXTURES_ROOT / "documents"
+EXPECTED_DIR = FIXTURES_ROOT / "expected"
+
+# Fixed reference time keeps LLM replay fingerprints stable across runs.
+REFERENCE_TIME = datetime(2025, 6, 1, 12, 0, 0, tzinfo=UTC)
+
+
+def load_document(name: str) -> str:
+    return (DOCUMENTS_DIR / name).read_text(encoding="utf-8")
+
+
+def load_expected(name: str) -> dict[str, Any]:
+    path = EXPECTED_DIR / name
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+async def count_nodes(graph: GraphSessionFactory, tenant_id: str, label: str) -> int:
+    async with graph.session() as session:
+        result = await session.run(
+            f"MATCH (n:{label} {{tenant_id: $tenant_id}}) RETURN count(n) AS c",
+            tenant_id=tenant_id,
+        )
+        record = await result.single()
+        return int(record["c"])
+
+
+async def count_relationships(
+        graph: GraphSessionFactory,
+        tenant_id: str,
+        rel_type: str,
+) -> int:
+    async with graph.session() as session:
+        if rel_type == "MENTIONS":
+            result = await session.run(
+                """
+                MATCH (c:Chunk {tenant_id: $tenant_id})-[m:MENTIONS]->(:Entity)
+                RETURN count(m) AS c
+                """,
+                tenant_id=tenant_id,
+            )
+        else:
+            result = await session.run(
+                f"""
+                MATCH ()-[r:{rel_type} {{tenant_id: $tenant_id}}]->()
+                RETURN count(r) AS c
+                """,
+                tenant_id=tenant_id,
+            )
+        record = await result.single()
+        return int(record["c"])
+
+
+async def list_entity_names(graph: GraphSessionFactory, tenant_id: str) -> list[str]:
+    async with graph.session() as session:
+        result = await session.run(
+            """
+            MATCH (e:Entity {tenant_id: $tenant_id})
+            RETURN e.canonical_name AS name
+            ORDER BY name
+            """,
+            tenant_id=tenant_id,
+        )
+        records = await result.data()
+        return [record["name"] for record in records]
+
+
+async def document_exists(graph: GraphSessionFactory, tenant_id: str, document_uuid: str) -> bool:
+    async with graph.session() as session:
+        result = await session.run(
+            """
+            MATCH (d:Document {uuid: $uuid, tenant_id: $tenant_id})
+            RETURN count(d) AS c
+            """,
+            uuid=document_uuid,
+            tenant_id=tenant_id,
+        )
+        record = await result.single()
+        return int(record["c"]) > 0
+
+
+async def get_document_promoted_metadata(
+        graph: GraphSessionFactory,
+        tenant_id: str,
+        document_uuid: str,
+        key: str,
+) -> object | None:
+    async with graph.session() as session:
+        result = await session.run(
+            f"""
+            MATCH (d:Document {{uuid: $uuid, tenant_id: $tenant_id}})
+            RETURN d.metadata_{key} AS value
+            """,
+            uuid=document_uuid,
+            tenant_id=tenant_id,
+        )
+        record = await result.single()
+        return None if record is None else record["value"]

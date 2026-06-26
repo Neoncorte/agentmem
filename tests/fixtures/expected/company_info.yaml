@@ -1,0 +1,12 @@
+entities:
+  - match:
+      canonical_name: "Lignum Inc."
+facts:
+  - source: "Lignum Inc."
+    target: "Daejeon"
+    predicate: "LOCATED_IN"
+    fact_contains: [ "Daejeon" ]
+search:
+  query: "Lignum biomaterials South Korea"
+  top_chunks_contain: [ "Lignum" ]
+  top_chunk_uuids_min: 1

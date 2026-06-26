@@ -26,9 +26,14 @@ class GraphSessionFactory:
         async with self.session() as session:
             return await session.execute_read(work)
 
-    async def execute_write(self, work: Callable[[AsyncSession], Any]) -> Any:
+    async def execute_write(
+            self,
+            work: Callable[..., Any],
+            *args: Any,
+            **kwargs: Any,
+    ) -> Any:
         async with self.session() as session:
-            return await session.execute_write(work)
+            return await session.execute_write(work, *args, **kwargs)
 
     async def close(self) -> None:
         await self._driver.close()

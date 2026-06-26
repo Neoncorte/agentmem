@@ -48,3 +48,11 @@ def node_to_dict(node: Any) -> dict[str, Any]:
     if "metadata" in data:
         data["metadata"] = deserialize_metadata(data["metadata"])
     return data
+
+
+def relationship_to_dict(relationship: Any) -> dict[str, Any]:
+    data = dict(relationship)
+    for key in ("created_at", "valid_at", "invalid_at", "expired_at", "reference_time"):
+        if key in data:
+            data[key] = to_python_datetime(data[key])
+    return data

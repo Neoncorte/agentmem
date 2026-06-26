@@ -19,7 +19,6 @@ from agentmem.models.entity import (
 )
 from agentmem.models.enums import (
     ContentType,
-    DocumentStatus,
     SourceType,
 )
 from agentmem.models.errors import (
@@ -28,32 +27,57 @@ from agentmem.models.errors import (
     NotFoundError,
     TenantIngestBusyError,
 )
+from agentmem.models.extraction import (
+    ExtractedEntity,
+    ExtractedFact,
+    ExtractionResult,
+)
 from agentmem.models.fact import (
     Fact,
     FactCreate,
     FactUpdate,
 )
 from agentmem.models.ingest import IngestReport
+from agentmem.models.search import (
+    ChunkHit,
+    EntityHit,
+    EntitySummary,
+    FactHit,
+    SearchFilters,
+    SearchResults,
+    SearchScope,
+    SourceCitation,
+)
 
 __all__ = [
     "AgentMemError",
     "AgentMemValidationError",
     "Chunk",
     "ChunkCreate",
+    "ChunkHit",
     "ChunkUpdate",
     "ContentType",
     "Document",
     "DocumentCreate",
-    "DocumentStatus",
     "DocumentUpdate",
     "Entity",
     "EntityCreate",
+    "EntityHit",
+    "EntitySummary",
     "EntityUpdate",
+    "ExtractedEntity",
+    "ExtractedFact",
+    "ExtractionResult",
     "Fact",
     "FactCreate",
+    "FactHit",
     "FactUpdate",
     "IngestReport",
     "NotFoundError",
+    "SearchFilters",
+    "SearchResults",
+    "SearchScope",
+    "SourceCitation",
     "SourceType",
     "TenantIngestBusyError",
     "require_tenant_id",

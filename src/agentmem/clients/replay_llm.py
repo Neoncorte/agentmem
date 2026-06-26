@@ -52,5 +52,5 @@ class ReplayLLMClient:
             max_tokens=max_tokens,
         )
         if mode in {"record", "record-missing"}:
-            save_fixture("llm", fingerprint, {"response": result.model_dump()})
+            save_fixture("llm", fingerprint, {"response": result.model_dump(mode="json")})
         return result
