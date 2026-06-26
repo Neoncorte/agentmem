@@ -194,7 +194,6 @@ class KnowledgeBase:
             reference_time: datetime | None = None,
             idempotency_key: str | None = None,
             force: bool = False,
-            chunks: list[str] | None = None,
     ) -> IngestReport:
         del idempotency_key, force
 
@@ -219,7 +218,6 @@ class KnowledgeBase:
             metadata=metadata,
             index_keys=index_keys,
             reference_time=reference_time,
-            chunks=chunks,
         )
 
     async def search(

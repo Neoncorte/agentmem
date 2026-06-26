@@ -79,12 +79,15 @@ def reference_time() -> datetime:
 def replay_llm():
     from agentmem.clients.openai_llm import OpenAIJsonObjectClient
 
+    model = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
+    small_llm_model = os.environ.get("OPENAI_SMALL_LLM_MODEL", model)
     live = OpenAIJsonObjectClient(
         api_key=os.environ.get("OPENAI_API_KEY", "test-key"),
         base_url=os.environ.get("OPENAI_BASE_URL"),
-        model=os.environ.get("OPENAI_MODEL", "gpt-4o-mini"),
+        model=model,
+        small_llm_model=small_llm_model,
     )
-    return ReplayLLMClient(live, model=os.environ.get("OPENAI_MODEL", "gpt-4o-mini"))
+    return ReplayLLMClient(live, model=model, small_llm_model=small_llm_model)
 
 
 @pytest.fixture

@@ -1,3 +1,4 @@
+import logging
 import time
 import uuid
 from agentmem.api.ingest_lock import TenantIngestLock
@@ -5,7 +6,10 @@ from agentmem.clients.protocols import (
     EmbedderClient,
     LLMClient,
 )
-from agentmem.graph import facts as graph_facts
+from agentmem.graph import (
+    documents as graph_documents,
+    facts as graph_facts,
+)
 from agentmem.graph.driver import GraphSessionFactory
 from agentmem.graph.ingest_persist import (
     IngestPersistPlan,
@@ -21,7 +25,7 @@ from agentmem.models.errors import (
     TenantIngestBusyError,
 )
 from agentmem.models.ingest import IngestReport
-from agentmem.pipeline.chunking import build_single_chunk
+from agentmem.pipeline.chunking import build_chunk_drafts
 from agentmem.pipeline.extract import extract_from_chunk
 from agentmem.pipeline.normalize import (
     compute_content_hash,
@@ -35,6 +39,8 @@ from datetime import (
 from neo4j import AsyncTransaction
 from neo4j.exceptions import ConstraintError
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 
 async def run_add_document(
@@ -52,14 +58,7 @@ async def run_add_document(
         metadata: dict[str, Any] | None,
         index_keys: list[str] | None,
         reference_time: datetime | None,
-        chunks: list[str] | None,
 ) -> IngestReport:
-    if chunks is not None and len(chunks) != 1:
-        raise AgentMemValidationError(
-            "Phase 1 accepts exactly one pre-chunked content element",
-            tenant_id=tenant_id,
-        )
-
     validate_index_keys(index_keys, tenant_id=tenant_id)
 
     if not await ingest_lock.try_acquire(tenant_id):
@@ -70,71 +69,143 @@ async def run_add_document(
         )
 
     started = time.perf_counter()
+    document_uuid: str | None = None
+    chunks_persisted = 0
+
     try:
-        raw_content = chunks[0] if chunks is not None else content
-        normalized = normalize_content(raw_content, content_type)
+        normalized = normalize_content(content, content_type)
+        if not normalized.strip():
+            raise AgentMemValidationError(
+                "Document content is empty after normalization",
+                tenant_id=tenant_id,
+            )
+
         content_hash = compute_content_hash(normalized)
-        chunk_draft = build_single_chunk(normalized)
+        async with graph.session() as session:
+            if await graph_documents.document_exists_by_content_hash(
+                    session,
+                    tenant_id,
+                    content_hash,
+            ):
+                raise AgentMemValidationError(
+                    f"Document with content_hash {content_hash!r} already exists for tenant",
+                    tenant_id=tenant_id,
+                )
+
+        chunk_drafts = await build_chunk_drafts(normalized, llm_client=llm_client)
+        if not chunk_drafts:
+            raise AgentMemValidationError(
+                "Document content is empty after normalization",
+                tenant_id=tenant_id,
+            )
+
         ref_time = reference_time or datetime.now(tz=UTC)
         doc_metadata = metadata or {}
         promoted = _build_promoted_metadata(doc_metadata, index_keys or [])
 
         document_uuid = str(uuid.uuid4())
-        chunk_uuid = str(uuid.uuid4())
+        prev_chunk_uuid: str | None = None
 
-        async with graph.session() as session:
-            existing_predicates = await graph_facts.list_distinct_predicates(
-                session,
-                tenant_id,
-            )
-            extraction = await extract_from_chunk(
-                llm_client=llm_client,
-                chunk_text=chunk_draft.content,
-                reference_time=ref_time,
-                existing_predicates=existing_predicates,
-            )
-            outcome = await build_chunk_persist_plan(
-                session,
-                tenant_id=tenant_id,
-                document_uuid=document_uuid,
-                chunk_uuid=chunk_uuid,
-                chunk_content=chunk_draft.content,
-                title=title,
-                content_type=content_type,
-                source_type=source_type,
-                source_actor=source_actor,
-                content_hash=content_hash,
-                reference_time=ref_time,
-                metadata=doc_metadata,
-                promoted_metadata=promoted,
-                extraction=extraction,
-                embedder_client=embedder_client,
-            )
+        entities_created = 0
+        entities_merged = 0
+        facts_created = 0
+        facts_merged = 0
+        facts_rejected = 0
+        warnings: list[str] = []
 
-        try:
-            await graph.execute_write(_persist_tx, outcome.plan)
-        except ConstraintError as exc:
-            raise AgentMemValidationError(
-                f"Document with content_hash {content_hash!r} already exists for tenant",
-                tenant_id=tenant_id,
-            ) from exc
+        for draft in chunk_drafts:
+            chunk_uuid = str(uuid.uuid4())
+
+            async with graph.session() as session:
+                existing_predicates = await graph_facts.list_distinct_predicates(
+                    session,
+                    tenant_id,
+                )
+                extraction = await extract_from_chunk(
+                    llm_client=llm_client,
+                    chunk_text=draft.content,
+                    reference_time=ref_time,
+                    existing_predicates=existing_predicates,
+                )
+                outcome = await build_chunk_persist_plan(
+                    session,
+                    tenant_id=tenant_id,
+                    document_uuid=document_uuid,
+                    chunk_uuid=chunk_uuid,
+                    chunk_content=draft.content,
+                    chunk_index=draft.index,
+                    chunk_total=draft.chunk_total,
+                    create_document=draft.index == 0,
+                    prev_chunk_uuid=prev_chunk_uuid,
+                    title=title,
+                    content_type=content_type,
+                    source_type=source_type,
+                    source_actor=source_actor,
+                    content_hash=content_hash,
+                    reference_time=ref_time,
+                    metadata=doc_metadata,
+                    promoted_metadata=promoted,
+                    extraction=extraction,
+                    embedder_client=embedder_client,
+                )
+
+            try:
+                await graph.execute_write(_persist_tx, outcome.plan)
+            except ConstraintError as exc:
+                if draft.index == 0:
+                    raise AgentMemValidationError(
+                        f"Document with content_hash {content_hash!r} already exists for tenant",
+                        tenant_id=tenant_id,
+                    ) from exc
+                raise
+
+            chunks_persisted += 1
+            prev_chunk_uuid = chunk_uuid
+
+            entities_created += outcome.entities_created
+            entities_merged += outcome.entities_merged
+            facts_created += outcome.facts_created
+            facts_merged += outcome.facts_merged
+            facts_rejected += outcome.facts_rejected
+            warnings.extend(outcome.warnings)
 
         return IngestReport(
             document_uuid=document_uuid,
-            entities_created=outcome.entities_created,
-            entities_merged=outcome.entities_merged,
-            facts_created=outcome.facts_created,
-            facts_merged=outcome.facts_merged,
-            facts_rejected=outcome.facts_rejected,
-            warnings=outcome.warnings,
+            entities_created=entities_created,
+            entities_merged=entities_merged,
+            facts_created=facts_created,
+            facts_merged=facts_merged,
+            facts_rejected=facts_rejected,
+            warnings=warnings,
             processing_time_ms=(time.perf_counter() - started) * 1000,
         )
+    except Exception as exc:
+        if document_uuid is not None and chunks_persisted > 0:
+            try:
+                await _rollback_ingest_document(graph, tenant_id, document_uuid)
+            except Exception as rollback_exc:
+                logger.exception(
+                    "Compensating rollback failed for document %s tenant %s",
+                    document_uuid,
+                    tenant_id,
+                )
+                raise exc from rollback_exc
+        raise
     finally:
         await ingest_lock.release(tenant_id)
 
 
 async def _persist_tx(tx: AsyncTransaction, plan: IngestPersistPlan) -> None:
     await persist_ingest_plan(tx, plan)
+
+
+async def _rollback_ingest_document(
+        graph: GraphSessionFactory,
+        tenant_id: str,
+        document_uuid: str,
+) -> None:
+    async with graph.session() as session:
+        await graph_documents.delete_document(session, tenant_id, document_uuid)
 
 
 def _build_promoted_metadata(

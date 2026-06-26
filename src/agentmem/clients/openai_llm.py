@@ -23,13 +23,43 @@ class OpenAIJsonObjectClient:
             api_key: str,
             base_url: str | None = None,
             model: str,
+            small_llm_model: str,
             temperature: float = 0.0,
             max_retries: int = LLM_MAX_RETRIES,
     ) -> None:
+        if not small_llm_model.strip():
+            raise ValueError("small_llm_model must be a non-empty model identifier")
         self._client = AsyncOpenAI(api_key=api_key, base_url=base_url)
         self._model = model
+        self._small_llm_model = small_llm_model
         self._temperature = temperature
         self._max_retries = max_retries
+
+    @property
+    def model(self) -> str:
+        return self._model
+
+    @property
+    def small_llm_model(self) -> str:
+        return self._small_llm_model
+
+    async def complete_text(
+            self,
+            messages: list[ChatMessage],
+            *,
+            max_tokens: int | None = None,
+    ) -> str:
+        openai_messages = [
+            {"role": message.role, "content": message.content}
+            for message in messages
+        ]
+        response = await self._client.chat.completions.create(
+            model=self._small_llm_model,
+            messages=openai_messages,
+            temperature=self._temperature,
+            max_tokens=max_tokens,
+        )
+        return (response.choices[0].message.content or "").strip()
 
     async def complete_json(
             self,

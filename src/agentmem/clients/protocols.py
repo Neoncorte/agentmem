@@ -14,6 +14,14 @@ class ChatMessage(BaseModel):
 
 
 class LLMClient(Protocol):
+    @property
+    def model(self) -> str: ...
+
+    @property
+    def small_llm_model(self) -> str:
+        """Non-empty model id for chunker LLM text splitter (not extraction)."""
+        ...
+
     async def complete_json[T: BaseModel](
             self,
             messages: list[ChatMessage],
@@ -21,6 +29,13 @@ class LLMClient(Protocol):
             *,
             max_tokens: int | None = None,
     ) -> T: ...
+
+    async def complete_text(
+            self,
+            messages: list[ChatMessage],
+            *,
+            max_tokens: int | None = None,
+    ) -> str: ...
 
 
 class EmbedderClient(Protocol):

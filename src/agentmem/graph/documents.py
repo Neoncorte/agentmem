@@ -88,6 +88,23 @@ async def create_document(
     return Document.model_validate(node_to_dict(record["d"]))
 
 
+async def document_exists_by_content_hash(
+        session: AsyncSession,
+        tenant_id: str,
+        content_hash: str,
+) -> bool:
+    result = await session.run(
+        """
+        MATCH (d:Document {tenant_id: $tenant_id, content_hash: $content_hash})
+        RETURN count(d) AS count
+        """,
+        tenant_id=tenant_id,
+        content_hash=content_hash,
+    )
+    record = await result.single()
+    return int(record["count"]) > 0
+
+
 async def get_document(
         session: AsyncSession,
         tenant_id: str,
@@ -215,21 +232,28 @@ async def _delete_document_cascade_tx(
             tenant_id=tenant_id,
         )
 
-        mention_result = await tx.run(
+        entity_result = await tx.run(
             """
             UNWIND $chunk_uuids AS chunk_uuid
             MATCH (c:Chunk {uuid: chunk_uuid, tenant_id: $tenant_id})-[m:MENTIONS]->(e:Entity)
-            WITH collect(DISTINCT e.uuid) AS entity_uuids, collect(m) AS mentions
-            UNWIND mentions AS m
-            DELETE m
-            RETURN entity_uuids
+            RETURN collect(DISTINCT e.uuid) AS entity_uuids
             """,
             chunk_uuids=chunk_uuids,
             tenant_id=tenant_id,
         )
-        mention_record = await mention_result.single()
+        entity_record = await entity_result.single()
         candidate_entity_uuids: list[str] = (
-            mention_record["entity_uuids"] if mention_record else []
+            entity_record["entity_uuids"] if entity_record else []
+        )
+
+        await tx.run(
+            """
+            UNWIND $chunk_uuids AS chunk_uuid
+            MATCH (c:Chunk {uuid: chunk_uuid, tenant_id: $tenant_id})-[m:MENTIONS]->()
+            DELETE m
+            """,
+            chunk_uuids=chunk_uuids,
+            tenant_id=tenant_id,
         )
 
         if candidate_entity_uuids:
