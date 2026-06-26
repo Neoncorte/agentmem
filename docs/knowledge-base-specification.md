@@ -83,29 +83,27 @@ Thread/session grouping — через **`metadata`** (например `session
 
 ### 2.1. Chunk-first pipeline
 
-Единица extraction — **chunk**, не document и не «batch документа в конце». Контекст других documents/chunks **не передаётся** в extraction prompt.
+Единица extraction — **chunk**, не document и не «batch документа в конце». В prompt **не** передаётся текст других chunks и других documents; **исключение** — structured carry-over entities/facts предыдущего chunk **того же document** (§6.4, I7).
 
 **Основной цикл** (для каждого chunk, последовательно):
 
 ```
-1. Chunking     → список chunks (без overlap; §6.3)
-2. Extract      → entities + facts из текста chunk (один LLM call)
-3. Validate     → deterministic gates (§6.5; Phase 1 — structural only)
-4. Resolve      → fuzzy match entities/facts против **текущего графа** tenant
-5. Merge/Persist→ auto-merge | LLM (серая зона) | создать новое
+1. Chunking (§6.3) — один раз на document; Phase 1 — один chunk без split
+
+2–5. Per-chunk pipeline (§6.4) — четыре шага; каждый = LLM + алгоритмическая post-validation:
+     2a. Extract entities (name, summary)
+     2b. Dedup & classify entities → target set (unchanged | update | insert)
+     2c. Extract facts (fact, source, target)
+     2d. Dedup & classify facts → target set (unchanged | update | insert)
+
+6. Persist — одна Neo4j-транзакция на chunk: все writes после завершения шагов 2a–2d
 ```
 
-Merge идёт **сразу после каждого chunk**, опираясь на уже записанное в Neo4j (плюс tenant ingest lock — §2.3). Отложенный «document-level dedup в памяти в конце» — **не используем** (graphiti-паттерн, источник дубликатов при overlap/parallel).
+**Контекст между chunks одного document:** шаги 2a и 2c получают **target set** entities/facts **предыдущего chunk** (in-memory carry-over), чтобы LLM могла вернуть **updates** (изменённые name/summary/fact), а не re-invent сущности документа. Carry-over — не substitute текста chunk: новые entities/facts по-прежнему должны опираться на **текст текущего chunk** (I7).
 
-**Трёхзонная resolve-логика** (entities и facts — один принцип):
+Resolve против **текущего графа tenant** (exact + vector candidate retrieval — §6.6.1) выполняется на шагах 2b и 2d; финальное решение unchanged/update/insert — **алгоритмически** по structured output LLM + validation gates. Отложенный «document-level dedup в памяти в конце» — **не используем**.
 
-| Зона | Условие (примерные пороги — tunable) | Действие |
-|------|--------------------------------------|----------|
-| **Auto-merge** | exact hash / alias hit; или fuzzy score ≥ `high` | Смержить без LLM |
-| **Gray zone** | fuzzy score между `low` и `high` | Cheap LLM: duplicate? yes / no / update |
-| **New** | score < `low` или LLM `no` | Новая entity или новое `RELATES_TO` |
-
-При `uncertain` / timeout LLM → **conservative: создать новое** (лучше лишняя нода, чем silent wrong merge).
+**Short IDs в LLM prompt:** при передаче существующих uuid (граф, carry-over предыдущего chunk) — **короткий id** (напр. первая секция uuid до `-`); в post-processing результатов LLM — **remap** на полные uuid перед persist.
 
 **Инварианты** (результат pipeline, не graphiti-стадии):
 
@@ -114,10 +112,10 @@ Merge идёт **сразу после каждого chunk**, опираясь 
 | I1 | У каждого `RELATES_TO` непустой `source_chunk_uuids` | Persist после merge |
 | I2 | Endpoints факта упоминаются в тексте `fact` (binary — оба имени; unary self-loop — имя entity ≥ 1 раз) | Validate (§6.5) |
 | I3 | Unary facts — self-loop `RELATES_TO` (`source == target`); binary facts — distinct endpoints | Validate + persist (§4.2, §6.5) |
-| I4 | Entity: auto-merge только при high confidence; gray → LLM | Resolve (§6.6) |
-| I5 | Fact: semantically same → одно ребро, union `source_chunk_uuids` | Resolve (§6.6) |
+| I4 | Entity dedup/classify — LLM + candidate retrieval; persist только после validation | Steps 2b + §6.5 |
+| I5 | Fact dedup/classify — semantically same → merge, union `source_chunk_uuids` | Steps 2d + §6.5 |
 | I6 | Противоречие по predicate → invalidation, не silent overwrite | Temporal (§5.2) |
-| I7 | Extract только из текущего chunk | Prompt policy |
+| I7 | **Новые** entities/facts — только из **текста текущего chunk**; допустим carry-over target set **предыдущего chunk того же document** для updates; текст других chunks/documents и world knowledge — запрещены | Prompt policy (§6.4.1, §6.4.3) |
 | I8 | Все узлы/рёбра scoped by `tenant_id` | Schema + queries |
 | I9 | Один активный ingest document на `tenant_id` | Ingest lock (§2.3) |
 
@@ -151,7 +149,7 @@ Merge идёт **сразу после каждого chunk**, опираясь 
 **Tenant ingest lock:**
 
 - Захватывается в **начале** `add_document`, освобождается в `finally` (success / failure / rollback).
-- Держится на всём pipeline: chunking → **per-chunk** extract → resolve → persist.
+- Держится на всём pipeline: chunking → per-chunk steps 2a–2d (LLM) → single transaction persist (§6.6.2).
 - **Реализация v1:** in-process `asyncio.Lock` per `tenant_id` внутри библиотеки. **Без Redis, без отдельных lock-сервисов** — только Neo4j (данные) + память процесса (сериализация ingest).
 - **Deployment assumption:** один worker process на deployment (или клиентская очередь per tenant). Несколько процессов, пишущих в один tenant, — out of scope v1; ответственность клиента не запускать parallel workers без очереди.
 
@@ -172,7 +170,7 @@ class TenantIngestBusyError(AgentMemError):
 
 | Этап | LLM | Embeddings | Алгоритмы |
 |------|-----|------------|-----------|
-| Ingestion | Да (extract + merge assist) | Да | Да (validation, fuzzy resolve) |
+| Ingestion | Да (4 шага per chunk, §6.4) | Да | Да (validation, candidate retrieval, classify) |
 | Search | **Нет** | Да (query embedding) | Да (BM25, RRF, cutoff) |
 
 ### 2.5. Cheap-model-first
@@ -195,21 +193,21 @@ Merge/dedup/extraction должны работать на моделях уро�
 | **SearchFilters** | Фильтры по labels, edge types, temporal bounds, metadata | Расширить metadata filters (§8) |
 | **Incremental add, no batch recompute** | Каждый документ обрабатывается отдельно | Per-chunk extract → resolve против графа → persist (§2.1) |
 | **OpenAI-compatible LLM/embedder clients** | OpenRouter, Azure, Ollama | Сохранить как transport layer |
-| **Structured output (Pydantic)** | JSON schema для extraction | Сохранить; упростить до одного combined extract call |
+| **Structured output (Pydantic)** | JSON schema для extraction | Четыре structured calls per chunk (§6.4) |
 | **Neo4j vector index + fulltext** | Индексы на embeddings и текст | Единственный storage driver |
 
 ### 3.2. Не переносить
 
 | Anti-pattern Graphiti | Проблема | Решение agentmem |
 |----------------------|----------|-------------|
-| Два extraction mode (combined vs separate) | Разное поведение, self-edges в одном path | **Один** combined extract + strict validation |
-| `previous_episodes` в edge extraction | Cross-document contamination | Контекст = **только текущий document** |
-| Dedup только exact string match | Paraphrase duplicates | Fuzzy resolve + LLM в серой зоне (§6.6) |
-| Document-level dedup batch в памяти | Дубликаты при overlap / late merge | **Per-chunk** resolve против Neo4j сразу после extract |
-| Parallel edge resolve без within-batch dedup | Дубликаты в одном batch | Sequential chunks + tenant lock; merge после каждого chunk |
+| Два extraction mode (combined vs separate) | Разное поведение, self-edges в одном path | **Четыре** фиксированных шага per chunk (§6.4) + strict validation |
+| `previous_episodes` в edge extraction | Cross-document contamination | Текст текущего chunk + carry-over prior chunk **same document**; без cross-document (I7) |
+| Dedup только exact string match | Paraphrase duplicates | Candidate retrieval (exact + vector) + LLM classify (§6.4.2, §6.4.4) |
+| Document-level dedup batch в памяти | Дубликаты при overlap / late merge | **Per-chunk** classify против Neo4j; persist одной транзакцией на chunk |
+| Parallel edge resolve без within-batch dedup | Дубликаты в одном batch | Sequential chunks + tenant lock; persist после каждого chunk |
 | Parallel bulk `add_episode` | Cross-episode dedup races | **Tenant ingest lock** — один document per tenant (§2.3) |
-| Node summary = concat edge facts / per-chunk snippets | Рост без сжатия, усиление ошибок | Extract → short summary; **merge summary только через LLM** (§6.6.5) |
-| LLM dedup без fallback | Silent failure → duplicates | Deterministic pre-filter + LLM confirm + conservative default |
+| Node summary = concat edge facts / per-chunk snippets | Рост без сжатия, усиление ошибок | Extract summary per chunk; update через step 2a + classify step 2b |
+| LLM dedup без fallback | Silent failure → duplicates | Post-validation gates + conservative default на classify (§6.5) |
 | Fuzzy node dedup threshold 0.9 без alias registry | `Tarasenko` ≠ `Evgeny Tarasenko` | Canonical names + alias index |
 | `group_id` как multi-database hack | Сложность, неявная изоляция | Явный **`tenant_id`** на всех узлах/рёбрах + mandatory filter (§2.2) |
 | 4 graph backends | Рас dispersion усилий | Только Neo4j |
@@ -300,7 +298,7 @@ Entity {
   uuid: string
   tenant_id: string          // REQUIRED
   canonical_name: string     // display / primary name
-  summary: string            // consolidated description; see §6.4, §6.6.5
+  summary: string            // consolidated description; see §6.4.1–6.4.2
   name_embedding: float[]    // embedding of canonical_name
   entity_type: string        // optional: Person, Organization, Location, ...
   aliases: string[]          // normalized alias strings
@@ -506,12 +504,12 @@ add_document(tenant_id, content, content_type, metadata, reference_time?, chunks
   ├─ 4. Chunk (always ≥ 1) OR accept pre-chunked `chunks[]` (§6.3)
   │     → build HAS_CHUNK + NEXT_CHUNK chain (if count > 1)
   ├─ 5. For each chunk (**sequential**, §2.3):
-  │     ├─ 5a. LLM Extract (entities + facts + temporal hints)
-  │     ├─ 5b. Deterministic Validate (§6.5)
-  │     ├─ 5c. Entity Resolve — fuzzy vs existing graph (§6.6)
-  │     ├─ 5d. Fact Resolve — fuzzy vs existing graph (§6.6)
-  │     ├─ 5e. Temporal resolve (contradiction → invalidation, §5.2)
-  │     └─ 5f. Persist entities/facts + embed (Neo4j write)
+  │     ├─ 5a. Extract entities (name, summary) — LLM + validate (§6.4.1, §6.5)
+  │     ├─ 5b. Dedup & classify entities — candidates + LLM + validate → target set (§6.4.2)
+  │     ├─ 5c. Extract facts (fact, source, target) — LLM + validate (§6.4.3, §6.5)
+  │     ├─ 5d. Dedup & classify facts — candidates + LLM + validate → target set (§6.4.4)
+  │     ├─ 5e. Temporal resolve (contradiction → invalidation, §5.2) — Step 8+
+  │     └─ 5f. **Single Neo4j transaction:** persist entities/facts/changes + embed + MENTIONS
   └─ 6. Commit (Document + все writes ingest), release lock, return IngestReport
 ```
 
@@ -596,27 +594,111 @@ skills:
 
 **Оценка размера (transient, не в БД):** эвристика `len(text) // 4` in-memory для default chunker. В Neo4j **не сохраняется**.
 
-### 6.4. Extraction (один LLM call на chunk)
+### 6.4. Per-chunk pipeline (четыре шага)
 
-**Input:** chunk text, `reference_time`, optional `entity_types` schema, **existing predicates** tenant'а (read path: distinct `predicate` на `RELATES_TO` в графе; cold start — пустой список).
+**Phase 1 (реализовано):** один combined LLM call (entities + facts) + exact dedup only — interim до **Step 7** (§13), когда steps 3–6 собираются в единый persist path.
 
-**Список predicates в prompt по фазам:**
+**Целевой pipeline (Steps 3–7):** четыре последовательных LLM-шага per chunk; каждый = structured output → post-validation. Steps 3–6 — по одному шагу pipeline; Step 7 — wire + **одна Neo4j-транзакция** на chunk (§6.6.2).
 
-| Фаза | Поведение |
-|------|-----------|
-| **Phase 1–4** | Все distinct predicates tenant'а (без cap) |
-| **Phase 5** | При превышении порога — **top-K по частоте** (tunable K); иначе все distinct |
+**Short IDs:** uuid из графа и carry-over предыдущего chunk в prompt — как **short_id** (первая секция uuid, напр. `a1b2c3d4` из `a1b2c3d4-e5f6-…`). LLM ссылается только на short_id; mapper short_id ↔ full uuid строится до вызова и применяется к output до validation/persist.
 
-Phase 5 нужен, когда vocabulary tenant'а разрастается и полный список не помещается в prompt / ухудшает reuse signal.
+**Carry-over между chunks одного document** (in-memory, не из Neo4j re-read):
 
-**Output (structured):**
+| Переменная | Обновляется после | Передаётся в |
+|------------|-------------------|--------------|
+| `prev_chunk_entities` | шаг 2b (target entity set) | шаг 2a следующего chunk |
+| `prev_chunk_facts` | шаг 2d (target fact set) | шаг 2c следующего chunk |
+
+Первый chunk (`index=0`): carry-over пустой.
+
+**Список predicates в prompt:**
+
+| Шаг | Поведение |
+|-----|-----------|
+| **Steps 3–14** | Все distinct predicates tenant'а (без cap) |
+| **Step 15** | При превышении порога — **top-K по частоте** (tunable K) |
+
+---
+
+#### 6.4.1. Step 1 — Extract entities (name, summary)
+
+**Input:** `chunk_text`; `prev_chunk_entities`: list `{short_id?, name, summary}` (пусто для `index=0`).
+
+**LLM output:** JSON list `{name, summary}` — **только изменения**: новые entities; существующие из carry-over с изменённым name/summary. Unchanged **не** включать.
+
+**Post-validation (§6.5):** name non-empty; summary non-empty, `len ≤ 300`; carry-over short_id MUST resolve; I7 — новые/изменённые поля обоснованы текстом **текущего** chunk (carry-over id — только для update существующих записей carry-over).
+
+**Prompt policy:** новые entities — из текста текущего chunk; carry-over — для updates; no world knowledge; prefer full names; summary — контекст упоминания в chunk.
+
+---
+
+#### 6.4.2. Step 2 — Dedup & classify entities
+
+**Input per item:** entity из step 1; **candidates** (§6.6.1): exact + alias + top-K vector; **entity_types** dict (soft vocabulary).
+
+**LLM output:**
+
+```python
+class EntityClassification:
+    action: Literal["insert", "update", "unchanged"]
+    match_uuid: str | None      # short_id existing entity
+    name: str
+    summary: str
+    entity_type: str | None
+```
+
+**Algorithmic resolution:** `insert` → new node; `update` → patch matched; `unchanged` → no write, остаётся в target set.
+
+**Post-validation:** `insert` → `match_uuid` null; `update` → `match_uuid` resolves; merged name non-empty; invalid LLM → reject + warning (conservative: optional treat as insert — tunable).
+
+**Target entity set** для step 3 = unchanged ∪ updated ∪ inserted (`{uuid, name, summary}`).
+
+---
+
+#### 6.4.3. Step 3 — Extract facts (fact, source, target)
+
+**Input:** `chunk_text`; full **target entity set** step 2; `prev_chunk_facts`; `reference_time` (Step 11+); existing predicates tenant'а.
+
+**LLM output:** JSON list `{fact, source, target}` — source/target = short_id или name из target set; новые + изменённые facts из carry-over.
+
+**Unary facts:** `source == target`; predicate на step 4.
+
+**Post-validation:** endpoint-in-fact, min length, endpoints ∈ target set (§6.5.1).
+
+**Prompt policy:** новые facts — только из текста текущего chunk; carry-over — для updates; no world knowledge; unary self-loop для scalar attributes.
+
+---
+
+#### 6.4.4. Step 4 — Dedup & classify facts
+
+**Input per item:** fact из step 3 (uuids resolved); **candidates** (§6.6.1): `(source, target)` group + fact_hash + vector; predicate vocabulary (prefer reuse).
+
+**LLM output:**
+
+```python
+class FactClassification:
+    action: Literal["insert", "update", "unchanged"]
+    match_uuid: str | None
+    fact: str
+    predicate: str              # SCREAMING_SNAKE_CASE
+    valid_at: datetime | None   # Step 11+
+    invalid_at: datetime | None
+```
+
+**Resolution:** insert/update/unchanged; semantic same → merge + union `source_chunk_uuids` (I5); predicate conflict → temporal (Step 11+).
+
+**Target fact set** для carry-over следующего chunk.
+
+---
+
+#### 6.4.5. Phase 1 interim models (combined extract)
 
 ```python
 class ExtractedEntity:
     name: str
     entity_type: str | None
-    summary: str              # 1–3 предложения, только из текущего chunk; max ~300 chars
-    mentions: list[str]  # exact spans or quote snippets from chunk
+    summary: str
+    mentions: list[str]  # Phase 1 only
 
 class ExtractedFact:
     source_name: str
@@ -625,135 +707,85 @@ class ExtractedFact:
     fact: str
     valid_at: datetime | None
     invalid_at: datetime | None
-    evidence: str | None  # Phase 6+: verbatim quote(s); Phase 1 — optional, не валидируется
+    evidence: str | None  # Step 18+
 
-class ExtractionResult:
+class ExtractionResult:  # Phase 1 only
     entities: list[ExtractedEntity]
     facts: list[ExtractedFact]
 ```
 
-**Prompt policy:**
-
-- Extract **only** from chunk text.
-- No inference from world knowledge.
-- Prefer full names over partial (`Evgeny Tarasenko` not `Tarasenko` when full name present).
-- **`summary` на entity:** короткое описание **только из текущего chunk** — роль, контекст упоминания, без world knowledge. Не дублировать список всех facts; facts живут на рёбрах.
-- **Unary facts:** scalar attributes одной сущности (founding year, revenue, headcount, status) → `source_name == target_name`, predicate `SCREAMING_SNAKE_CASE` описывает атрибут. Не создавать synthetic entity («CompanyX founding») и не использовать год/число как target entity.
-- **Predicates (soft vocabulary):** LLM **может** ввести новый predicate в `SCREAMING_SNAKE_CASE`. В prompt передаётся список **existing predicates** tenant'а с инструкцией **prefer reuse**, если существующий predicate семантически эквивалентен; **не** натягивать близкий, но неверный match. Whitelist / reject по словарю **не** применяется — новый predicate persist'ится и попадает в prompt следующих ingest'ов.
+**Phase 1 prompt policy (interim):** новые entities/facts — только из текста chunk; prefer full names; unary self-loop; predicates soft vocabulary.
 
 ### 6.5. Deterministic validation (без LLM)
 
-**По фазам:**
+Post-validation после **каждого** LLM-шага (§6.4.1–6.4.4). Rejected → `IngestReport.warnings`; не persist.
 
-| Фаза | Fact validation |
-|------|-----------------|
-| **Phase 1** | Structural gates only (см. ниже); **без** evidence/substring привязки к chunk |
-| **Phase 6** | Eval-driven anti-hallucination, если regression corpus покажет проблему (§13) |
+| Шаг | Scope |
+|-----|-------|
+| **Phase 1** | Structural gates на combined extract (§6.5.1) |
+| **Step 18** | Eval-driven anti-hallucination (§6.5.2) |
 
-#### Phase 1 — structural gates
+#### 6.5.1. Structural gates
 
-Reject **fact** if any check fails:
+**Step 1 — entity extract:** name non-empty; summary non-empty, `len ≤ 300`; carry-over id valid.
 
-1. **Endpoint-in-fact check:** entity name(s) appear in `fact` text (fuzzy token match). **Binary** (`source != target`): оба имени. **Unary self-loop** (`source == target`): canonical name ≥ 1 раз.
-2. **Empty / too short fact:** len(fact) < 10 → reject.
-3. **Entity exists:** `source_name` и `target_name` в extracted entity list (для unary допустимо одно и то же имя дважды в списке или одна запись — после resolve оба endpoint → одна canonical entity).
-4. **Predicate format:** non-empty after strip; normalize — `upper()`; затем `SCREAMING_SNAKE_CASE` — `^[A-Z][A-Z0-9_]*$` (буквы, цифры, underscore; без whitelist). Lowercase snake_case от LLM (напр. `works_at` → `WORKS_AT`) допустим; пробелы и прочие символы вне `[A-Z0-9_]` — reject.
+**Step 2 — entity classify:** см. §6.4.2; reject orphan `match_uuid`.
 
-Reject **extracted entity** if:
+**Step 3 — fact extract** (Phase 1 gates + target entity set):
 
-1. **Summary empty** after strip, or `len(summary) > 300`.
+1. **Endpoint-in-fact:** names in `fact` (fuzzy token). Binary: оба. Unary: name ≥ 1 раз.
+2. **Min length:** `len(fact) < 10` → reject.
+3. **Entity exists:** source/target ∈ target entity set step 2.
 
-Rejected items → `IngestReport.warnings`, не попадают в граф.
+**Step 4 — fact classify:**
 
-**Phase 1 explicitly out:** evidence substring in chunk; fact/evidence as verbatim substring of chunk; endpoint-in-evidence.
+1. **Predicate format:** `upper()` → `^[A-Z][A-Z0-9_]*$`.
+2. Endpoints valid uuids.
+3. Reject duplicate `insert` if exact `fact_hash` in group.
 
-#### Phase 6 — eval-driven citation validation (optional)
+**Phase 1 combined extract** (interim): все gates step 3 + step 4 predicate + entity summary gates; entity list = extracted entities (not target set).
 
-Включается **только если** integration/regression corpus показывает unacceptable hallucination rate. Не блокер MVP.
+**Explicitly out (до Step 18):** evidence substring; fact as verbatim substring of chunk.
 
-1. Extraction prompt: LLM возвращает **fact + одну или несколько verbatim quotes** из chunk (цитаты, не paraphrase).
-2. **Quote substring check:** каждая quote — substring normalized chunk text.
-3. **Semantic proximity:** embedding(`fact`) и embedding(quote) — cosine ≥ tunable threshold (или min по quotes).
-4. Fail → soft reject (как §6.5 Phase 1) или warning tier — решение при внедрении Phase 6.
+#### 6.5.2. Eval-driven citation validation (optional, Step 18)
 
-Rationale: paraphrase facts без дословной цитаты допустимы в Phase 1; strict substring-only режим отложен до эмпирической необходимости.
+Включается только если regression corpus показывает unacceptable hallucination rate.
 
-### 6.6. Resolve & merge (per chunk)
+1. Step 3: fact + verbatim quote(s).
+2. Quote ⊆ normalized chunk.
+3. Embedding proximity fact↔quotes ≥ threshold.
+4. Fail → reject или warning.
 
-После validate каждая extracted entity и каждый fact **сопоставляются с текущим графом tenant** (уже записанные nodes/edges + alias index). Один принцип для entities и facts — **трёхзонная логика** (§2.1).
+### 6.6. Candidate retrieval & persist
 
 #### 6.6.1. Candidate retrieval
 
-**Entities:** exact normalize (lowercase, collapse whitespace) → alias index lookup → top-K fuzzy (character n-gram Jaccard, name embedding cosine) **within tenant**.
+Общий read-path механизм для steps 2b и 2d (**без LLM**):
 
-**Facts:** grouping key `(canonical_source_uuid, canonical_target_uuid, predicate)` после entity resolve → среди existing edges в группе: `fact_hash` exact, embedding cosine, token Jaccard.
+**Entities:** exact normalize → alias index → top-K name embedding cosine (tenant-scoped); dedupe; cap K (e.g. 10).
 
-#### 6.6.2. Score → action
+**Facts:** filter `(source_uuid, target_uuid)`; `fact_hash` exact; top-K fact embedding cosine + token overlap; cap K per item.
 
-| Зона | Entity (пример) | Fact (пример) | Действие |
-|------|-----------------|---------------|----------|
-| **Auto-merge** | alias hit; Jaccard ≥ 0.92; cosine ≥ 0.95 | `fact_hash` match; cosine ≥ 0.92 | Merge без LLM |
-| **Gray zone** | scores между порогами | cosine 0.80–0.92 или Jaccard 0.65–0.85 | Cheap LLM (§6.6.3) |
-| **New** | score < low threshold | score < low threshold или LLM `no` | Создать node/edge |
+Candidates в classify prompt с short_id.
 
-Пороги — **tunable config**; v1 стартует консервативно (узкая gray zone).
+#### 6.6.2. Persist (single transaction per chunk)
 
-#### 6.6.3. LLM merge assist (только gray zone)
+После steps 2a–2d:
 
-Batch **внутри одного chunk** — один call на все ambiguous pairs:
+1. Begin Neo4j transaction
+2. Entity inserts/updates; alias cache
+3. Fact inserts/updates; temporal invalidation (Step 11+)
+4. Embeddings для new/changed names and facts
+5. `MENTIONS` chunk ↔ entities
+6. Commit
 
-```
-Entity: New "Tarasenko" vs ["Evgeny Tarasenko", "Tarasenko Igor"]
-→ same | different | uncertain
+**Entity summary:** при update/insert — classified summary (max ~500 chars); **запрещено** concat без LLM consolidation. Summary merge — часть step 2 classify output, не отдельный call.
 
-Fact: "X is CTO of Y" vs "X serves as Chief Technology Officer at Y"
-→ same | no | update
-```
+**Order:** entities before facts.
 
-- `same` / `yes` → merge: canonical name (longest/most specific), union `aliases[]`, union `source_chunk_uuids` на fact; **summary entity — §6.6.5**.
-- `update` → temporal supersede (§5.2-B), не silent overwrite.
-- `different` / `no` / `uncertain` / timeout → **создать новое** (conservative).
+#### 6.6.3. Phase 1 interim (exact dedup only)
 
-#### 6.6.5. Entity summary (extract + merge)
-
-**Цель:** на `Entity` — одно сжатое описание для UI и entity search, без graphiti-паттерна «каждый ingest дописывает строку / конкатенирует edge facts».
-
-| Ситуация | Действие |
-|----------|----------|
-| **Новая entity** (no merge) | `Entity.summary = extracted.summary` |
-| **Merge** (auto-merge **или** gray LLM `same`) | **Всегда** LLM merge summary (cheap model) |
-
-**Merge summary — отдельный LLM call** (можно batch per chunk):
-
-```
-Input:
-  canonical_name: "Evgeny Tarasenko"
-  existing_summary: "CTO at Neoncorte Bio, glycosylase research."   # из графа
-  incoming_summary: "Speaker on enzyme optimization at Lin Gang lab." # из текущего chunk
-
-Output:
-  summary: "CTO at Neoncorte Bio; glycosylase/enzyme optimization research; associated with Lin Gang lab."
-  # одно связное описание, max ~500 chars; без дословной склейки двух входов
-```
-
-**Инварианты:**
-
-- **Запрещено:** `existing + "\n" + incoming`, append edge facts, concat per-chunk summaries без LLM.
-- Merge summary **не** зависит от fuzzy zone: auto-merge entity по имени всё равно вызывает summary merge LLM.
-- LLM timeout / invalid output → **keep `existing_summary`**, log warning (не concat incoming).
-- Summary **не** заменяет facts на рёбрах; это display/search aid, не source of truth.
-
-**Prompt policy:** только факты из `existing_summary` и `incoming_summary`; не добавлять world knowledge.
-
-#### 6.6.6. Persist order (within chunk)
-
-1. Resolve + create/merge **entities** (duplicate decision: fuzzy / gray LLM §6.6.3).
-2. **Summary merge LLM** для каждой merged entity (§6.6.5).
-3. Resolve + create/merge **facts** (temporal check перед write).
-4. Generate embeddings: canonical entity name и fact text (после merge).
-5. Write Neo4j + update alias index in-memory cache.
-
-Следующий chunk видит результат в graph state.
+Combined extract; entity dedup by normalized name exact; fact by `fact_hash` exact; no vector classify; summary on exact merge = keep existing.
 
 ### 6.7. Embeddings
 
@@ -931,7 +963,7 @@ class ChunkHit:
 class EntitySummary:
     uuid: str
     canonical_name: str
-    summary: str                  # Entity.summary (§6.6.5)
+    summary: str                  # Entity.summary (§6.4.2)
     entity_type: str | None
 
 class EntityHit:
@@ -1191,7 +1223,7 @@ class IngestReport:
     entities_merged: int
     facts_created: int
     facts_merged: int
-    facts_invalidated: int   # Phase 3+
+    facts_invalidated: int   # Step 11+
     facts_rejected: int
     warnings: list[str]
     processing_time_ms: float
@@ -1213,14 +1245,16 @@ class IngestReport:
 
 | Step | Model tier | Calls per chunk |
 |------|------------|-----------------|
-| Extract entities+facts+**summaries** | Main (MiMo/DeepSeek) | 1 |
-| Entity duplicate (gray zone) | Small | 0–1 batch |
-| Fact duplicate (gray zone) | Small | 0–1 batch |
-| **Entity summary merge** (при каждом entity merge) | Small | 0–1 batch |
+| 1. Extract entities (name, summary) | Main (MiMo/DeepSeek) | 1 |
+| 2. Classify entities (dedup) | Main or Small | 1 (batch per chunk) |
+| 3. Extract facts (fact, source, target) | Main | 1 |
+| 4. Classify facts (dedup) | Main or Small | 1 (batch per chunk) |
 
-**Target:** 1 LLM call на chunk если только новые entities; +1 batch при merges (duplicate + summary можно объединить в один call где возможно).
+**Phase 1 interim:** 1 combined extract call; no classify steps.
 
-**Optimization:** batch summary merges для всех merged entities **текущего chunk** в одном LLM call.
+**Target (Step 7 complete):** 4 LLM calls per chunk (фиксированная структура); classify steps batch'ят все items chunk'а в один call.
+
+**Persist:** 0 LLM — одна Neo4j transaction после step 4.
 
 ---
 
@@ -1234,7 +1268,7 @@ class IngestReport:
 
 Сценарии в корпусе:
 
-- duplicate names (`Tarasenko` / `Evgeny Tarasenko`) + **summary merge** across chunks
+- duplicate names (`Tarasenko` / `Evgeny Tarasenko`) + **summary update** via classify step 2 across chunks
 - spelling variants (`Lin Gang` / `Lingang`)
 - name order (`Dong Xiaohua` / `Xiaohua Dong`)
 - temporal succession (job change)
@@ -1266,13 +1300,13 @@ CI блокирует merge если metrics по integration corpus degrade.
 | Аспект | Graphiti | agentmem |
 |--------|----------|-----|
 | Unit of input | Episode (message/text/json) | Document → Chunk(s), extract always on Chunk |
-| Extraction context | Previous episodes in edges | Current document only |
-| Validation | Name in entity list | Phase 1: structural gates (endpoints-in-fact, predicate format, …); Phase 6: + citation/vector anti-hallucination |
-| Node dedup | MinHash + LLM | Per-chunk fuzzy vs graph; auto-merge / gray LLM |
-| Edge dedup | Exact + per-edge LLM | Per-chunk fuzzy vs graph; auto-merge / gray LLM |
+| Extraction context | Previous episodes in edges | Текст текущего chunk + carry-over target set prior chunk **same document** (I7) |
+| Validation | Name in entity list | Phase 1: structural gates; Step 18: + citation/vector anti-hallucination |
+| Node dedup | MinHash + LLM | Candidate retrieval + LLM classify (§6.4.2) |
+| Edge dedup | Exact + per-edge LLM | Candidate retrieval + LLM classify (§6.4.4) |
 | Self-edges | Allowed in combined mode | Unary facts via self-loop; binary requires distinct endpoints |
-| Summary | Concat edge facts / append per ingest | Extract short summary; **LLM merge** on entity merge (§6.6.5) |
-| Search rerank | Often cross-encoder | RRF + cutoff; **`search_scope`** — Chunk FTS + entity/fact vector (+ FTS incl. `summary` in Phase 4) → ChunkHit |
+| Summary | Concat edge facts / append per ingest | Extract per chunk; consolidate on classify update (§6.4.2) |
+| Search rerank | Often cross-encoder | RRF + cutoff; **`search_scope`** — Chunk FTS + entity/fact vector (+ FTS incl. `summary` in Step 12) → ChunkHit |
 | Backends | 4 graph DBs | Neo4j only |
 | Metadata filter | Partial | First-class `index_keys` |
 | Multi-tenancy | `group_id` / database clone | Mandatory `tenant_id` on all nodes/edges/queries |
@@ -1284,53 +1318,116 @@ CI блокирует merge если metrics по integration corpus degrade.
 
 ---
 
-## 13. Фазы разработки (outline для плана)
+## 13. План разработки (outline)
 
-### Phase 0 — Foundation
+> **Phase 0–1** — завершены. Дальнейшие шаги — **узкие deliverables** (одна задача на шаг), не широкие «фазы».
+
+### [x] Phase 0 — Foundation
 - Neo4j schema, migrations, tenant-scoped indices
 - Document/Chunk/Entity/Fact models + CRUD (all with `tenant_id`)
 - Tenant guard + **tenant ingest lock** on all `add_document` calls
 - OpenAI-compatible LLM + embedder clients
 
-### Phase 1 — Ingestion MVP
+### [x] Phase 1 — Ingestion MVP
 - **Normalize:** Markdown (§6.2); JSON → YAML-like flatten (§6.2)
 - **Chunking (minimal):** весь normalized текст → **один** Chunk (`index=0`, `chunk_total=1`); без split по размеру/заголовкам; `HAS_CHUNK` от Document
-- **Ingest pipeline:** `add_document` — persist Document + Chunk; extract + validate + persist per chunk (exact dedup only); persist `MENTIONS`; extraction prompt — **все** distinct predicates tenant'а
+- **Ingest pipeline (interim):** combined extract + validate + exact dedup; persist per chunk; `MENTIONS`; extraction prompt — все distinct predicates tenant'а
 - **`delete_document` cascade (§9.1.1):** hard delete facts (sole source) / trim `source_chunk_uuids` (multi-provenance); remove chunk `MENTIONS`; delete orphan entities; then Document + Chunks
-- **Search:** `search_scope` (default — все каналы); независимо per scope: FTS `chunks` / vector `entities` / vector `facts`; без provenance hop в chunks, без rerank (Phase 4)
+- **Search:** `search_scope` (default — все каналы); независимо per scope: FTS `chunks` / vector `entities` / vector `facts`; без provenance hop, без rerank (Step 12)
 
-### Phase 2 — Integrity
-- Per-chunk entity resolve (alias index + fuzzy + gray-zone LLM)
-- Entity summary: extract inline + LLM merge on merge (§6.6.5)
-- Per-chunk fact resolve против existing graph (fuzzy + gray-zone LLM)
-- **Chunking (full):** default chunker — split по heading/size (§6.3, no overlap); multi-chunk → `NEXT_CHUNK` chain; pluggable pre-chunked input (`chunks[]`)
+---
 
-### Phase 3 — Temporal
-- valid_at / invalid_at extraction
-- Invalidation on predicate conflict
-- `as_of` search filter
+### Step 2 — Full chunking
+- Default chunker: split по heading/size (§6.3, no overlap)
+- Multi-chunk → `NEXT_CHUNK` chain
+- Pluggable pre-chunked input (`chunks[]`)
+- `chunk_total` / `index` на всех chunks; integration test multi-chunk document
 
-### Phase 4 — Search
-- Full hybrid: FTS (`Chunk.content`, `RELATES_TO.fact`, `Entity.canonical_name` / `aliases` / **`summary`**) + vector + RRF
-- Provenance materialize: entity/fact vector hits → `Chunk.content` через `source_chunk_uuids` / `MENTIONS`
-- Metadata filters (pre-filter → `allowed_chunk_uuids`)
-- Graph 1-hop expansion
-- Score cutoff tuning
+### Step 3 — Pipeline step 1: extract entities
+- LLM call: `{name, summary}` + carry-over `prev_chunk_entities`
+- Post-validation (§6.4.1, §6.5.1)
+- Short ID mapper (uuid ↔ prompt id)
+- Record/replay fixtures для нового prompt
 
-### Phase 5 — Production hardening
-- Idempotency
-- Async job queue
-- IngestReport + observability
-- Regression corpus integration tests in CI
-- **Extraction prompt:** top-K predicates by frequency when tenant vocabulary exceeds threshold (§6.4)
+### Step 4 — Pipeline step 2: classify entities
+- Candidate retrieval (§6.6.1): exact + alias + vector top-K
+- LLM classify: `insert` | `update` | `unchanged` + `entity_type`
+- Algorithmic target entity set; post-validation
+- **Без persist** — wire-only или stub persist для unit tests
 
-### Phase 6 — Eval-driven quality (optional)
+### Step 5 — Pipeline step 3: extract facts
+- LLM call: `{fact, source, target}` + full target entity set + `prev_chunk_facts`
+- Post-validation (§6.5.1 step 3 gates)
+- Record/replay fixtures
 
-> Не блокер релиза MVP. Стартует **по результатам** regression corpus / integration eval, если метрики hallucination/wrong-fact недопустимы.
+### Step 6 — Pipeline step 4: classify facts
+- Candidate retrieval для facts (§6.6.1)
+- LLM classify: `insert` | `update` | `unchanged` + `predicate`
+- Algorithmic target fact set; post-validation
 
-- **Citation validation (§6.5):** LLM → fact + verbatim quotes; quotes ⊆ chunk; vector proximity fact↔quotes
-- Дополнительные validation gates и prompt policy по итогам eval
-- Пороги и reject vs warning tier — tunable при внедрении
+### Step 7 — Transactional persist refactor
+- Заменить Phase 1 combined path на steps 3–6
+- **Single Neo4j transaction** per chunk после всех LLM steps (§6.6.2)
+- Carry-over `prev_chunk_entities` / `prev_chunk_facts` между chunks
+- Embeddings batch; `MENTIONS`; удалить interim combined extract
+
+### Step 8 — Entity candidate retrieval hardening
+- Alias index in-memory cache refresh on persist
+- Tunable top-K, dedupe candidates
+- Unit tests на retrieval без LLM
+
+### Step 9 — Fact candidate retrieval hardening
+- Grouping `(source, target)` + `fact_hash` short-circuit
+- Vector + token overlap fallback
+- Unit tests
+
+### Step 10 — Regression corpus (pipeline)
+- Расширить fixtures: duplicate names, paraphrase facts, multi-chunk same document
+- Integration tests на 4-step pipeline + dedup quality metrics (§11)
+
+### Step 11 — Temporal extraction & invalidation
+- `valid_at` / `invalid_at` в step 4 classify output
+- Invalidation on predicate conflict (§5.2)
+- `IngestReport.facts_invalidated`
+- `as_of` в `get_entity` / search filter
+
+### Step 12 — Search: FTS + hybrid baseline
+- FTS на `Entity.canonical_name`, `aliases`, `summary`; `RELATES_TO.fact`
+- Provenance materialize: entity/fact hits → `Chunk.content`
+- Metadata pre-filter → `allowed_chunk_uuids` (§8.3)
+
+### Step 13 — Search: RRF + cutoff + graph hop
+- RRF rerank across scope channels
+- Score cutoff tuning (§7.5)
+- Optional 1-hop expansion from top entity hits
+- `FactHit.source_chunk` populate
+
+### Step 14 — Idempotency & ingest observability
+- Skip ingest by `content_hash` + `idempotency_key`
+- `force` re-ingest flag
+- IngestReport counters alignment с classify actions
+
+### Step 15 — Production hardening
+- Async job queue (optional wrapper)
+- Full regression corpus (~10 docs) in CI
+- **Predicate prompt cap:** top-K by frequency when vocabulary exceeds threshold (§6.4)
+
+### Step 16 — Pre-chunked & API polish
+- `chunks[]` validation (len ≥ 1, non-empty)
+- `expand_adjacent_chunks` in search (NEXT_CHUNK neighbors)
+- `center_entity_uuid` graph bias
+
+### Step 17 — Eval metrics & CI gates
+- Duplicate fact rate, P@5, latency gates (§11.2–11.3)
+- Block merge on metric regression
+
+### Step 18 — Eval-driven citation validation (optional)
+
+> Не блокер релиза. Стартует по результатам Step 17, если hallucination rate недопустим.
+
+- Step 3 prompt: fact + verbatim quotes
+- Quote substring + vector proximity gates (§6.5.2)
+- Tunable reject vs warning tier
 
 ---
 
@@ -1343,10 +1440,11 @@ CI блокирует merge если metrics по integration corpus degrade.
 - **Hard delete document** — каскад по §9.1.1: facts с единственным источником — hard delete; multi-provenance — вычесть chunk UUID из `source_chunk_uuids`; orphan entities (нет `MENTIONS` и нет incident facts) — hard delete; затем Document + Chunks. **Phase 0:** только Document + Chunks; **Phase 1:** полный каскад (deliverable ingest MVP).
 - **Unary facts** — self-loop `RELATES_TO` (`source_entity_uuid == target_entity_uuid`), predicate = тип атрибута; без synthetic entity (§4.2, §6.4–6.5, I3).
 - **JSON ingestion** — только алгоритмический flatten → YAML-like text → общий LLM extract на chunk (§6.2). JSONPath / per-schema deterministic mapping не делаем.
-- **`search_scope`** — вместо `search_mode`: default `None` = все каналы (`chunks`, `facts`, `entities`); опциональное сужение списка. Phase 1 — независимые каналы (FTS chunks / vector entities / vector facts), без materialize и rerank; Phase 4 — full hybrid FTS (incl. `Entity.summary`) + vector + RRF + provenance → chunks (§7).
-- **Document / ingest lifecycle status** — **non-goal.** Библиотека без UI: `add_document` успешен → Document в графе + IngestReport; ошибка → rollback + exception. Progress tracking — клиент. Поле `status` на Document не используется.
-- **Existing predicates в extraction prompt** — Phase 1–4: все distinct predicates tenant'а (cold start — пустой список). Top-K cap по частоте — **Phase 5** (§6.4).
-- **Evidence / citation validation** — **Phase 1:** structural gates only; fact не обязан быть substring chunk; `evidence` не требуется. **Phase 6 (eval-driven):** fact + verbatim quotes, quote substring match, vector proximity (§6.5).
+- **`search_scope`** — default `None` = все каналы; Phase 1 / до Step 12 — независимые каналы без materialize и rerank; Step 12–13 — full hybrid (§7).
+- **Document / ingest lifecycle status** — **non-goal.** Document в графе = успешный ingest; hard failure → rollback + exception. Progress tracking — клиент.
+- **Existing predicates в extraction prompt** — Phase 1 / Steps 3–14: все distinct predicates; top-K cap — **Step 15** (§6.4).
+- **Evidence / citation validation** — Phase 1 / Steps 3–17: structural gates only. **Step 18 (eval-driven):** fact + verbatim quotes (§6.5.2).
+- **Ingest pipeline (post Phase 1)** — четыре LLM-шага per chunk (§6.4) + single transaction persist; carry-over entities/facts между chunks; short IDs в prompt; classify вместо gray-zone merge.
 
 ---
 
@@ -1356,7 +1454,7 @@ CI блокирует merge если metrics по integration corpus degrade.
 |------|------------|
 | **Document** | Контейнер ingestion: metadata, hash; текст только на chunks; в графе только после успешного ingest |
 | **Chunk** | Единственная единица текста и extraction; ≥ 1 на document; несёт `index` + `chunk_total` для citation |
-| **Entity** | Canonical node; `summary` = consolidated description (§6.6.5) |
+| **Entity** | Canonical node; `summary` = consolidated description (§6.4.2) |
 | **Fact** | Directed `RELATES_TO` edge with natural language assertion; unary facts — self-loop on one `Entity` |
 | **Unary fact** | Attribute of a single entity, encoded as self-loop `(Entity)-[:RELATES_TO]->(Entity)`; e.g. `FOUNDED_IN` for «CompanyX founded in 2020» |
 | **Provenance** | `source_chunk_uuids[]` on `RELATES_TO`; document via `Chunk.document_uuid` |
@@ -1366,7 +1464,10 @@ CI блокирует merge если metrics по integration corpus degrade.
 | **Tenant ingest lock** | Сериализация `add_document` per tenant; parallel ingest → `TenantIngestBusyError` |
 | **Event time** | `valid_at` / `invalid_at` — when truth changed in the world |
 | **Ingestion time** | `created_at` / `expired_at` — when KB learned / superseded |
+| **Short ID** | Первая секция uuid для LLM prompt; remap на full uuid перед persist (§6.4) |
+| **Carry-over** | In-memory target entities/facts предыдущего chunk внутри одного document (§6.4) |
+| **Classify step** | LLM dedup/classify + algorithmic insert/update/unchanged (§6.4.2, §6.4.4) |
 
 ---
 
-*Document version: 0.13 — `agent_document` replaces `tool_ingest`; no tool binding (§1.3, §14)*
+*Document version: 0.14 — four-step ingest pipeline; granular dev plan after Phase 1 (§6.4, §13)*
