@@ -1,0 +1,11 @@
+{
+  "response": {
+    "entities": [
+      {
+        "id": null,
+        "name": "Customer Success",
+        "summary": "Acme Corp operates in the Customer Success domain."
+      }
+    ]
+  }
+}

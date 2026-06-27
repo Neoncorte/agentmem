@@ -1,4 +1,4 @@
-from agentmem.config import MAX_ENTITY_SUMMARY_LENGTH
+from agentmem.config import MAX_ENTITY_EXTRACT_SUMMARY_LENGTH
 from agentmem.models.extraction import (
     CarryOverEntity,
     EntityExtractChange,
@@ -64,10 +64,10 @@ def validate_entity_extract_batch(
             warnings.append(f"Entity {name!r} rejected: empty summary")
             continue
 
-        if len(summary) > MAX_ENTITY_SUMMARY_LENGTH:
+        if len(summary) > MAX_ENTITY_EXTRACT_SUMMARY_LENGTH:
             warnings.append(
                 f"Entity {name!r} rejected: summary length {len(summary)} "
-                f"exceeds {MAX_ENTITY_SUMMARY_LENGTH}",
+                f"exceeds {MAX_ENTITY_EXTRACT_SUMMARY_LENGTH}",
             )
             continue
 

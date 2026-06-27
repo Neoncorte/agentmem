@@ -1,0 +1,13 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "update",
+        "entity_type": "corporation",
+        "id": "00000007",
+        "name": "Acme Corp",
+        "summary": "Acme Corp is a corporation operating across multiple regions and product lines, including North America and European expansion."
+      }
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "insert",
+        "entity_type": null,
+        "id": null,
+        "name": "Lignum Inc.",
+        "summary": "Lignum Inc. operates in South Korea."
+      },
+      {
+        "action": "insert",
+        "entity_type": null,
+        "id": null,
+        "name": "South Korea",
+        "summary": "South Korea is where Lignum Inc. operates."
+      },
+      {
+        "action": "insert",
+        "entity_type": null,
+        "id": null,
+        "name": "Dr. Oh-Jin Park",
+        "summary": "Dr. Oh-Jin Park leads Lignum Inc."
+      }
+    ]
+  }
+}

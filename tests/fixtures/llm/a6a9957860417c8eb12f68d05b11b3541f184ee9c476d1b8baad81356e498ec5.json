@@ -1,0 +1,11 @@
+{
+  "response": {
+    "entities": [
+      {
+        "id": "00000004",
+        "name": "Acme Corp",
+        "summary": "Acme Corp operates across multiple regions and product lines."
+      }
+    ]
+  }
+}

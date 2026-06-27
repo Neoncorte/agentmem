@@ -1,0 +1,170 @@
+import pytest
+
+from agentmem.models.enums import ContentType
+from agentmem.models.extraction import CarryOverEntity
+from agentmem.pipeline.chunking import build_chunk_drafts
+from agentmem.pipeline.classify_entities import classify_entities_from_chunk
+from agentmem.pipeline.extract_entities import extract_entities_from_chunk
+from agentmem.pipeline.normalize import normalize_content
+from tests.helpers import load_document
+
+# Carry-over after chunk 0 of multi_section_long.md (integration UUID sequence).
+_MULTI_SECTION_CARRY_OVER = [
+    CarryOverEntity(
+        uuid="00000004-0000-4000-8000-000000000004",
+        name="Acme Corp",
+        summary=(
+            "Acme Corp operates in multiple regions and product lines, "
+            "including North America."
+        ),
+    ),
+    CarryOverEntity(
+        uuid="00000005-0000-4000-8000-000000000005",
+        name="North America Operations",
+        summary="North America Operations is a region covered in the Acme Corp annual report.",
+    ),
+    CarryOverEntity(
+        uuid="00000006-0000-4000-8000-000000000006",
+        name="Acme Corp Annual Report",
+        summary=(
+            "The Acme Corp Annual Report documents operations in regions like North America."
+        ),
+    ),
+]
+
+
+@pytest.fixture
+def empty_graph(monkeypatch):
+    """First-chunk classify: graph empty before persist (matches ingest order)."""
+
+    async def _no_candidates(session, tenant_id, normalized_name, query_embedding, *, k=3):
+        del session, tenant_id, normalized_name, query_embedding, k
+        return []
+
+    async def _no_entity_types(session, tenant_id):
+        del session, tenant_id
+        return []
+
+    monkeypatch.setattr(
+        "agentmem.pipeline.classify_entities.graph_entities.retrieve_entity_candidates",
+        _no_candidates,
+    )
+    monkeypatch.setattr(
+        "agentmem.pipeline.classify_entities.graph_entities.list_distinct_entity_types",
+        _no_entity_types,
+    )
+
+
+async def _multi_section_chunk(replay_llm, index: int) -> str:
+    content = load_document("multi_section_long.md")
+    normalized = normalize_content(content, ContentType.MARKDOWN)
+    drafts = await build_chunk_drafts(normalized, llm_client=replay_llm)
+    return drafts[index].content
+
+
+async def test_classify_empty_changes_is_noop():
+    prev = [
+        CarryOverEntity(
+            uuid="00000001-0000-4000-8000-000000000001",
+            name="Acme Corp",
+            summary="Summary.",
+        ),
+    ]
+    result = await classify_entities_from_chunk(
+        session=None,
+        llm_client=None,
+        embedder_client=None,
+        tenant_id="tenant-test",
+        changes=[],
+        prev_chunk_entities=prev,
+    )
+    assert result.target_entities == prev
+    assert result.classified == []
+    assert result.warnings == []
+
+
+@pytest.mark.replay
+async def test_classify_company_info_json_replay(replay_llm, replay_embedder, empty_graph):
+    content = load_document("company_info.json")
+    normalized = normalize_content(content, ContentType.JSON)
+    extract_result = await extract_entities_from_chunk(
+        llm_client=replay_llm,
+        chunk_text=normalized,
+        prev_chunk_entities=[],
+    )
+    assert extract_result.changes
+
+    result = await classify_entities_from_chunk(
+        session=None,
+        llm_client=replay_llm,
+        embedder_client=replay_embedder,
+        tenant_id="tenant-replay-company-info",
+        changes=extract_result.changes,
+        prev_chunk_entities=[],
+    )
+
+    assert len(result.classified) == len(extract_result.changes)
+    assert len(result.target_entities) == len(extract_result.changes)
+    assert all(item.action == "insert" for item in result.classified)
+    assert "Lignum Inc." in {entity.name for entity in result.target_entities}
+    assert not result.warnings
+
+
+@pytest.mark.replay
+async def test_classify_neoncorte_about_markdown_replay(replay_llm, replay_embedder, empty_graph):
+    content = load_document("neoncorte_about.md")
+    normalized = normalize_content(content, ContentType.MARKDOWN)
+    extract_result = await extract_entities_from_chunk(
+        llm_client=replay_llm,
+        chunk_text=normalized,
+        prev_chunk_entities=[],
+    )
+    assert extract_result.changes
+
+    result = await classify_entities_from_chunk(
+        session=None,
+        llm_client=replay_llm,
+        embedder_client=replay_embedder,
+        tenant_id="tenant-replay-neoncorte",
+        changes=extract_result.changes,
+        prev_chunk_entities=[],
+    )
+
+    assert len(result.classified) == len(extract_result.changes)
+    assert len(result.target_entities) == len(extract_result.changes)
+    names = {entity.name.lower() for entity in result.target_entities}
+    assert any("neoncorte" in name for name in names)
+    assert not result.warnings
+
+
+@pytest.mark.replay
+async def test_classify_carry_through_plus_insert_replay(
+        replay_llm,
+        replay_embedder,
+        empty_graph,
+):
+    chunk_text = await _multi_section_chunk(replay_llm, 3)
+    extract_result = await extract_entities_from_chunk(
+        llm_client=replay_llm,
+        chunk_text=chunk_text,
+        prev_chunk_entities=_MULTI_SECTION_CARRY_OVER,
+    )
+    assert len(extract_result.changes) == 1
+    assert extract_result.changes[0].name == "Customer Success"
+
+    result = await classify_entities_from_chunk(
+        session=None,
+        llm_client=replay_llm,
+        embedder_client=replay_embedder,
+        tenant_id="tenant-replay-multi-chunk",
+        changes=extract_result.changes,
+        prev_chunk_entities=_MULTI_SECTION_CARRY_OVER,
+    )
+
+    assert len(result.target_entities) == len(_MULTI_SECTION_CARRY_OVER) + 1
+    carry_uuids = {entity.uuid for entity in _MULTI_SECTION_CARRY_OVER}
+    result_uuids = {entity.uuid for entity in result.target_entities}
+    assert carry_uuids.issubset(result_uuids)
+    assert "Customer Success" in {entity.name for entity in result.target_entities}
+    assert len(result.classified) == 1
+    assert result.classified[0].action == "insert"

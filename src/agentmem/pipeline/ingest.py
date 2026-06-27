@@ -23,8 +23,8 @@ from agentmem.models.errors import (
 )
 from agentmem.models.extraction import CarryOverEntity
 from agentmem.models.ingest import IngestReport
-from agentmem.pipeline.carry_over import build_next_carry_over
 from agentmem.pipeline.chunking import build_chunk_drafts
+from agentmem.pipeline.classify_entities import classify_entities_from_chunk
 from agentmem.pipeline.extract_entities import extract_entities_from_chunk
 from agentmem.pipeline.normalize import (
     compute_content_hash,
@@ -121,6 +121,17 @@ async def run_add_document(
             warnings.extend(extract_result.warnings)
 
             async with graph.session() as session:
+                classify_result = await classify_entities_from_chunk(
+                    session=session,
+                    llm_client=llm_client,
+                    embedder_client=embedder_client,
+                    tenant_id=tenant_id,
+                    changes=extract_result.changes,
+                    prev_chunk_entities=prev_chunk_entities,
+                )
+            warnings.extend(classify_result.warnings)
+
+            async with graph.session() as session:
                 outcome = await build_chunk_persist_plan(
                     session,
                     tenant_id=tenant_id,
@@ -139,7 +150,8 @@ async def run_add_document(
                     reference_time=ref_time,
                     metadata=doc_metadata,
                     promoted_metadata=promoted,
-                    entity_changes=extract_result.changes,
+                    classified=classify_result.classified,
+                    target_entities=classify_result.target_entities,
                     embedder_client=embedder_client,
                 )
 
@@ -155,11 +167,7 @@ async def run_add_document(
 
             chunks_persisted += 1
             prev_chunk_uuid = chunk_uuid
-            prev_chunk_entities = build_next_carry_over(
-                prev_chunk_entities,
-                extract_result.changes,
-                outcome.persisted_carry_over,
-            )
+            prev_chunk_entities = classify_result.target_entities
 
             entities_created += outcome.entities_created
             entities_merged += outcome.entities_merged

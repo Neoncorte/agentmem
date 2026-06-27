@@ -198,6 +198,7 @@ async def persist_ingest_plan(tx: AsyncTransaction, plan: IngestPersistPlan) -> 
                 SET e.canonical_name = $canonical_name,
                     e.summary = $summary,
                     e.name_embedding = coalesce($name_embedding, e.name_embedding),
+                    e.entity_type = coalesce($entity_type, e.entity_type),
                     e.aliases = reduce(
                         acc = e.aliases,
                         x IN $new_aliases |
@@ -211,6 +212,7 @@ async def persist_ingest_plan(tx: AsyncTransaction, plan: IngestPersistPlan) -> 
                     "canonical_name": entity.canonical_name,
                     "summary": entity.summary,
                     "name_embedding": entity.name_embedding,
+                    "entity_type": entity.entity_type,
                     "new_aliases": entity.aliases,
                     "now": now,
                 },

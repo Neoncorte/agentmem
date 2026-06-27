@@ -1,5 +1,4 @@
 from agentmem.clients.protocols import LLMClient
-from agentmem.config import ENTITY_EXTRACT_MAX_TOKENS
 from agentmem.models.extraction import (
     CarryOverEntity,
     EntityExtractLLMResponse,
@@ -28,7 +27,6 @@ async def extract_entities_from_chunk(
     response = await llm_client.complete_json(
         messages,
         EntityExtractLLMResponse,
-        max_tokens=ENTITY_EXTRACT_MAX_TOKENS,
     )
     remapped = remap_llm_ids(response.entities, id_mapper)
     changes, warnings = validate_entity_extract_batch(

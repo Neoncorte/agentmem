@@ -1,0 +1,27 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "update",
+        "entity_type": "company",
+        "id": "00000004",
+        "name": "Ligneum Inc.",
+        "summary": "Ligneum Inc. (previously Lignum Inc.) is located in Daejeon, South Korea. It is a biomaterials company specializing in SSEIF\u00ae Biofiller technology for lignin processing into automotive plastics. Capital-constrained with ~$500K raised and no discretionary R&D budget for external ML/AI partnerships."
+      },
+      {
+        "action": "insert",
+        "entity_type": "organization",
+        "id": null,
+        "name": "Daejeon",
+        "summary": "Daejeon is a city in South Korea where Ligneum Inc. is located."
+      },
+      {
+        "action": "insert",
+        "entity_type": "organization",
+        "id": null,
+        "name": "South Korea",
+        "summary": "South Korea is the country where Ligneum Inc. is located."
+      }
+    ]
+  }
+}
