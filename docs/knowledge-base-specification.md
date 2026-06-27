@@ -90,16 +90,16 @@ Thread/session grouping — через **`metadata`** (например `session
 ```
 1. Chunking (§6.3) — один раз на document; Phase 1 — один chunk без split
 
-2–5. Per-chunk pipeline (§6.4) — четыре шага; каждый = LLM + алгоритмическая post-validation:
-     2a. Extract entities (name, summary)
-     2b. Dedup & classify entities → target set (unchanged | update | insert)
-     2c. Extract facts (fact, source, target)
-     2d. Dedup & classify facts → target set (unchanged | update | insert)
+2–5. Per-chunk pipeline (§6.4) — до четырёх LLM-шагов; extract-шаги (2a, 2c) возвращают **только изменения** относительно carry-over; classify-шаги (2b, 2d) вызывают LLM **только для items из output предыдущего extract-шага**, не для всего carry-over:
+     2a. Extract entities (name, summary) → список изменений
+     2b. Dedup & classify entities → target set (carry-through + insert | update | unchanged для items 2a)
+     2c. Extract facts (fact, source, target) → список изменений
+     2d. Dedup & classify facts → target set (carry-through + insert | update | unchanged для items 2c)
 
 6. Persist — одна Neo4j-транзакция на chunk: все writes после завершения шагов 2a–2d
 ```
 
-**Контекст между chunks одного document:** шаги 2a и 2c получают **target set** entities/facts **предыдущего chunk** (in-memory carry-over), чтобы LLM могла вернуть **updates** (изменённые name/summary/fact), а не re-invent сущности документа. Carry-over — не substitute текста chunk: новые entities/facts по-прежнему должны опираться на **текст текущего chunk** (I7).
+**Контекст между chunks одного document:** шаги 2a и 2c получают **target set** entities/facts **предыдущего chunk** (in-memory carry-over), чтобы LLM могла вернуть **updates** (изменённые name/summary/fact), а не re-invent сущности документа. Carry-over — не substitute текста chunk: новые entities/facts по-прежнему должны опираться на **текст текущего chunk** (I7). Записи carry-over **без изменений** в output 2a/2c уже прошли classify на предыдущем chunk — в 2b/2d **не** попадают; target set текущего chunk включает их алгоритмически (carry-through).
 
 Resolve против **текущего графа tenant** (exact + vector candidate retrieval — §6.6.1) выполняется на шагах 2b и 2d; финальное решение unchanged/update/insert — **алгоритмически** по structured output LLM + validation gates. Отложенный «document-level dedup в памяти в конце» — **не используем**.
 
@@ -611,6 +611,8 @@ skills:
 
 Первый chunk (`index=0`): carry-over пустой.
 
+**Classify vs carry-through (2b, 2d):** LLM classify и candidate retrieval — **только** для items из output extract-шага (2a / 2c). Entities/facts из carry-over, **не** включённые в этот output, уже классифицированы; они входят в target set текущего chunk без повторного LLM. Пустой extract output → classify no-op (без LLM); target set = carry-over target set предыдущего chunk.
+
 **Список predicates в prompt:**
 
 | Шаг | Поведение |
@@ -634,6 +636,8 @@ skills:
 
 #### 6.4.2. Step 2 — Dedup & classify entities
 
+**Scope:** LLM и candidate retrieval — **только** для entities из output step 1 (extract changes). Записи `prev_chunk_entities`, **не** попавшие в step 1 output, уже классифицированы на предыдущем chunk — в step 2 **не** участвуют.
+
 **Input per item:** entity из step 1; **candidates** (§6.6.1): exact + alias + top-K vector; **entity_types** dict (soft vocabulary).
 
 **LLM output:**
@@ -647,11 +651,11 @@ class EntityClassification:
     entity_type: str | None
 ```
 
-**Algorithmic resolution:** `insert` → new node; `update` → patch matched; `unchanged` → no write, остаётся в target set.
+**Algorithmic resolution (per classified item):** `insert` → new node; `update` → patch matched; `unchanged` → duplicate graph entity, no write.
 
 **Post-validation:** `insert` → `match_uuid` null; `update` → `match_uuid` resolves; merged name non-empty; invalid LLM → reject + warning (conservative: optional treat as insert — tunable).
 
-**Target entity set** для step 3 = unchanged ∪ updated ∪ inserted (`{uuid, name, summary}`).
+**Target entity set** для step 3 (extract facts) = **carry-through** (`prev_chunk_entities` минус entities, затронутые step 1) **∪** результаты classify для каждого item step 1. Пустой step 1 output → target set = `prev_chunk_entities` без LLM.
 
 ---
 
@@ -671,7 +675,9 @@ class EntityClassification:
 
 #### 6.4.4. Step 4 — Dedup & classify facts
 
-**Input per item:** fact из step 3 (uuids resolved); **candidates** (§6.6.1): `(source, target)` group + fact_hash + vector; predicate vocabulary (prefer reuse).
+**Scope:** LLM и candidate retrieval — **только** для facts из output step 3 (extract changes). Facts из carry-over, **не** попавшие в step 3 output, уже классифицированы — в step 4 **не** участвуют.
+
+**Input per item:** fact из step 3 (uuids resolved); **candidates** (§6.6.1): `(source, target)` group + `fact_hash` + vector; predicate vocabulary (prefer reuse).
 
 **LLM output:**
 
@@ -685,9 +691,9 @@ class FactClassification:
     invalid_at: datetime | None
 ```
 
-**Resolution:** insert/update/unchanged; semantic same → merge + union `source_chunk_uuids` (I5); predicate conflict → temporal (Step 11+).
+**Resolution (per classified item):** insert/update/unchanged; semantic same → merge + union `source_chunk_uuids` (I5); predicate conflict → temporal (Step 11+).
 
-**Target fact set** для carry-over следующего chunk.
+**Target fact set** для carry-over следующего chunk = **carry-through** (`prev_chunk_facts` минус facts, затронутые step 3) **∪** результаты classify для каждого item step 3. Пустой step 3 output → target set = `prev_chunk_facts` без LLM.
 
 ---
 
@@ -1252,7 +1258,7 @@ class IngestReport:
 
 **Phase 1 interim:** 1 combined extract call; no classify steps.
 
-**Target (Step 7 complete):** 4 LLM calls per chunk (фиксированная структура); classify steps batch'ят все items chunk'а в один call.
+**Target (Step 7 complete):** до 4 LLM calls per chunk; classify steps (2, 4) batch'ят items extract-шага в один call и **пропускают LLM**, если extract output пуст.
 
 **Persist:** 0 LLM — одна Neo4j transaction после step 4.
 
@@ -1343,7 +1349,7 @@ CI блокирует merge если metrics по integration corpus degrade.
 - Pluggable pre-chunked input (`chunks[]`)
 - `chunk_total` / `index` на всех chunks; integration test multi-chunk document
 
-### Step 3 — Pipeline step 1: extract entities
+### [x] Step 3 — Pipeline step 1: extract entities
 - LLM call: `{name, summary}` + carry-over `prev_chunk_entities`
 - Post-validation (§6.4.1, §6.5.1)
 - Short ID mapper (uuid ↔ prompt id)
