@@ -77,7 +77,7 @@ Address code-review comments. Re-review if needed before moving to tests.
 
 Write and run tests per the implementation spec. Follow **`.cursor/rules/testing-guidelines.mdc`**.
 
-Iterate until the relevant suites pass. After prompt, model, or embedder changes: locally `record-missing`, review fixture diff, include fixtures with the change.
+Iterate until the relevant suites pass. After prompt, model, or embedder changes: locally `record-missing`, review fixture diff, run full `uv run pytest` (fixture hygiene is part of the suite), delete orphans, include fixtures with the change.
 
 ### 7. Commit / push
 

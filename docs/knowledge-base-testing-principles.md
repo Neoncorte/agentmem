@@ -177,7 +177,30 @@ Hybrid search (BM25 + vector + RRF) тестируется на **записан
 
 Выдуманные `hash(text) → vector` **запрещены** — они не проверяют ranking.
 
-### 3.7. Чего не делаем
+### 3.8. Гигиена fixtures (без сирот)
+
+Каждый файл в `tests/fixtures/` должен использоваться хотя бы одним тестом. Сироты появляются после рефакторинга pipeline, удаления тестов, смены fingerprint или замены corpus docs — их нужно **удалять в том же PR**, что и изменение кода.
+
+| Каталог | Критерий «используется» |
+|---------|-------------------------|
+| `documents/` | Есть `load_document("…")` в `tests/` |
+| `expected/` | Есть `load_expected("…")` в `tests/` |
+| `llm/`, `embeddings/` | Файл загружается через `load_fixture()` при полном прогоне `pytest` |
+
+Проверка встроена в pytest (`tests/unit/test_zzz_fixture_hygiene.py`, собирается последним):
+
+- documents/expected — на каждом прогоне;
+- llm/embeddings — только при **полном** `uv run pytest` (без `-m` и без фильтра по одному файлу).
+
+CI запускает полный suite одной командой.
+
+**Правила:**
+
+- Не добавлять doc/YAML в `fixtures/` без теста, который их загружает.
+- После `record-missing` смотреть diff: новые fingerprint — ок; JSON, которые больше не попадают ни в один тест — удалить.
+- Удаление/переименование теста → проверить и почистить связанные fixtures.
+
+### 3.9. Чего не делаем
 
 - Hand-written `AsyncMock(return_value=...)`.
 - Deterministic fake embedder.
@@ -314,8 +337,9 @@ Fixture miss (LLM): fingerprint=a3f2…
 
 1. Локально `record-missing` для затронутых тестов.
 2. Review diff fixtures (LLM parsed JSON, embedding dims).
-3. Обновить `fixtures/expected/*.yaml` если семантика легитимно изменилась.
-4. Один PR: code + fixtures + expected.
+3. Полный `uv run pytest` — упадёт на `test_zzz_fixture_hygiene`, если остались сироты; удалить их вручную.
+4. Обновить `fixtures/expected/*.yaml` если семантика легитимно изменилась.
+5. Один PR: code + fixtures + expected (без неиспользуемых JSON/docs).
 
 ---
 
@@ -325,8 +349,9 @@ Fixture miss (LLM): fingerprint=a3f2…
 1. Edit prompt / bump prompt_version  (или смена embedder model)
 2. AGENTMEM_FIXTURE_MODE=record-missing pytest -m "replay or integration"
 3. Review diff: tests/fixtures/llm/ + tests/fixtures/embeddings/
-4. Update fixtures/expected/*.yaml if needed
-5. Commit everything together
+4. Полный `uv run pytest` — удалить сироты, если `test_zzz_fixture_hygiene` упал
+5. Update fixtures/expected/*.yaml if needed
+6. Commit everything together
 ```
 
 ---
@@ -343,6 +368,7 @@ Fixture miss (LLM): fingerprint=a3f2…
 | Snapshot entire Neo4j | Хрупко (uuid, timestamps) |
 | Record on CI | Секреты, недетерминизм |
 | Отдельный слой «golden» | Дублирует integration + те же fixtures |
+| Orphan fixture files | Засоряют repo; маскируют устаревшие pipeline-стадии |
 
 ---
 

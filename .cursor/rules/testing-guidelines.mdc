@@ -50,6 +50,23 @@ Run the relevant suite before considering test work complete.
 - Fingerprint fixtures on request content (model, temperature, schema, messages) — not test name
 - Neo4j lifecycle via testcontainers in conftest (session-scoped)
 
+### Fixture hygiene (no orphans)
+
+Every file under `tests/fixtures/` must be used by at least one test. Orphaned fixtures accumulate after pipeline refactors, removed tests, or fingerprint changes — delete them in the same PR.
+
+| Directory | Used when |
+|-----------|-----------|
+| `documents/` | Referenced via `load_document("…")` in a test |
+| `expected/` | Referenced via `load_expected("…")` in a test |
+| `llm/`, `embeddings/` | Loaded by `load_fixture()` during a full `uv run pytest` |
+
+`tests/unit/test_zzz_fixture_hygiene.py` runs as part of the suite (collected last within unit/):
+
+- `test_no_unreferenced_document_fixtures` / `test_no_unreferenced_expected_fixtures` — always
+- `test_no_unused_replay_fixtures` — only on a **full-suite** run (`uv run pytest` with no `-m` filter and no single-file path)
+
+Do not commit new `documents/` or `expected/` files without a test that loads them. After `record-missing`, review the diff: add new fingerprints, **delete** JSON files no longer hit by any test.
+
 ## conftest Responsibilities
 
 - Provide `ReplayLLMClient`, `ReplayEmbedder`, shared fingerprint helper
@@ -59,7 +76,7 @@ Run the relevant suite before considering test work complete.
 
 Env: `AGENTMEM_FIXTURE_MODE` (`replay` | `record` | `record-missing`).
 
-After prompt, model, or embedder changes: locally run `record-missing`, review fixture diff, commit code + fixtures together.
+After prompt, model, or embedder changes: locally run `record-missing`, review fixture diff, run full `uv run pytest` (includes fixture hygiene tests), commit code + fixtures together (net diff should not leave stale JSON).
 
 ## Anti-patterns (never use)
 
@@ -68,3 +85,4 @@ After prompt, model, or embedder changes: locally run `record-missing`, review f
 - Live inference in automated tests
 - Silent skip on missing fixtures
 - Separate «golden» test layer (use integration + shared fixtures instead)
+- Orphan fixture files (documents/expected not loaded; llm/embeddings JSON not hit during pytest)

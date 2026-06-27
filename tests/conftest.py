@@ -4,6 +4,10 @@ import os
 import pytest
 import re
 import uuid
+from tests.fixture_hygiene import install_replay_access_tracker
+
+install_replay_access_tracker()
+
 from agentmem import create_knowledge_base
 from agentmem.clients.replay import fixture_mode
 from agentmem.clients.replay_embedder import ReplayEmbedderClient
