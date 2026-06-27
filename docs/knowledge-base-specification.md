@@ -1337,7 +1337,7 @@ CI блокирует merge если metrics по integration corpus degrade.
 
 ---
 
-### Step 2 — Full chunking
+### [x] Step 2 — Full chunking
 - Default chunker: split по heading/size (§6.3, no overlap)
 - Multi-chunk → `NEXT_CHUNK` chain
 - Pluggable pre-chunked input (`chunks[]`)
