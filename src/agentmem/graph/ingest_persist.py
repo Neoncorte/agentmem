@@ -191,6 +191,30 @@ async def persist_ingest_plan(tx: AsyncTransaction, plan: IngestPersistPlan) -> 
                     "now": now,
                 },
             )
+        elif entity.action == "update":
+            await tx.run(
+                """
+                MATCH (e:Entity {uuid: $uuid, tenant_id: $tenant_id})
+                SET e.canonical_name = $canonical_name,
+                    e.summary = $summary,
+                    e.name_embedding = coalesce($name_embedding, e.name_embedding),
+                    e.aliases = reduce(
+                        acc = e.aliases,
+                        x IN $new_aliases |
+                        CASE WHEN x IN acc OR trim(x) = "" THEN acc ELSE acc + x END
+                    ),
+                    e.updated_at = $now
+                """,
+                {
+                    "uuid": entity.entity_uuid,
+                    "tenant_id": plan.tenant_id,
+                    "canonical_name": entity.canonical_name,
+                    "summary": entity.summary,
+                    "name_embedding": entity.name_embedding,
+                    "new_aliases": entity.aliases,
+                    "now": now,
+                },
+            )
 
     for fact in plan.facts:
         if fact.action == "create":

@@ -1,0 +1,16 @@
+{
+  "response": {
+    "entities": [
+      {
+        "id": "040d4e21",
+        "name": "Acme Corp",
+        "summary": "Acme Corp operates in multiple regions and product lines, including North America and European Expansion."
+      },
+      {
+        "id": null,
+        "name": "European Expansion",
+        "summary": "European Expansion is a domain where Acme Corp operates, mentioned in operations across multiple regions and product lines."
+      }
+    ]
+  }
+}

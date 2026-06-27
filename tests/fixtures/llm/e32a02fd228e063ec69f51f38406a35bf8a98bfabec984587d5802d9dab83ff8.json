@@ -1,0 +1,11 @@
+{
+  "response": {
+    "entities": [
+      {
+        "id": null,
+        "name": "Customer Success",
+        "summary": "Customer Success is a domain in which Acme Corp operates, referenced for entity extraction across multiple regions and product lines."
+      }
+    ]
+  }
+}

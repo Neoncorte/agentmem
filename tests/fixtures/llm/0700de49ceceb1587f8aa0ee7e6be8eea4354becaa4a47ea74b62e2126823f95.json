@@ -1,0 +1,36 @@
+{
+  "response": {
+    "entities": [
+      {
+        "id": null,
+        "name": "Neoncorte Bio",
+        "summary": "A company at the intersection of AI and protein/enzyme engineering, offering AI-powered solutions for enzyme design and biomolecule discovery."
+      },
+      {
+        "id": null,
+        "name": "NVIDIA Inception",
+        "summary": "A global AI program providing Neoncorte Bio with GPU technologies, expert guidance, and access to an AI ecosystem."
+      },
+      {
+        "id": null,
+        "name": "Nebius for Startups",
+        "summary": "A startup program offering Neoncorte Bio high-performance compute infrastructure for large-scale AI workloads and technical support."
+      },
+      {
+        "id": null,
+        "name": "Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI\u2011driven Multiparametric Rational Design",
+        "summary": "A July 2024 publication by Neoncorte Bio related to AI-driven enzyme design."
+      },
+      {
+        "id": null,
+        "name": "Rectangular Knot Diagrams Classification with Deep Learning",
+        "summary": "An October 2022 publication by Neoncorte Bio related to deep learning applications."
+      },
+      {
+        "id": null,
+        "name": "ResearchGate profile",
+        "summary": "The ResearchGate profile page for Neoncorte Bio's publications."
+      }
+    ]
+  }
+}

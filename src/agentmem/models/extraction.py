@@ -6,13 +6,6 @@ from pydantic import (
 )
 
 
-class ExtractedEntity(BaseModel):
-    name: str
-    entity_type: str | None = None
-    summary: str = ""
-    mentions: list[str] = Field(default_factory=list)
-
-
 class ExtractedFact(BaseModel):
     source_name: str
     target_name: str
@@ -23,6 +16,28 @@ class ExtractedFact(BaseModel):
     evidence: str | None = None
 
 
-class ExtractionResult(BaseModel):
-    entities: list[ExtractedEntity] = Field(default_factory=list)
-    facts: list[ExtractedFact] = Field(default_factory=list)
+class CarryOverEntity(BaseModel):
+    uuid: str
+    name: str
+    summary: str
+
+
+class EntityExtractLLMItem(BaseModel):
+    name: str
+    summary: str
+    id: str | None = None
+
+
+class EntityExtractLLMResponse(BaseModel):
+    entities: list[EntityExtractLLMItem] = Field(default_factory=list)
+
+
+class EntityExtractChange(BaseModel):
+    name: str
+    summary: str
+    uuid: str | None = None
+
+
+class EntityExtractResult(BaseModel):
+    changes: list[EntityExtractChange] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)

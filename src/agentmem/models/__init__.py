@@ -28,9 +28,12 @@ from agentmem.models.errors import (
     TenantIngestBusyError,
 )
 from agentmem.models.extraction import (
-    ExtractedEntity,
+    CarryOverEntity,
+    EntityExtractChange,
+    EntityExtractLLMItem,
+    EntityExtractLLMResponse,
+    EntityExtractResult,
     ExtractedFact,
-    ExtractionResult,
 )
 from agentmem.models.fact import (
     Fact,
@@ -52,6 +55,7 @@ from agentmem.models.search import (
 __all__ = [
     "AgentMemError",
     "AgentMemValidationError",
+    "CarryOverEntity",
     "Chunk",
     "ChunkCreate",
     "ChunkHit",
@@ -62,12 +66,14 @@ __all__ = [
     "DocumentUpdate",
     "Entity",
     "EntityCreate",
+    "EntityExtractChange",
+    "EntityExtractLLMItem",
+    "EntityExtractLLMResponse",
+    "EntityExtractResult",
     "EntityHit",
     "EntitySummary",
     "EntityUpdate",
-    "ExtractedEntity",
     "ExtractedFact",
-    "ExtractionResult",
     "Fact",
     "FactCreate",
     "FactHit",

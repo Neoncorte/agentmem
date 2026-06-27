@@ -1,13 +1,7 @@
 import re
 
-from agentmem.config import (
-    MAX_ENTITY_SUMMARY_LENGTH,
-    MIN_FACT_LENGTH,
-)
-from agentmem.models.extraction import (
-    ExtractedEntity,
-    ExtractedFact,
-)
+from agentmem.config import MIN_FACT_LENGTH
+from agentmem.models.extraction import ExtractedFact
 from agentmem.pipeline.normalize import (
     normalize_entity_name,
     normalize_predicate,
@@ -29,21 +23,9 @@ def endpoint_in_fact(name: str, fact_text: str) -> bool:
     return all(token in normalized_fact for token in tokens)
 
 
-def validate_extracted_entity(entity: ExtractedEntity) -> str | None:
-    summary = entity.summary.strip()
-    if not summary:
-        return f"Entity {entity.name!r} rejected: empty summary"
-    if len(summary) > MAX_ENTITY_SUMMARY_LENGTH:
-        return (
-            f"Entity {entity.name!r} rejected: summary length {len(summary)} "
-            f"exceeds {MAX_ENTITY_SUMMARY_LENGTH}"
-        )
-    return None
-
-
 def validate_extracted_fact(
         fact: ExtractedFact,
-        entities: list[ExtractedEntity],
+        entity_names: list[str],
         chunk_text: str,
 ) -> tuple[str, str | None]:
     del chunk_text
@@ -63,14 +45,14 @@ def validate_extracted_fact(
             f"Fact rejected: fact text too short (min {MIN_FACT_LENGTH} chars): {fact.fact!r}"
         )
 
-    entity_names = {normalize_entity_name(entity.name) for entity in entities}
+    entity_names_normalized = {normalize_entity_name(name) for name in entity_names}
     source_norm = normalize_entity_name(fact.source_name)
     target_norm = normalize_entity_name(fact.target_name)
-    if source_norm not in entity_names:
+    if source_norm not in entity_names_normalized:
         return normalized_predicate, (
             f"Fact rejected: source_name {fact.source_name!r} not in extracted entities"
         )
-    if target_norm not in entity_names:
+    if target_norm not in entity_names_normalized:
         return normalized_predicate, (
             f"Fact rejected: target_name {fact.target_name!r} not in extracted entities"
         )

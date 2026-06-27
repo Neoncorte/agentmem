@@ -30,7 +30,9 @@ async def test_add_document_ingests_json_happy_path(knowledge_base, tenant_id):
 
     assert report.document_uuid
     assert report.entities_created >= 1
-    assert report.facts_created >= 1
+    assert report.facts_created == 0
+    assert report.facts_merged == 0
+    assert report.facts_rejected == 0
     assert report.processing_time_ms >= 0
 
     doc = await knowledge_base.get_document(tenant_id, report.document_uuid)
@@ -68,6 +70,9 @@ async def test_add_document_ingests_markdown_happy_path(knowledge_base, tenant_i
 
     assert report.document_uuid
     assert report.entities_created >= 1
+    assert report.facts_created == 0
+    assert report.facts_merged == 0
+    assert report.facts_rejected == 0
 
     chunks = await knowledge_base.list_chunks_for_document(tenant_id, report.document_uuid)
     assert len(chunks) == 1

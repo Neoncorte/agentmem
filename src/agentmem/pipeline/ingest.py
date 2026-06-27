@@ -6,10 +6,7 @@ from agentmem.clients.protocols import (
     EmbedderClient,
     LLMClient,
 )
-from agentmem.graph import (
-    documents as graph_documents,
-    facts as graph_facts,
-)
+from agentmem.graph import documents as graph_documents
 from agentmem.graph.driver import GraphSessionFactory
 from agentmem.graph.ingest_persist import (
     IngestPersistPlan,
@@ -24,9 +21,11 @@ from agentmem.models.errors import (
     AgentMemValidationError,
     TenantIngestBusyError,
 )
+from agentmem.models.extraction import CarryOverEntity
 from agentmem.models.ingest import IngestReport
+from agentmem.pipeline.carry_over import build_next_carry_over
 from agentmem.pipeline.chunking import build_chunk_drafts
-from agentmem.pipeline.extract import extract_from_chunk
+from agentmem.pipeline.extract_entities import extract_entities_from_chunk
 from agentmem.pipeline.normalize import (
     compute_content_hash,
     normalize_content,
@@ -105,28 +104,23 @@ async def run_add_document(
 
         document_uuid = str(uuid.uuid4())
         prev_chunk_uuid: str | None = None
+        prev_chunk_entities: list[CarryOverEntity] = []
 
         entities_created = 0
         entities_merged = 0
-        facts_created = 0
-        facts_merged = 0
-        facts_rejected = 0
         warnings: list[str] = []
 
         for draft in chunk_drafts:
             chunk_uuid = str(uuid.uuid4())
 
+            extract_result = await extract_entities_from_chunk(
+                llm_client=llm_client,
+                chunk_text=draft.content,
+                prev_chunk_entities=prev_chunk_entities,
+            )
+            warnings.extend(extract_result.warnings)
+
             async with graph.session() as session:
-                existing_predicates = await graph_facts.list_distinct_predicates(
-                    session,
-                    tenant_id,
-                )
-                extraction = await extract_from_chunk(
-                    llm_client=llm_client,
-                    chunk_text=draft.content,
-                    reference_time=ref_time,
-                    existing_predicates=existing_predicates,
-                )
                 outcome = await build_chunk_persist_plan(
                     session,
                     tenant_id=tenant_id,
@@ -145,7 +139,7 @@ async def run_add_document(
                     reference_time=ref_time,
                     metadata=doc_metadata,
                     promoted_metadata=promoted,
-                    extraction=extraction,
+                    entity_changes=extract_result.changes,
                     embedder_client=embedder_client,
                 )
 
@@ -161,21 +155,23 @@ async def run_add_document(
 
             chunks_persisted += 1
             prev_chunk_uuid = chunk_uuid
+            prev_chunk_entities = build_next_carry_over(
+                prev_chunk_entities,
+                extract_result.changes,
+                outcome.persisted_carry_over,
+            )
 
             entities_created += outcome.entities_created
             entities_merged += outcome.entities_merged
-            facts_created += outcome.facts_created
-            facts_merged += outcome.facts_merged
-            facts_rejected += outcome.facts_rejected
             warnings.extend(outcome.warnings)
 
         return IngestReport(
             document_uuid=document_uuid,
             entities_created=entities_created,
             entities_merged=entities_merged,
-            facts_created=facts_created,
-            facts_merged=facts_merged,
-            facts_rejected=facts_rejected,
+            facts_created=0,
+            facts_merged=0,
+            facts_rejected=0,
             warnings=warnings,
             processing_time_ms=(time.perf_counter() - started) * 1000,
         )

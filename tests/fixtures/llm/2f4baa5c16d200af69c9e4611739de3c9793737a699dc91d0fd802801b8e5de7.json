@@ -1,0 +1,11 @@
+{
+  "response": {
+    "entities": [
+      {
+        "id": null,
+        "name": "European Expansion",
+        "summary": "European Expansion is a domain in which Acme Corp operates, alongside multiple regions and product lines."
+      }
+    ]
+  }
+}

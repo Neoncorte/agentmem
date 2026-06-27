@@ -1,0 +1,11 @@
+{
+  "response": {
+    "entities": [
+      {
+        "id": null,
+        "name": "Product Roadmap",
+        "summary": "Product Roadmap is a domain in which Acme Corp operates and is referenced for entity extraction."
+      }
+    ]
+  }
+}

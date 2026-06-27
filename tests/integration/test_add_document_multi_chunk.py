@@ -58,7 +58,9 @@ async def test_add_document_multi_chunk_creates_chain(knowledge_base, tenant_id,
         assert (await next_count.single())["count"] == doc.chunk_count - 1
 
     assert report.entities_created >= 1 or report.entities_merged >= 1
-    assert report.entities_merged >= 1
+    assert report.facts_created == 0
+    assert report.facts_merged == 0
+    assert report.facts_rejected == 0
     entity_names = await list_entity_names(knowledge_base._graph, tenant_id)
     assert entity_names.count("Acme Corp") == 1
     assert await count_nodes(knowledge_base._graph, tenant_id, "Entity") >= 1

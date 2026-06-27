@@ -74,6 +74,22 @@ def tenant_id(request) -> str:
     return f"tenant-{uuid.uuid4().hex[:12]}-{request.node.name}"
 
 
+@pytest.fixture(autouse=True)
+def deterministic_uuids_for_integration(request, monkeypatch):
+    """Stable entity/document UUIDs so multi-chunk LLM replay fingerprints match fixtures."""
+    if request.node.get_closest_marker("integration") is None:
+        return
+
+    counter = {"n": 0}
+
+    def _uuid4() -> uuid.UUID:
+        counter["n"] += 1
+        n = counter["n"]
+        return uuid.UUID(f"{n:08x}-0000-4000-8000-{n:012x}")
+
+    monkeypatch.setattr(uuid, "uuid4", _uuid4)
+
+
 @pytest.fixture
 def reference_time() -> datetime:
     return REFERENCE_TIME
