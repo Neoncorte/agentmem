@@ -17,14 +17,18 @@ from neo4j import AsyncGraphDatabase
 from pathlib import Path
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import LogMessageWaitStrategy
+from tests.helpers import (
+    REPLAY_EMBEDDING_DIMENSIONS,
+    REPLAY_EMBEDDING_MODEL,
+    REPLAY_LLM_MODEL,
+    REFERENCE_TIME,
+)
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 NEO4J_IMAGE = "neo4j:5.26.2"
 NEO4J_BOLT_PORT = 7687
 NEO4J_AUTH = ("neo4j", "password")
-
-REFERENCE_TIME = datetime(2025, 6, 1, 12, 0, 0, tzinfo=UTC)
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -79,7 +83,7 @@ def reference_time() -> datetime:
 def replay_llm():
     from agentmem.clients.openai_llm import OpenAIJsonObjectClient
 
-    model = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
+    model = os.environ.get("OPENAI_MODEL", REPLAY_LLM_MODEL)
     small_llm_model = os.environ.get("OPENAI_SMALL_LLM_MODEL", model)
     live = OpenAIJsonObjectClient(
         api_key=os.environ.get("OPENAI_API_KEY", "test-key"),
@@ -97,18 +101,18 @@ def replay_embedder():
     live = OpenAIEmbedderClient(
         api_key=os.environ.get("OPENAI_API_KEY", "test-key"),
         base_url=os.environ.get("OPENAI_BASE_URL"),
-        embedding_model=os.environ.get("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small"),
+        embedding_model=os.environ.get("OPENAI_EMBEDDING_MODEL", REPLAY_EMBEDDING_MODEL),
     )
     return ReplayEmbedderClient(
         live,
-        embedding_model=os.environ.get("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small"),
+        embedding_model=os.environ.get("OPENAI_EMBEDDING_MODEL", REPLAY_EMBEDDING_MODEL),
     )
 
 
 @pytest.fixture
 async def knowledge_base(neo4j_driver, replay_llm, replay_embedder):
     embedding_dimensions = int(
-        os.environ.get("AGENTMEM_EMBEDDING_DIMENSIONS", "1536"),
+        os.environ.get("AGENTMEM_EMBEDDING_DIMENSIONS", str(REPLAY_EMBEDDING_DIMENSIONS)),
     )
     return await create_knowledge_base(
         driver=neo4j_driver,

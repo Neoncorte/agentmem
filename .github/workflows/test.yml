@@ -7,6 +7,9 @@ on:
 env:
   AGENTMEM_FIXTURE_MODE: replay
   CI: "true"
+  OPENAI_MODEL: xiaomi/mimo-v2.5-pro
+  OPENAI_EMBEDDING_MODEL: qwen/qwen3-embedding-8b
+  AGENTMEM_EMBEDDING_DIMENSIONS: "4096"
 
 jobs:
   test:

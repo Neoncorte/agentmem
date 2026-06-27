@@ -16,6 +16,12 @@ EXPECTED_DIR = FIXTURES_ROOT / "expected"
 # Fixed reference time keeps LLM replay fingerprints stable across runs.
 REFERENCE_TIME = datetime(2025, 6, 1, 12, 0, 0, tzinfo=UTC)
 
+# Models/dimensions for record/replay fixture fingerprints. Must match committed
+# fixtures and .env.example; CI has no .env and uses these defaults via conftest.
+REPLAY_LLM_MODEL = "xiaomi/mimo-v2.5-pro"
+REPLAY_EMBEDDING_MODEL = "qwen/qwen3-embedding-8b"
+REPLAY_EMBEDDING_DIMENSIONS = 4096
+
 
 def load_document(name: str) -> str:
     return (DOCUMENTS_DIR / name).read_text(encoding="utf-8")
