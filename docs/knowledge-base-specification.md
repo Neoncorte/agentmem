@@ -110,7 +110,7 @@ Resolve против **текущего графа tenant** (exact + vector cand
 | ID | Инвариант | Где обеспечивается |
 |----|-----------|-------------------|
 | I1 | У каждого `RELATES_TO` непустой `source_chunk_uuids` | Persist после merge |
-| I2 | Endpoints факта упоминаются в тексте `fact` (binary — оба имени; unary self-loop — имя entity ≥ 1 раз) | Validate (§6.5) |
+| I2 | Endpoints факта упоминаются в тексте `fact` | **Не** structural gate в целевом pipeline (§6.4); Phase 1 interim |
 | I3 | Unary facts — self-loop `RELATES_TO` (`source == target`); binary facts — distinct endpoints | Validate + persist (§4.2, §6.5) |
 | I4 | Entity dedup/classify — LLM + candidate retrieval; persist только после validation | Steps 2b + §6.5 |
 | I5 | Fact dedup/classify — semantically same → merge, union `source_chunk_uuids` | Steps 2d + §6.5 |
@@ -617,7 +617,7 @@ skills:
 
 | Шаг | Поведение |
 |-----|-----------|
-| **Steps 3–14** | Все distinct predicates tenant'а (без cap) |
+| **Fact classify (step 2d / Step 6) – Step 14** | Все distinct predicates tenant'а (без cap) |
 | **Step 15** | При превышении порога — **top-K по частоте** (tunable K) |
 
 ---
@@ -661,13 +661,13 @@ class EntityClassification:
 
 #### 6.4.3. Step 3 — Extract facts (fact, source, target)
 
-**Input:** `chunk_text`; full **target entity set** step 2; `prev_chunk_facts`; `reference_time` (Step 11+); existing predicates tenant'а.
+**Input:** `chunk_text`; full **target entity set** step 2; `prev_chunk_facts`; `reference_time` (Step 11+).
 
 **LLM output:** JSON list `{fact, source, target}` — source/target = short_id или name из target set; новые + изменённые facts из carry-over.
 
 **Unary facts:** `source == target`; predicate на step 4.
 
-**Post-validation:** endpoint-in-fact, min length, endpoints ∈ target set (§6.5.1).
+**Post-validation:** min length, endpoints ∈ target set (§6.5.1).
 
 **Prompt policy:** новые facts — только из текста текущего chunk; carry-over — для updates; no world knowledge; unary self-loop для scalar attributes.
 
@@ -739,9 +739,8 @@ Post-validation после **каждого** LLM-шага (§6.4.1–6.4.4). Re
 
 **Step 3 — fact extract** (Phase 1 gates + target entity set):
 
-1. **Endpoint-in-fact:** names in `fact` (fuzzy token). Binary: оба. Unary: name ≥ 1 раз.
-2. **Min length:** `len(fact) < 10` → reject.
-3. **Entity exists:** source/target ∈ target entity set step 2.
+1. **Min length:** `len(fact) < 10` → reject.
+2. **Entity exists:** source/target ∈ target entity set step 2.
 
 **Step 4 — fact classify:**
 
@@ -1355,7 +1354,7 @@ CI блокирует merge если metrics по integration corpus degrade.
 - Short ID mapper (uuid ↔ prompt id)
 - Record/replay fixtures для нового prompt
 
-### Step 4 — Pipeline step 2: classify entities
+### [x] Step 4 — Pipeline step 2: classify entities
 - Candidate retrieval (§6.6.1): exact + alias + vector top-K
 - LLM classify: `insert` | `update` | `unchanged` + `entity_type`
 - Algorithmic target entity set; post-validation
@@ -1442,13 +1441,13 @@ CI блокирует merge если metrics по integration corpus degrade.
 **Решено:**
 
 - **`agent_document`** — отдельный `source_type` для документов, создаваемых агентом (в т.ч. «добавить в память»); `source_actor` = **AGENTNAME** (обязателен, как у `agent_message`); привязки к конкретному tool нет (§1.3).
-- **Predicate ontology** — свободный `SCREAMING_SNAKE_CASE`; при extraction в prompt передаётся список уже использованных predicates tenant'а (read path, без LLM) с инструкцией **prefer reuse** при семантической эквивалентности; новый predicate допустим, если ни один существующий не подходит; whitelist/reject не применяется (§6.4–6.5). Temporal invalidation (§5.2) — по **exact** `predicate` string; synonym drift между predicates — out of scope v1.
+- **Predicate ontology** — свободный `SCREAMING_SNAKE_CASE`; при **fact classify** (step 2d) в prompt передаётся список уже использованных predicates tenant'а (read path, без LLM) с инструкцией **prefer reuse** при семантической эквивалентности; новый predicate допустим, если ни один существующий не подходит; whitelist/reject не применяется (§6.4–6.5). Temporal invalidation (§5.2) — по **exact** `predicate` string; synonym drift между predicates — out of scope v1.
 - **Hard delete document** — каскад по §9.1.1: facts с единственным источником — hard delete; multi-provenance — вычесть chunk UUID из `source_chunk_uuids`; orphan entities (нет `MENTIONS` и нет incident facts) — hard delete; затем Document + Chunks. **Phase 0:** только Document + Chunks; **Phase 1:** полный каскад (deliverable ingest MVP).
 - **Unary facts** — self-loop `RELATES_TO` (`source_entity_uuid == target_entity_uuid`), predicate = тип атрибута; без synthetic entity (§4.2, §6.4–6.5, I3).
 - **JSON ingestion** — только алгоритмический flatten → YAML-like text → общий LLM extract на chunk (§6.2). JSONPath / per-schema deterministic mapping не делаем.
 - **`search_scope`** — default `None` = все каналы; Phase 1 / до Step 12 — независимые каналы без materialize и rerank; Step 12–13 — full hybrid (§7).
 - **Document / ingest lifecycle status** — **non-goal.** Document в графе = успешный ingest; hard failure → rollback + exception. Progress tracking — клиент.
-- **Existing predicates в extraction prompt** — Phase 1 / Steps 3–14: все distinct predicates; top-K cap — **Step 15** (§6.4).
+- **Existing predicates в classify prompt** — Phase 1 combined extract / Step 6 fact classify – Step 14: все distinct predicates; top-K cap — **Step 15** (§6.4).
 - **Evidence / citation validation** — Phase 1 / Steps 3–17: structural gates only. **Step 18 (eval-driven):** fact + verbatim quotes (§6.5.2).
 - **Ingest pipeline (post Phase 1)** — четыре LLM-шага per chunk (§6.4) + single transaction persist; carry-over entities/facts между chunks; short IDs в prompt; classify вместо gray-zone merge.
 

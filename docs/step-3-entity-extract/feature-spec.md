@@ -229,7 +229,7 @@ Structural gates **не** включают algorithmic проверку I7 (subs
 - Step 7: transactional persist refactor, полный carry-over между chunks (combined extract уже удалён на Step 3).
 - Algorithmic I7 gates (substring name/summary в chunk) — Step 18 (§6.5.2).
 - Persist, embeddings, `MENTIONS`, Neo4j writes.
-- Список predicates tenant'а в prompt (нужен на шаге extract facts).
+- Список predicates tenant'а в prompt (Step 6 fact classify).
 - `reference_time` в prompt entity extract (temporal extraction — Step 11+).
 - Integration regression corpus и метрики duplicate rate (Step 10).
 
