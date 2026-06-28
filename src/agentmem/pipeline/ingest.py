@@ -21,11 +21,15 @@ from agentmem.models.errors import (
     AgentMemValidationError,
     TenantIngestBusyError,
 )
-from agentmem.models.extraction import CarryOverEntity
+from agentmem.models.extraction import (
+    CarryOverEntity,
+    CarryOverFact,
+)
 from agentmem.models.ingest import IngestReport
 from agentmem.pipeline.chunking import build_chunk_drafts
 from agentmem.pipeline.classify_entities import classify_entities_from_chunk
 from agentmem.pipeline.extract_entities import extract_entities_from_chunk
+from agentmem.pipeline.extract_facts import extract_facts_from_chunk
 from agentmem.pipeline.normalize import (
     compute_content_hash,
     normalize_content,
@@ -105,6 +109,7 @@ async def run_add_document(
         document_uuid = str(uuid.uuid4())
         prev_chunk_uuid: str | None = None
         prev_chunk_entities: list[CarryOverEntity] = []
+        prev_chunk_facts: list[CarryOverFact] = []
 
         entities_created = 0
         entities_merged = 0
@@ -130,6 +135,14 @@ async def run_add_document(
                     prev_chunk_entities=prev_chunk_entities,
                 )
             warnings.extend(classify_result.warnings)
+
+            fact_extract_result = await extract_facts_from_chunk(
+                llm_client=llm_client,
+                chunk_text=draft.content,
+                target_entities=classify_result.target_entities,
+                prev_chunk_facts=prev_chunk_facts,
+            )
+            warnings.extend(fact_extract_result.warnings)
 
             async with graph.session() as session:
                 outcome = await build_chunk_persist_plan(

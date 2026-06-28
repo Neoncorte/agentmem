@@ -1,0 +1,60 @@
+{
+  "response": {
+    "facts": [
+      {
+        "fact": "Neoncorte Bio is a member of NVIDIA Inception.",
+        "id": null,
+        "source": "00000001",
+        "target": "00000002"
+      },
+      {
+        "fact": "NVIDIA Inception provides Neoncorte Bio with access to GPU technologies, expert guidance, and a global AI ecosystem.",
+        "id": null,
+        "source": "00000002",
+        "target": "00000001"
+      },
+      {
+        "fact": "Neoncorte Bio is a member of Nebius for Startups.",
+        "id": null,
+        "source": "00000001",
+        "target": "00000003"
+      },
+      {
+        "fact": "Nebius for Startups provides Neoncorte Bio with high-performance compute infrastructure for large-scale AI workloads and technical support.",
+        "id": null,
+        "source": "00000003",
+        "target": "00000001"
+      },
+      {
+        "fact": "Neoncorte Bio published 'Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI\u2011driven Multiparametric Rational Design' in July 2024.",
+        "id": null,
+        "source": "00000001",
+        "target": "00000004"
+      },
+      {
+        "fact": "Neoncorte Bio published 'Rectangular Knot Diagrams Classification with Deep Learning' in October 2022.",
+        "id": null,
+        "source": "00000001",
+        "target": "00000005"
+      },
+      {
+        "fact": "Neoncorte Bio's publications are available on its ResearchGate profile.",
+        "id": null,
+        "source": "00000001",
+        "target": "00000006"
+      },
+      {
+        "fact": "The publication 'Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI\u2011driven Multiparametric Rational Design' is available on Neoncorte Bio's ResearchGate profile.",
+        "id": null,
+        "source": "00000004",
+        "target": "00000006"
+      },
+      {
+        "fact": "The publication 'Rectangular Knot Diagrams Classification with Deep Learning' is available on Neoncorte Bio's ResearchGate profile.",
+        "id": null,
+        "source": "00000005",
+        "target": "00000006"
+      }
+    ]
+  }
+}

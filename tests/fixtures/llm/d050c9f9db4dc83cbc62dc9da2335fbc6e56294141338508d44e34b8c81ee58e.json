@@ -1,0 +1,78 @@
+{
+  "response": {
+    "facts": [
+      {
+        "fact": "Lignum Inc. is a biomaterials company located in Daejeon, South Korea.",
+        "id": null,
+        "source": "00000005",
+        "target": "00000005"
+      },
+      {
+        "fact": "Lignum Inc. has approximately 10 employees.",
+        "id": null,
+        "source": "00000005",
+        "target": "00000005"
+      },
+      {
+        "fact": "Lignum Inc. has raised approximately $500K in capital.",
+        "id": null,
+        "source": "00000005",
+        "target": "00000005"
+      },
+      {
+        "fact": "Lignum Inc. is capital-constrained and lacks discretionary R&D budget for external ML/AI partnerships.",
+        "id": null,
+        "source": "00000005",
+        "target": "00000005"
+      },
+      {
+        "fact": "Lignum Inc. uses SSEIF\u00ae Biofiller technology for lignin processing.",
+        "id": null,
+        "source": "00000005",
+        "target": "00000007"
+      },
+      {
+        "fact": "SSEIF\u00ae Biofiller is a technology for chemical and physical processing of lignin for automotive plastics applications.",
+        "id": null,
+        "source": "00000007",
+        "target": "00000007"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park is a researcher at Lignum Inc.",
+        "id": null,
+        "source": "00000006",
+        "target": "00000005"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park has a biocatalysis publication history including enzyme-catalyzed synthesis and chiral lactones.",
+        "id": null,
+        "source": "00000006",
+        "target": "00000006"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park's biocatalysis expertise is not currently applied at Lignum Inc. and appears dormant.",
+        "id": null,
+        "source": "00000006",
+        "target": "00000005"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park operates 3PLINK International as a consulting platform for science-based businesses.",
+        "id": null,
+        "source": "00000006",
+        "target": "00000008"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park maintains an academic position with international collaborations in the ExpandFibre ecosystem.",
+        "id": null,
+        "source": "00000006",
+        "target": "00000009"
+      },
+      {
+        "fact": "Neoncorte's technology could potentially apply to biorefinery enzyme optimization, identified as a speculative networking opportunity via Dr. Oh-Jin Park's connections.",
+        "id": null,
+        "source": "0000000a",
+        "target": "00000006"
+      }
+    ]
+  }
+}

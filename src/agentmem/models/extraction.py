@@ -1,19 +1,8 @@
-from datetime import datetime
 from pydantic import (
     BaseModel,
     Field,
 )
 from typing import Literal
-
-
-class ExtractedFact(BaseModel):
-    source_name: str
-    target_name: str
-    predicate: str
-    fact: str
-    valid_at: datetime | None = None
-    invalid_at: datetime | None = None
-    evidence: str | None = None
 
 
 class CarryOverEntity(BaseModel):
@@ -74,4 +63,34 @@ class ClassifiedEntityChange(BaseModel):
 class EntityClassifyResult(BaseModel):
     target_entities: list[CarryOverEntity] = Field(default_factory=list)
     classified: list[ClassifiedEntityChange] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+
+class CarryOverFact(BaseModel):
+    uuid: str
+    fact: str
+    source_uuid: str
+    target_uuid: str
+
+
+class FactExtractLLMItem(BaseModel):
+    fact: str
+    source: str
+    target: str
+    id: str | None = None
+
+
+class FactExtractLLMResponse(BaseModel):
+    facts: list[FactExtractLLMItem] = Field(default_factory=list)
+
+
+class FactExtractChange(BaseModel):
+    fact: str
+    source_uuid: str
+    target_uuid: str
+    uuid: str | None = None
+
+
+class FactExtractResult(BaseModel):
+    changes: list[FactExtractChange] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)

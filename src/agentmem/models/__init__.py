@@ -29,6 +29,7 @@ from agentmem.models.errors import (
 )
 from agentmem.models.extraction import (
     CarryOverEntity,
+    CarryOverFact,
     ClassifiedEntityChange,
     EntityClassifyCandidate,
     EntityClassifyLLMItem,
@@ -38,7 +39,10 @@ from agentmem.models.extraction import (
     EntityExtractLLMItem,
     EntityExtractLLMResponse,
     EntityExtractResult,
-    ExtractedFact,
+    FactExtractChange,
+    FactExtractLLMItem,
+    FactExtractLLMResponse,
+    FactExtractResult,
 )
 from agentmem.models.fact import (
     Fact,
@@ -61,6 +65,7 @@ __all__ = [
     "AgentMemError",
     "AgentMemValidationError",
     "CarryOverEntity",
+    "CarryOverFact",
     "ClassifiedEntityChange",
     "Chunk",
     "ChunkCreate",
@@ -80,10 +85,13 @@ __all__ = [
     "EntityExtractLLMItem",
     "EntityExtractLLMResponse",
     "EntityExtractResult",
+    "FactExtractChange",
+    "FactExtractLLMItem",
+    "FactExtractLLMResponse",
+    "FactExtractResult",
     "EntityHit",
     "EntitySummary",
     "EntityUpdate",
-    "ExtractedFact",
     "Fact",
     "FactCreate",
     "FactHit",

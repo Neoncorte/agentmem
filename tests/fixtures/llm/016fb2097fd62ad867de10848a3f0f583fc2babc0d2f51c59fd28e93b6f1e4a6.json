@@ -1,0 +1,18 @@
+{
+  "response": {
+    "facts": [
+      {
+        "fact": "Acme Corp operates in North America Operations.",
+        "id": null,
+        "source": "00000001",
+        "target": "00000001"
+      },
+      {
+        "fact": "Acme Corp is referenced for entity extraction across multiple regions and product lines.",
+        "id": null,
+        "source": "00000001",
+        "target": "00000001"
+      }
+    ]
+  }
+}

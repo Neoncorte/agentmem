@@ -1,0 +1,366 @@
+import json
+
+from agentmem.config import (
+    FACT_EXTRACT_PROMPT_VERSION,
+    MIN_FACT_LENGTH,
+)
+from agentmem.models.extraction import (
+    CarryOverEntity,
+    CarryOverFact,
+    FactExtractLLMItem,
+)
+from agentmem.pipeline.prompts.fact_extract import build_fact_extract_messages
+from agentmem.pipeline.short_id import (
+    build_entity_id_mapper,
+    build_fact_carry_over_id_mapper,
+)
+from agentmem.pipeline.validate_fact_extract import (
+    remap_fact_llm_ids,
+    resolve_entity_endpoint,
+    validate_fact_extract_batch,
+)
+
+_ALICE = CarryOverEntity(
+    uuid="a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    name="Alice",
+    summary="Employee at Acme Corp.",
+)
+_ACME = CarryOverEntity(
+    uuid="e5f6g7h8-e5f6-7890-abcd-ef1234567890",
+    name="Acme Corp",
+    summary="Technology company.",
+)
+_COMPANY_X = CarryOverEntity(
+    uuid="c0ffee00-0000-4000-8000-000000000001",
+    name="CompanyX",
+    summary="A company mentioned in the chunk.",
+)
+
+
+def _validate(
+        items: list[FactExtractLLMItem],
+        target_entities: list[CarryOverEntity],
+        prev_chunk_facts: list[CarryOverFact] | None = None,
+):
+    prev_chunk_facts = prev_chunk_facts or []
+    entity_id_mapper = build_entity_id_mapper(target_entities)
+    fact_id_mapper = build_fact_carry_over_id_mapper(prev_chunk_facts)
+    remapped = remap_fact_llm_ids(
+        items,
+        fact_id_mapper=fact_id_mapper,
+        entity_id_mapper=entity_id_mapper,
+        target_entities=target_entities,
+    )
+    return validate_fact_extract_batch(remapped)
+
+
+def test_accepts_binary_fact_by_entity_name():
+    changes, warnings = _validate(
+        [
+            FactExtractLLMItem(
+                fact="Alice works at Acme Corp.",
+                source="Alice",
+                target="Acme Corp",
+            ),
+        ],
+        target_entities=[_ALICE, _ACME],
+    )
+    assert not warnings
+    assert len(changes) == 1
+    assert changes[0].source_uuid == _ALICE.uuid
+    assert changes[0].target_uuid == _ACME.uuid
+    assert changes[0].uuid is None
+
+
+def test_accepts_endpoints_by_entity_id():
+    changes, warnings = _validate(
+        [
+            FactExtractLLMItem(
+                fact="Alice works at Acme Corp.",
+                source="a1b2c3d4",
+                target="e5f6g7h8",
+            ),
+        ],
+        target_entities=[_ALICE, _ACME],
+    )
+    assert not warnings
+    assert changes[0].source_uuid == _ALICE.uuid
+    assert changes[0].target_uuid == _ACME.uuid
+
+
+def test_accepts_unary_self_loop():
+    changes, warnings = _validate(
+        [
+            FactExtractLLMItem(
+                fact="CompanyX was founded in 2020.",
+                source="CompanyX",
+                target="CompanyX",
+            ),
+        ],
+        target_entities=[_COMPANY_X],
+    )
+    assert not warnings
+    assert len(changes) == 1
+    assert changes[0].source_uuid == _COMPANY_X.uuid
+    assert changes[0].target_uuid == _COMPANY_X.uuid
+
+
+def test_accepts_empty_batch_without_warnings():
+    changes, warnings = _validate([], target_entities=[_ALICE, _ACME])
+    assert changes == []
+    assert warnings == []
+
+
+def test_binds_carry_over_update_by_id():
+    carry_over = [
+        CarryOverFact(
+            uuid="f1a2b3c4-e5f6-7890-abcd-ef1234567890",
+            fact="Old fact text here.",
+            source_uuid=_ALICE.uuid,
+            target_uuid=_ACME.uuid,
+        ),
+    ]
+    changes, warnings = _validate(
+        [
+            FactExtractLLMItem(
+                id="f1a2b3c4",
+                fact="Updated fact from chunk 2.",
+                source="a1b2c3d4",
+                target="e5f6g7h8",
+            ),
+        ],
+        target_entities=[_ALICE, _ACME],
+        prev_chunk_facts=carry_over,
+    )
+    assert not warnings
+    assert len(changes) == 1
+    assert changes[0].uuid == carry_over[0].uuid
+    assert changes[0].fact == "Updated fact from chunk 2."
+
+
+def test_rejects_empty_fact_text():
+    changes, warnings = _validate(
+        [FactExtractLLMItem(fact="   ", source="Alice", target="Acme Corp")],
+        target_entities=[_ALICE, _ACME],
+    )
+    assert not changes
+    assert any("empty fact text" in warning for warning in warnings)
+
+
+def test_rejects_short_fact_text():
+    changes, warnings = _validate(
+        [FactExtractLLMItem(fact="short", source="Alice", target="Acme Corp")],
+        target_entities=[_ALICE, _ACME],
+    )
+    assert not changes
+    assert any("too short" in warning for warning in warnings)
+    assert any(str(MIN_FACT_LENGTH) in warning for warning in warnings)
+
+
+def test_rejects_unresolved_endpoint():
+    changes, warnings = _validate(
+        [
+            FactExtractLLMItem(
+                fact="Someone works at Unknown Corp.",
+                source="Alice",
+                target="Unknown Corp",
+            ),
+        ],
+        target_entities=[_ALICE, _ACME],
+    )
+    assert not changes
+    assert any("unresolved target" in warning for warning in warnings)
+
+
+def test_rejects_unresolved_source():
+    changes, warnings = _validate(
+        [
+            FactExtractLLMItem(
+                fact="Unknown person works at Acme Corp.",
+                source="Unknown Person",
+                target="Acme Corp",
+            ),
+        ],
+        target_entities=[_ALICE, _ACME],
+    )
+    assert not changes
+    assert any("unresolved source" in warning for warning in warnings)
+
+
+def test_rejects_orphan_carry_over_fact_id():
+    changes, warnings = _validate(
+        [
+            FactExtractLLMItem(
+                id="deadbeef",
+                fact="Updated fact from chunk 2.",
+                source="Alice",
+                target="Acme Corp",
+            ),
+        ],
+        target_entities=[_ALICE, _ACME],
+    )
+    assert not changes
+    assert any("unresolved carry-over fact id" in warning for warning in warnings)
+
+
+def test_rejects_duplicate_in_batch():
+    changes, warnings = _validate(
+        [
+            FactExtractLLMItem(
+                fact="Alice works at Acme Corp.",
+                source="Alice",
+                target="Acme Corp",
+            ),
+            FactExtractLLMItem(
+                fact="alice works at acme corp.",
+                source="a1b2c3d4",
+                target="e5f6g7h8",
+            ),
+        ],
+        target_entities=[_ALICE, _ACME],
+    )
+    assert len(changes) == 1
+    assert any("duplicate fact in batch" in warning for warning in warnings)
+
+
+def test_rejects_ambiguous_entity_name():
+    ambiguous = [
+        CarryOverEntity(
+            uuid="aaaa1111-0000-4000-8000-000000000001",
+            name="Acme Corp",
+            summary="First.",
+        ),
+        CarryOverEntity(
+            uuid="bbbb2222-0000-4000-8000-000000000002",
+            name="acme corp",
+            summary="Second.",
+        ),
+    ]
+    changes, warnings = _validate(
+        [
+            FactExtractLLMItem(
+                fact="Alice works at Acme Corp.",
+                source="Alice",
+                target="Acme Corp",
+            ),
+        ],
+        target_entities=[_ALICE, *ambiguous],
+    )
+    assert not changes
+    assert any("unresolved target" in warning for warning in warnings)
+
+
+def test_resolve_entity_endpoint_by_id_and_name():
+    entity_id_mapper = build_entity_id_mapper([_ALICE, _ACME])
+    target_entities = [_ALICE, _ACME]
+    assert resolve_entity_endpoint(
+        "a1b2c3d4",
+        entity_id_mapper=entity_id_mapper,
+        target_entities=target_entities,
+    ) == _ALICE.uuid
+    assert resolve_entity_endpoint(
+        "Acme Corp",
+        entity_id_mapper=entity_id_mapper,
+        target_entities=target_entities,
+    ) == _ACME.uuid
+
+
+def test_resolve_entity_endpoint_ambiguous_name_returns_none():
+    ambiguous = [
+        CarryOverEntity(
+            uuid="aaaa1111-0000-4000-8000-000000000001",
+            name="Acme Corp",
+            summary="First.",
+        ),
+        CarryOverEntity(
+            uuid="bbbb2222-0000-4000-8000-000000000002",
+            name="acme corp",
+            summary="Second.",
+        ),
+    ]
+    entity_id_mapper = build_entity_id_mapper([_ALICE, *ambiguous])
+    assert resolve_entity_endpoint(
+        "Acme Corp",
+        entity_id_mapper=entity_id_mapper,
+        target_entities=[_ALICE, *ambiguous],
+    ) is None
+
+
+def _parse_fact_extract_user_payload(user_content: str) -> tuple[list[dict], list[dict]]:
+    target_block, rest = user_content.split(
+        "Target entities for this chunk (endpoints must come from this set):\n",
+        maxsplit=1,
+    )
+    target_json, rest = rest.split(
+        "\n\nCarry-over facts from the previous chunk (use id only for updates):\n",
+        maxsplit=1,
+    )
+    carry_over_json, _ = rest.split("\n\nChunk text:\n", maxsplit=1)
+    return json.loads(target_json), json.loads(carry_over_json)
+
+
+def test_build_fact_extract_messages_payload():
+    carry_over = [
+        CarryOverFact(
+            uuid="f1a2b3c4-e5f6-7890-abcd-ef1234567890",
+            fact="Old fact text here.",
+            source_uuid=_ALICE.uuid,
+            target_uuid=_ACME.uuid,
+        ),
+    ]
+    entity_id_mapper = build_entity_id_mapper([_ALICE, _ACME])
+    fact_id_mapper = build_fact_carry_over_id_mapper(carry_over)
+    messages, warnings = build_fact_extract_messages(
+        "Alice joined Acme Corp this year.",
+        [_ALICE, _ACME],
+        carry_over,
+        entity_id_mapper,
+        fact_id_mapper,
+    )
+    assert not warnings
+    assert FACT_EXTRACT_PROMPT_VERSION in messages[0].content
+    assert "entity_type" not in messages[1].content
+
+    target_payload, carry_over_payload = _parse_fact_extract_user_payload(
+        messages[1].content,
+    )
+    assert target_payload == [
+        {"id": "a1b2c3d4", "name": "Alice", "summary": _ALICE.summary},
+        {"id": "e5f6g7h8", "name": "Acme Corp", "summary": _ACME.summary},
+    ]
+    assert carry_over_payload == [
+        {
+            "id": "f1a2b3c4",
+            "fact": "Old fact text here.",
+            "source": "a1b2c3d4",
+            "target": "e5f6g7h8",
+        },
+    ]
+    assert "Alice joined Acme Corp this year." in messages[1].content
+
+
+def test_skips_carry_over_fact_with_missing_endpoint():
+    entity_id_mapper = build_entity_id_mapper([_ALICE, _ACME])
+    fact_id_mapper = build_fact_carry_over_id_mapper([
+        CarryOverFact(
+            uuid="f1a2b3c4-e5f6-7890-abcd-ef1234567890",
+            fact="Stale fact with dropped endpoint.",
+            source_uuid=_ALICE.uuid,
+            target_uuid="00000000-0000-4000-8000-000000000099",
+        ),
+    ])
+    _, warnings = build_fact_extract_messages(
+        "Chunk text.",
+        [_ALICE, _ACME],
+        [
+            CarryOverFact(
+                uuid="f1a2b3c4-e5f6-7890-abcd-ef1234567890",
+                fact="Stale fact with dropped endpoint.",
+                source_uuid=_ALICE.uuid,
+                target_uuid="00000000-0000-4000-8000-000000000099",
+            ),
+        ],
+        entity_id_mapper,
+        fact_id_mapper,
+    )
+    assert any("Carry-over fact skipped" in warning for warning in warnings)

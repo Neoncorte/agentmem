@@ -1,0 +1,12 @@
+{
+  "response": {
+    "facts": [
+      {
+        "fact": "Acme Corp operates in the North America Operations domain.",
+        "id": null,
+        "source": "Acme Corp",
+        "target": "Acme Corp"
+      }
+    ]
+  }
+}

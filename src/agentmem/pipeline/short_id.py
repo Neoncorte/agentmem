@@ -1,6 +1,7 @@
 from agentmem.models.errors import AgentMemValidationError
 from agentmem.models.extraction import (
     CarryOverEntity,
+    CarryOverFact,
     EntityClassifyCandidate,
     EntityExtractChange,
 )
@@ -38,6 +39,30 @@ def build_carry_over_id_mapper(
             )
         id_to_uuid[prompt_id] = entity.uuid
         uuid_to_id[entity.uuid] = prompt_id
+    return CarryOverIdMapper(id_to_uuid=id_to_uuid, uuid_to_id=uuid_to_id)
+
+
+def build_entity_id_mapper(
+        target_entities: list[CarryOverEntity],
+) -> CarryOverIdMapper:
+    return build_carry_over_id_mapper(target_entities)
+
+
+def build_fact_carry_over_id_mapper(
+        facts: list[CarryOverFact],
+) -> CarryOverIdMapper:
+    id_to_uuid: dict[str, str] = {}
+    uuid_to_id: dict[str, str] = {}
+    for fact in facts:
+        prompt_id = prompt_id_from_uuid(fact.uuid)
+        existing = id_to_uuid.get(prompt_id)
+        if existing is not None and existing != fact.uuid:
+            raise AgentMemValidationError(
+                f"Carry-over fact id collision for prompt id {prompt_id!r}: "
+                f"{existing!r} and {fact.uuid!r}",
+            )
+        id_to_uuid[prompt_id] = fact.uuid
+        uuid_to_id[fact.uuid] = prompt_id
     return CarryOverIdMapper(id_to_uuid=id_to_uuid, uuid_to_id=uuid_to_id)
 
 
