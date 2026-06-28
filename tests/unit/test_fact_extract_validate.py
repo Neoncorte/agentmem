@@ -116,6 +116,7 @@ def test_binds_carry_over_update_by_id():
         CarryOverFact(
             uuid="f1a2b3c4-e5f6-7890-abcd-ef1234567890",
             fact="Old fact text here.",
+            predicate="WORKS_AT",
             source_uuid=_ALICE.uuid,
             target_uuid=_ACME.uuid,
         ),
@@ -304,6 +305,7 @@ def test_build_fact_extract_messages_payload():
         CarryOverFact(
             uuid="f1a2b3c4-e5f6-7890-abcd-ef1234567890",
             fact="Old fact text here.",
+            predicate="WORKS_AT",
             source_uuid=_ALICE.uuid,
             target_uuid=_ACME.uuid,
         ),
@@ -345,6 +347,7 @@ def test_skips_carry_over_fact_with_missing_endpoint():
         CarryOverFact(
             uuid="f1a2b3c4-e5f6-7890-abcd-ef1234567890",
             fact="Stale fact with dropped endpoint.",
+            predicate="WORKS_AT",
             source_uuid=_ALICE.uuid,
             target_uuid="00000000-0000-4000-8000-000000000099",
         ),
@@ -356,6 +359,7 @@ def test_skips_carry_over_fact_with_missing_endpoint():
             CarryOverFact(
                 uuid="f1a2b3c4-e5f6-7890-abcd-ef1234567890",
                 fact="Stale fact with dropped endpoint.",
+                predicate="WORKS_AT",
                 source_uuid=_ALICE.uuid,
                 target_uuid="00000000-0000-4000-8000-000000000099",
             ),

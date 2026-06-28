@@ -39,6 +39,7 @@ _MULTI_SECTION_CARRY_OVER_FACTS = [
     CarryOverFact(
         uuid="00000007-0000-4000-8000-000000000007",
         fact="Acme Corp operates in North America through regional operations.",
+        predicate="OPERATES_IN",
         source_uuid="00000004-0000-4000-8000-000000000004",
         target_uuid="00000005-0000-4000-8000-000000000005",
     ),

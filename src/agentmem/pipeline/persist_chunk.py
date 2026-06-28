@@ -10,7 +10,9 @@ from agentmem.models.enums import (
 )
 from agentmem.models.extraction import (
     CarryOverEntity,
+    CarryOverFact,
     ClassifiedEntityChange,
+    ClassifiedFactChange,
 )
 from dataclasses import dataclass
 from datetime import datetime
@@ -50,8 +52,11 @@ async def build_chunk_persist_plan(
         promoted_metadata: dict[str, object],
         classified: list[ClassifiedEntityChange],
         target_entities: list[CarryOverEntity],
+        classified_facts: list[ClassifiedFactChange],
+        target_facts: list[CarryOverFact],
         embedder_client: EmbedderClient,
 ) -> ChunkPersistOutcome:
+    del classified_facts, target_facts
     warnings: list[str] = []
     entity_writes: list[EntityWrite] = []
     mention_entity_uuids = [entity.uuid for entity in target_entities]

@@ -2,16 +2,16 @@
   "response": {
     "facts": [
       {
-        "fact": "Acme Corp operates in European Expansion.",
+        "action": "insert",
+        "fact": "Acme Corp operates in North America Operations.",
         "id": null,
-        "source": "Acme Corp",
-        "target": "Acme Corp"
+        "predicate": "OPERATES_IN"
       },
       {
+        "action": "insert",
         "fact": "Acme Corp is referenced for entity extraction across multiple regions and product lines.",
         "id": null,
-        "source": "Acme Corp",
-        "target": "Acme Corp"
+        "predicate": "IS_REFERENCED_FOR_ENTITY_EXTRACTION"
       }
     ]
   }

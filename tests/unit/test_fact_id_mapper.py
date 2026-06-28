@@ -30,6 +30,7 @@ def test_fact_carry_over_id_mapper_resolve():
         CarryOverFact(
             uuid="f1a2b3c4-e5f6-7890-abcd-ef1234567890",
             fact="Alice works at Acme Corp.",
+            predicate="WORKS_AT",
             source_uuid="a1b2c3d4-e5f6-7890-abcd-ef1234567890",
             target_uuid="e5f6g7h8-e5f6-7890-abcd-ef1234567890",
         ),
@@ -62,12 +63,14 @@ def test_fact_carry_over_id_mapper_collision_raises():
         CarryOverFact(
             uuid="aaaa1111-0000-4000-8000-000000000001",
             fact="First fact.",
+            predicate="WORKS_AT",
             source_uuid="a1b2c3d4-e5f6-7890-abcd-ef1234567890",
             target_uuid="e5f6g7h8-e5f6-7890-abcd-ef1234567890",
         ),
         CarryOverFact(
             uuid="aaaa1111-0000-4000-8000-000000000002",
             fact="Second fact.",
+            predicate="WORKS_AT",
             source_uuid="a1b2c3d4-e5f6-7890-abcd-ef1234567890",
             target_uuid="e5f6g7h8-e5f6-7890-abcd-ef1234567890",
         ),

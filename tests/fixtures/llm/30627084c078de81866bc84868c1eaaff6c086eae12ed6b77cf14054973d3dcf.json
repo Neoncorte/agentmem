@@ -1,0 +1,84 @@
+{
+  "response": {
+    "facts": [
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. is a biomaterials company in Daejeon, South Korea.",
+        "id": null,
+        "predicate": "COMPANY_DESCRIPTION"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. has approximately 10 employees.",
+        "id": null,
+        "predicate": "EMPLOYEE_COUNT"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. specializes in SSEIF\u00ae Biofiller technology.",
+        "id": null,
+        "predicate": "SPECIALIZES_IN"
+      },
+      {
+        "action": "insert",
+        "fact": "SSEIF\u00ae Biofiller is a technology for chemical/physical processing of lignin for automotive plastics.",
+        "id": null,
+        "predicate": "TECHNOLOGY_DESCRIPTION"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. is capital-constrained, having raised approximately $500,000.",
+        "id": null,
+        "predicate": "CAPITAL_STATUS"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. has no evidence of a discretionary R&D budget for external ML/AI partnerships.",
+        "id": null,
+        "predicate": "RD_BUDGET_EVIDENCE"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park is a researcher at Lignum Inc.",
+        "id": null,
+        "predicate": "AFFILIATED_WITH"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park has a publication history in biocatalysis, including enzyme-catalyzed synthesis and chiral lactones.",
+        "id": null,
+        "predicate": "EXPERTISE_AREA"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park's biocatalysis expertise is not currently applied at Lignum Inc.",
+        "id": null,
+        "predicate": "EXPERTISE_APPLICABILITY"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park operates 3PLINK International.",
+        "id": null,
+        "predicate": "OPERATES"
+      },
+      {
+        "action": "insert",
+        "fact": "3PLINK International is a consulting platform for science-based businesses.",
+        "id": null,
+        "predicate": "PLATFORM_DESCRIPTION"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park maintains an academic position with international collaborations in the ExpandFibre ecosystem.",
+        "id": null,
+        "predicate": "ACADEMIC_POSITION"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte's technology could potentially apply to biorefinery enzyme optimization, identified as a speculative networking opportunity via Dr. Oh-Jin Park's connections.",
+        "id": null,
+        "predicate": "POTENTIAL_APPLICATION"
+      }
+    ]
+  }
+}

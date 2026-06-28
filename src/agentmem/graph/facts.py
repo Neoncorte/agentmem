@@ -171,6 +171,36 @@ async def delete_fact(
         )
 
 
+async def find_fact_by_hash_in_group(
+        session: AsyncSession,
+        tenant_id: str,
+        source_uuid: str,
+        target_uuid: str,
+        fact_hash: str,
+) -> Fact | None:
+    query = """
+    MATCH (a:Entity {uuid: $source_uuid, tenant_id: $tenant_id})
+          -[r:RELATES_TO {tenant_id: $tenant_id, fact_hash: $fact_hash}]
+          ->(b:Entity {uuid: $target_uuid, tenant_id: $tenant_id})
+    RETURN r, a.uuid AS source_entity_uuid, b.uuid AS target_entity_uuid
+    """
+    result = await session.run(
+        query,
+        tenant_id=tenant_id,
+        source_uuid=source_uuid,
+        target_uuid=target_uuid,
+        fact_hash=fact_hash,
+    )
+    record = await result.single()
+    if record is None:
+        return None
+    return _relationship_to_fact(
+        record["r"],
+        source_entity_uuid=record["source_entity_uuid"],
+        target_entity_uuid=record["target_entity_uuid"],
+    )
+
+
 async def find_fact_by_dedup_key(
         session: AsyncSession,
         tenant_id: str,

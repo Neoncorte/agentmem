@@ -69,6 +69,7 @@ class EntityClassifyResult(BaseModel):
 class CarryOverFact(BaseModel):
     uuid: str
     fact: str
+    predicate: str
     source_uuid: str
     target_uuid: str
 
@@ -93,4 +94,38 @@ class FactExtractChange(BaseModel):
 
 class FactExtractResult(BaseModel):
     changes: list[FactExtractChange] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+
+class FactClassifyCandidate(BaseModel):
+    uuid: str
+    fact: str
+    predicate: str
+    source_uuid: str
+    target_uuid: str
+
+
+class FactClassifyLLMItem(BaseModel):
+    action: Literal["insert", "update", "unchanged"]
+    id: str | None = None
+    fact: str
+    predicate: str
+
+
+class FactClassifyLLMResponse(BaseModel):
+    facts: list[FactClassifyLLMItem] = Field(default_factory=list)
+
+
+class ClassifiedFactChange(BaseModel):
+    action: Literal["insert", "update", "unchanged"]
+    uuid: str
+    fact: str
+    predicate: str
+    source_uuid: str
+    target_uuid: str
+
+
+class FactClassifyResult(BaseModel):
+    target_facts: list[CarryOverFact] = Field(default_factory=list)
+    classified: list[ClassifiedFactChange] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)

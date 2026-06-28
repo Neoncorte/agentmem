@@ -1,0 +1,18 @@
+{
+  "response": {
+    "facts": [
+      {
+        "action": "insert",
+        "fact": "Ligneum Inc. is located in Daejeon.",
+        "id": null,
+        "predicate": "HEADQUARTERED_IN"
+      },
+      {
+        "action": "insert",
+        "fact": "Ligneum Inc. is located in South Korea.",
+        "id": null,
+        "predicate": "HEADQUARTERED_IN"
+      }
+    ]
+  }
+}

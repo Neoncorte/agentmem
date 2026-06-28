@@ -28,6 +28,7 @@ from agentmem.models.extraction import (
 from agentmem.models.ingest import IngestReport
 from agentmem.pipeline.chunking import build_chunk_drafts
 from agentmem.pipeline.classify_entities import classify_entities_from_chunk
+from agentmem.pipeline.classify_facts import classify_facts_from_chunk
 from agentmem.pipeline.extract_entities import extract_entities_from_chunk
 from agentmem.pipeline.extract_facts import extract_facts_from_chunk
 from agentmem.pipeline.normalize import (
@@ -145,6 +146,18 @@ async def run_add_document(
             warnings.extend(fact_extract_result.warnings)
 
             async with graph.session() as session:
+                fact_classify_result = await classify_facts_from_chunk(
+                    session=session,
+                    llm_client=llm_client,
+                    embedder_client=embedder_client,
+                    tenant_id=tenant_id,
+                    changes=fact_extract_result.changes,
+                    prev_chunk_facts=prev_chunk_facts,
+                    target_entities=classify_result.target_entities,
+                )
+            warnings.extend(fact_classify_result.warnings)
+
+            async with graph.session() as session:
                 outcome = await build_chunk_persist_plan(
                     session,
                     tenant_id=tenant_id,
@@ -165,6 +178,8 @@ async def run_add_document(
                     promoted_metadata=promoted,
                     classified=classify_result.classified,
                     target_entities=classify_result.target_entities,
+                    classified_facts=fact_classify_result.classified,
+                    target_facts=fact_classify_result.target_facts,
                     embedder_client=embedder_client,
                 )
 
@@ -181,6 +196,7 @@ async def run_add_document(
             chunks_persisted += 1
             prev_chunk_uuid = chunk_uuid
             prev_chunk_entities = classify_result.target_entities
+            prev_chunk_facts = fact_classify_result.target_facts
 
             entities_created += outcome.entities_created
             entities_merged += outcome.entities_merged

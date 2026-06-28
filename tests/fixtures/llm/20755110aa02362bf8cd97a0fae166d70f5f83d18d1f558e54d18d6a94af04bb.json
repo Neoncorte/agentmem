@@ -4,14 +4,14 @@
       {
         "fact": "Ligneum Inc. is located in Daejeon.",
         "id": null,
-        "source": "00000004",
-        "target": "0000000c"
+        "source": "Ligneum Inc.",
+        "target": "Daejeon"
       },
       {
         "fact": "Ligneum Inc. is located in South Korea.",
         "id": null,
-        "source": "00000004",
-        "target": "0000000d"
+        "source": "Ligneum Inc.",
+        "target": "South Korea"
       }
     ]
   }

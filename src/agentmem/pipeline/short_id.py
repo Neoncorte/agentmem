@@ -4,6 +4,8 @@ from agentmem.models.extraction import (
     CarryOverFact,
     EntityClassifyCandidate,
     EntityExtractChange,
+    FactClassifyCandidate,
+    FactExtractChange,
 )
 from dataclasses import dataclass
 
@@ -89,6 +91,36 @@ def build_classify_id_mapper(
         _register(candidate.uuid)
     for entity in carry_over:
         _register(entity.uuid)
+    for change in changes:
+        if change.uuid is not None:
+            _register(change.uuid)
+
+    return CarryOverIdMapper(id_to_uuid=id_to_uuid, uuid_to_id=uuid_to_id)
+
+
+def build_fact_classify_id_mapper(
+        candidates: list[FactClassifyCandidate],
+        carry_over: list[CarryOverFact],
+        changes: list[FactExtractChange],
+) -> CarryOverIdMapper:
+    id_to_uuid: dict[str, str] = {}
+    uuid_to_id: dict[str, str] = {}
+
+    def _register(uuid: str) -> None:
+        prompt_id = prompt_id_from_uuid(uuid)
+        existing = id_to_uuid.get(prompt_id)
+        if existing is not None and existing != uuid:
+            raise AgentMemValidationError(
+                f"Fact classify id collision for prompt id {prompt_id!r}: "
+                f"{existing!r} and {uuid!r}",
+            )
+        id_to_uuid[prompt_id] = uuid
+        uuid_to_id[uuid] = prompt_id
+
+    for candidate in candidates:
+        _register(candidate.uuid)
+    for fact in carry_over:
+        _register(fact.uuid)
     for change in changes:
         if change.uuid is not None:
             _register(change.uuid)
