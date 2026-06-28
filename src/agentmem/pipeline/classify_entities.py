@@ -4,6 +4,7 @@ from agentmem.clients.protocols import (
 )
 from agentmem.config import ENTITY_CANDIDATE_K
 from agentmem.graph import entities as graph_entities
+from agentmem.models.entity import Entity
 from agentmem.models.extraction import (
     CarryOverEntity,
     EntityClassifyCandidate,
@@ -12,6 +13,7 @@ from agentmem.models.extraction import (
     EntityClassifyResult,
     EntityExtractChange,
 )
+from agentmem.models.search import EntityHit
 from agentmem.pipeline.normalize import normalize_entity_name
 from agentmem.pipeline.prompts.entity_classify import build_entity_classify_messages
 from agentmem.pipeline.short_id import (
@@ -22,7 +24,66 @@ from agentmem.pipeline.validate_entity_classify import (
     remap_classify_llm_ids,
     validate_entity_classify_batch,
 )
+from agentmem.search.entities import search_entities
 from neo4j import AsyncSession
+
+
+def _entity_to_classify_candidate(entity: Entity) -> EntityClassifyCandidate:
+    return EntityClassifyCandidate(
+        uuid=entity.uuid,
+        name=entity.canonical_name,
+        summary=entity.summary,
+        entity_type=entity.entity_type,
+    )
+
+
+def _entity_hit_to_classify_candidate(hit: EntityHit) -> EntityClassifyCandidate:
+    return EntityClassifyCandidate(
+        uuid=hit.entity.uuid,
+        name=hit.entity.canonical_name,
+        summary=hit.entity.summary,
+        entity_type=hit.entity.entity_type,
+    )
+
+
+async def _vector_entity_candidates(
+        session: AsyncSession,
+        tenant_id: str,
+        query_embedding: list[float],
+        *,
+        k: int = ENTITY_CANDIDATE_K,
+) -> list[EntityClassifyCandidate]:
+    hits = await search_entities(
+        session,
+        tenant_id=tenant_id,
+        query_embedding=query_embedding,
+        limit=k,
+    )
+    return [_entity_hit_to_classify_candidate(hit) for hit in hits]
+
+
+async def retrieve_entity_candidates(
+        session: AsyncSession,
+        tenant_id: str,
+        normalized_name: str,
+        query_embedding: list[float],
+        *,
+        k: int = ENTITY_CANDIDATE_K,
+) -> list[EntityClassifyCandidate]:
+    exact_match = await graph_entities.find_entity_by_normalized_name(
+        session,
+        tenant_id,
+        normalized_name,
+    )
+    if exact_match is not None:
+        return [_entity_to_classify_candidate(exact_match)]
+
+    return await _vector_entity_candidates(
+        session,
+        tenant_id,
+        query_embedding,
+        k=k,
+    )
 
 
 async def retrieve_candidates_for_changes(
@@ -36,22 +97,32 @@ async def retrieve_candidates_for_changes(
     if not changes:
         return []
 
-    names = [change.name.strip() for change in changes]
-    embeddings = await embedder_client.embed(names)
-    candidates_by_change: list[list[EntityClassifyCandidate]] = []
+    candidates_by_change: list[list[EntityClassifyCandidate] | None] = [None] * len(changes)
+    embed_queue: list[tuple[int, str]] = []
 
-    for change, name, query_embedding in zip(changes, names, embeddings, strict=True):
+    for index, change in enumerate(changes):
         normalized = normalize_entity_name(change.name)
-        candidates = await graph_entities.retrieve_entity_candidates(
+        exact_match = await graph_entities.find_entity_by_normalized_name(
             session,
             tenant_id,
             normalized,
-            query_embedding,
-            k=k,
         )
-        candidates_by_change.append(candidates)
+        if exact_match is not None:
+            candidates_by_change[index] = [_entity_to_classify_candidate(exact_match)]
+        else:
+            embed_queue.append((index, change.name.strip()))
 
-    return candidates_by_change
+    if embed_queue:
+        embeddings = await embedder_client.embed([name for _, name in embed_queue])
+        for (index, _), query_embedding in zip(embed_queue, embeddings, strict=True):
+            candidates_by_change[index] = await _vector_entity_candidates(
+                session,
+                tenant_id,
+                query_embedding,
+                k=k,
+            )
+
+    return [candidates or [] for candidates in candidates_by_change]
 
 
 def _build_matched_entities(

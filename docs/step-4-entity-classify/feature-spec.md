@@ -20,7 +20,10 @@ Step 4 **не** re-classify carry-over: entities без изменений в St
 
 ### Candidate retrieval (§6.6.1)
 
-- **Только** для items из Step 3 changes (если список не пуст). Per item, **без LLM:** exact normalized name → alias index → top-3 vector по `name_embedding` (cosine, tenant-scoped); dedupe; **K = 3**.
+- **Только** для items из Step 3 changes (если список не пуст). Per item, **без LLM:**
+  1. **Exact short-circuit:** normalized name → alias index (tenant-scoped). Если найден — **единственный** candidate; vector search **не** выполняется.
+  2. **Иначе — vector search (reuse read path):** embed `change.name` → `search_entities` / `Entity.name_embedding`, tenant-scoped; top-3; **K = 3**.
+- Отдельного candidate-retrieval механизма **нет** — exact **или** reuse entity search.
 - Candidates передаются в classify prompt как `{id, name, summary, …}`; **`id`** — первая секция uuid до `-`; полный uuid LLM **не** видит.
 - Mapper **`id` ↔ full uuid** строится до LLM call (candidates + carry-over/document entities из changes) и применяется к output до post-validation.
 

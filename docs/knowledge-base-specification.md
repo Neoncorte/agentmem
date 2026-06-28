@@ -1360,7 +1360,7 @@ CI блокирует merge если metrics по integration corpus degrade.
 - Algorithmic target entity set; post-validation
 - **Без persist** — wire-only или stub persist для unit tests
 
-### Step 5 — Pipeline step 3: extract facts
+### [x] Step 5 — Pipeline step 3: extract facts
 - LLM call: `{fact, source, target}` + full target entity set + `prev_chunk_facts`
 - Post-validation (§6.5.1 step 3 gates)
 - Record/replay fixtures

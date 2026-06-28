@@ -60,24 +60,27 @@
 
 | Метод | Назначение |
 |-------|------------|
-| `retrieve_entity_candidates(session, tenant_id, normalized_name, query_embedding, *, k=3) -> list[EntityClassifyCandidate]` | Candidate retrieval §6.6.1 per change item |
+| `find_entity_by_normalized_name(session, tenant_id, normalized) -> Entity \| None` | Exact + alias short-circuit для candidate retrieval |
 | `list_distinct_entity_types(session, tenant_id) -> list[str]` | Soft vocabulary для classify prompt |
-
-### Cypher — `retrieve_entity_candidates`
-
-Per item, **без LLM**, merge + dedupe by `uuid`, cap **K = 3**:
-
-1. **Exact:** `toLower(trim(canonical_name)) = $normalized`
-2. **Alias:** `ANY(a IN aliases WHERE toLower(trim(a)) = $normalized)` — skip if uuid already seen
-3. **Vector:** `db.index.vector.queryNodes('entity_name_embedding', $k, $query_embedding)` + `WHERE e.tenant_id = $tenant_id` — skip duplicates
-
-Порядок в результате: exact → alias → vector (stable dedupe). Reuse `find_entity_by_normalized_name` для (1)+(2) или один UNION-запрос.
-
-`query_embedding` — embed `change.name` через `EmbedderClient` в pipeline (не в graph layer).
 
 ---
 
-## Pipeline / Search (`src/agentmem/pipeline/`)
+## Search reuse (`src/agentmem/search/entities.py`)
+
+Vector-часть candidate retrieval **не дублирует Cypher** — вызывает `search_entities(session, tenant_id, query_embedding, limit=k)` (тот же read-path vector search по `Entity.name_embedding`).
+
+---
+
+## Pipeline (`src/agentmem/pipeline/classify_entities.py`)
+
+### Candidate retrieval — `retrieve_entity_candidates`
+
+Per item, **без LLM**:
+
+1. **Exact:** `find_entity_by_normalized_name` (canonical + aliases) → если найден, return `[candidate]` (vector **не** вызывается).
+2. **Иначе vector:** `search_entities` — embed `change.name` только для items без exact match; top-**K = 3**.
+
+Порядок: exact **или** vector (не оба).
 
 ### Чистая логика (без I/O)
 
@@ -136,7 +139,8 @@ Return: **carry-through ∪ classified records** (порядок: carry-through,
 
 | Функция | Этап | Кратко |
 |---------|------|--------|
-| `retrieve_candidates_for_changes` | candidate retrieval | per change: normalize → graph + embed name → K=3 |
+| `retrieve_entity_candidates` | candidate retrieval | exact (`find_entity_by_normalized_name`) + `search_entities` → K=3 |
+| `retrieve_candidates_for_changes` | candidate retrieval | per change: normalize → embed name → `retrieve_entity_candidates` |
 | `classify_entities_from_chunk` | classify (step 2) | no-op если changes пуст; иначе retrieval + LLM + validate + target set |
 | `build_entity_classify_messages` | prompt | changes + candidates + optional entity_types vocabulary |
 | `build_chunk_persist_plan` | persist (stub) | **classify decisions**, не exact dedup |
@@ -261,7 +265,7 @@ Candidate retrieval: mock graph в unit **или** `@pytest.mark.integration` с
 - [ ] 0. **Cleanup Step 3:** убрать `ENTITY_EXTRACT_MAX_TOKENS` из `config.py`; в `extract_entities.py` вызывать `complete_json(...)` без `max_tokens`. При изменении replay fingerprint — перезаписать entity-extract fixtures (`record-missing`).
 - [ ] 1. `config.py`: поднять `MAX_ENTITY_SUMMARY_LENGTH` до 500; добавить `ENTITY_SUMMARY_SOFT_LIMIT`, `ENTITY_CLASSIFY_PROMPT_VERSION`, `ENTITY_CANDIDATE_K`; per-chunk extract summary — отдельная константа (если ещё не вынесена)
 - [ ] 2. Models: extend `CarryOverEntity`; classify DTOs; `__init__.py`
-- [ ] 3. Graph: `retrieve_entity_candidates`, `list_distinct_entity_types`
+- [ ] 3. Graph: `list_distinct_entity_types`; pipeline: `retrieve_entity_candidates` (reuse `search_entities`)
 - [ ] 4. `short_id.build_classify_id_mapper` + unit tests
 - [ ] 5. `validate_entity_classify.py` + `target_entity_set.py` + unit tests
 - [ ] 6. `prompts/entity_classify.py` + `classify_entities.py`
