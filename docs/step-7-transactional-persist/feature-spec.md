@@ -173,7 +173,7 @@ Graph writes **только** для items classify batch (Step 5 changes → St
 
 - Step 8: alias index cache refresh on persist.
 - Step 9: fact candidate retrieval hardening.
-- Step 11: `valid_at` / `invalid_at`, temporal invalidation on predicate conflict.
+- Step 15: `valid_at` / `invalid_at`, temporal invalidation (deferred, eval-driven).
 - Step 14: idempotency / `content_hash` skip.
 - Step 15: predicate vocabulary cap.
 - Step 18: citation / anti-hallucination gates.

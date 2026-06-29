@@ -90,7 +90,7 @@ Step 6 **не** re-classify carry-over: facts без изменений в Step 
 - LLM на candidate retrieval, read path search или загрузку predicate vocabulary.
 - Document-level dedup batch в памяти.
 - Использовать `small_llm_model` для fact classify.
-- Присваивать или валидировать `valid_at` / `invalid_at` (Step 11).
+- Присваивать или валидировать `valid_at` / `invalid_at` (Step 15, deferred).
 
 **INVARIANTS** (инварианты)
 
@@ -184,7 +184,7 @@ Step 6 **не** re-classify carry-over: facts без изменений в Step 
 
 - Step 7: single Neo4j transaction, `RELATES_TO`, union `source_chunk_uuids`, embeddings batch, полный persist refactor.
 - Step 9: fact candidate retrieval hardening (tunable K, дополнительные short-circuit).
-- Step 11: `valid_at` / `invalid_at`, temporal invalidation on predicate conflict.
+- Step 15: `valid_at` / `invalid_at`, temporal invalidation on predicate succession (deferred, eval-driven).
 - Step 15: predicate vocabulary cap (top-K by frequency).
 - Step 18: eval-driven anti-hallucination gates.
 - Tunable conservative fallback «invalid classify → insert».
