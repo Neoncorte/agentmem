@@ -96,6 +96,61 @@ async def document_exists(graph: GraphSessionFactory, tenant_id: str, document_u
         return int(record["c"]) > 0
 
 
+async def list_facts_for_tenant(graph: GraphSessionFactory, tenant_id: str) -> list[dict[str, Any]]:
+    async with graph.session() as session:
+        result = await session.run(
+            """
+            MATCH (s:Entity {tenant_id: $tenant_id})-[r:RELATES_TO {tenant_id: $tenant_id}]->(t:Entity)
+            RETURN r.uuid AS uuid,
+                   r.fact AS fact,
+                   r.predicate AS predicate,
+                   r.source_chunk_uuids AS source_chunk_uuids,
+                   s.canonical_name AS source_name,
+                   t.canonical_name AS target_name
+            ORDER BY r.uuid
+            """,
+            tenant_id=tenant_id,
+        )
+        return await result.data()
+
+
+async def find_fact_by_endpoints(
+        graph: GraphSessionFactory,
+        tenant_id: str,
+        *,
+        source_name: str,
+        target_name: str,
+        predicate: str,
+) -> dict[str, Any] | None:
+    for fact in await list_facts_for_tenant(graph, tenant_id):
+        if (
+                fact["source_name"] == source_name
+                and fact["target_name"] == target_name
+                and fact["predicate"] == predicate
+        ):
+            return fact
+    return None
+
+
+async def chunk_mention_entity_uuids(
+        graph: GraphSessionFactory,
+        tenant_id: str,
+        chunk_uuid: str,
+) -> list[str]:
+    async with graph.session() as session:
+        result = await session.run(
+            """
+            MATCH (c:Chunk {uuid: $chunk_uuid, tenant_id: $tenant_id})-[:MENTIONS]->(e:Entity)
+            RETURN e.uuid AS uuid
+            ORDER BY e.uuid
+            """,
+            chunk_uuid=chunk_uuid,
+            tenant_id=tenant_id,
+        )
+        records = await result.data()
+        return [record["uuid"] for record in records]
+
+
 async def get_document_promoted_metadata(
         graph: GraphSessionFactory,
         tenant_id: str,

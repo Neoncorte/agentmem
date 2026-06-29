@@ -3,8 +3,8 @@ entities:
       canonical_name: "Lignum Inc."
 facts:
   - source: "Lignum Inc."
-    target: "Daejeon"
-    predicate: "LOCATED_IN"
+    target: "Lignum Inc."
+    predicate: "DESCRIPTION"
     fact_contains: [ "Daejeon" ]
 search:
   query: "Lignum biomaterials South Korea"

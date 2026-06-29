@@ -114,6 +114,8 @@ async def run_add_document(
 
         entities_created = 0
         entities_merged = 0
+        facts_created = 0
+        facts_merged = 0
         warnings: list[str] = []
 
         for draft in chunk_drafts:
@@ -200,14 +202,16 @@ async def run_add_document(
 
             entities_created += outcome.entities_created
             entities_merged += outcome.entities_merged
+            facts_created += outcome.facts_created
+            facts_merged += outcome.facts_merged
             warnings.extend(outcome.warnings)
 
         return IngestReport(
             document_uuid=document_uuid,
             entities_created=entities_created,
             entities_merged=entities_merged,
-            facts_created=0,
-            facts_merged=0,
+            facts_created=facts_created,
+            facts_merged=facts_merged,
             facts_rejected=0,
             warnings=warnings,
             processing_time_ms=(time.perf_counter() - started) * 1000,

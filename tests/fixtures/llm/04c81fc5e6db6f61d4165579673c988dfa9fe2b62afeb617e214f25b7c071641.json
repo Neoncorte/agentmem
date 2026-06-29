@@ -5,7 +5,7 @@
         "action": "insert",
         "fact": "Acme Corp operates in the European Expansion domain.",
         "id": null,
-        "predicate": "OPERATES_IN_DOMAIN"
+        "predicate": "OPERATES_IN"
       }
     ]
   }

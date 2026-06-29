@@ -173,24 +173,6 @@ async def persist_ingest_plan(tx: AsyncTransaction, plan: IngestPersistPlan) -> 
                     "now": now,
                 },
             )
-        elif entity.action == "merge":
-            await tx.run(
-                """
-                MATCH (e:Entity {uuid: $uuid, tenant_id: $tenant_id})
-                SET e.aliases = reduce(
-                    acc = e.aliases,
-                    x IN $new_aliases |
-                    CASE WHEN x IN acc OR trim(x) = "" THEN acc ELSE acc + x END
-                ),
-                e.updated_at = $now
-                """,
-                {
-                    "uuid": entity.entity_uuid,
-                    "tenant_id": plan.tenant_id,
-                    "new_aliases": entity.aliases,
-                    "now": now,
-                },
-            )
         elif entity.action == "update":
             await tx.run(
                 """
@@ -253,6 +235,26 @@ async def persist_ingest_plan(tx: AsyncTransaction, plan: IngestPersistPlan) -> 
                     "invalid_at": fact.invalid_at,
                     "reference_time": plan.reference_time,
                     "now": now,
+                },
+            )
+        elif fact.action == "update":
+            await tx.run(
+                """
+                MATCH ()-[r:RELATES_TO {uuid: $fact_uuid, tenant_id: $tenant_id}]->()
+                SET r.fact = $fact,
+                    r.predicate = $predicate,
+                    r.fact_hash = $fact_hash,
+                    r.fact_embedding = coalesce($fact_embedding, r.fact_embedding),
+                    r.reference_time = $reference_time
+                """,
+                {
+                    "fact_uuid": fact.fact_uuid,
+                    "tenant_id": plan.tenant_id,
+                    "fact": fact.fact,
+                    "predicate": fact.predicate,
+                    "fact_hash": fact.fact_hash,
+                    "fact_embedding": fact.fact_embedding,
+                    "reference_time": plan.reference_time,
                 },
             )
         elif fact.action == "merge":

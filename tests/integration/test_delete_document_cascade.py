@@ -26,6 +26,7 @@ async def test_delete_document_cascade_removes_sole_source_entities_and_facts(kn
     entities_before = await count_nodes(knowledge_base._graph, tenant_id, "Entity")
     facts_before = await count_relationships(knowledge_base._graph, tenant_id, "RELATES_TO")
     assert entities_before >= 1
+    assert facts_before >= 1
 
     await knowledge_base.delete_document(tenant_id, report.document_uuid)
 

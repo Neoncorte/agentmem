@@ -1,9 +1,14 @@
 from agentmem.clients.protocols import EmbedderClient
-from agentmem.graph import entities as graph_entities
+from agentmem.graph import (
+    entities as graph_entities,
+    facts as graph_facts,
+)
 from agentmem.graph.ingest_persist import (
     EntityWrite,
+    FactWrite,
     IngestPersistPlan,
 )
+from agentmem.models.entity import Entity
 from agentmem.models.enums import (
     ContentType,
     SourceType,
@@ -14,6 +19,8 @@ from agentmem.models.extraction import (
     ClassifiedEntityChange,
     ClassifiedFactChange,
 )
+from agentmem.models.fact import Fact
+from agentmem.pipeline.normalize import compute_fact_hash
 from dataclasses import dataclass
 from datetime import datetime
 from neo4j import AsyncSession
@@ -28,7 +35,190 @@ class ChunkPersistOutcome:
     facts_merged: int
     facts_rejected: int
     warnings: list[str]
-    persisted_carry_over: list[CarryOverEntity]
+
+
+def mention_entity_uuids_from_classified(
+        classified: list[ClassifiedEntityChange],
+) -> list[str]:
+    return [item.uuid for item in classified]
+
+
+def build_entity_writes_for_classified(
+        classified: list[ClassifiedEntityChange],
+        *,
+        existing_by_uuid: dict[str, Entity],
+) -> tuple[list[EntityWrite], int, int]:
+    entity_writes: list[EntityWrite] = []
+    entities_created = 0
+    entities_merged = 0
+
+    for item in classified:
+        raw_name = item.name.strip()
+        summary = item.summary.strip()
+
+        if item.action == "insert":
+            entity_writes.append(
+                EntityWrite(
+                    action="create",
+                    entity_uuid=item.uuid,
+                    canonical_name=raw_name,
+                    summary=summary,
+                    entity_type=item.entity_type,
+                    aliases=[],
+                    name_embedding=None,
+                ),
+            )
+            entities_created += 1
+            continue
+
+        if item.action == "unchanged":
+            continue
+
+        existing = existing_by_uuid[item.uuid]
+        new_aliases: list[str] = []
+        canonical_name = existing.canonical_name
+        if raw_name != existing.canonical_name.strip():
+            canonical_name = raw_name
+            prior_canonical = existing.canonical_name.strip()
+            if (
+                    prior_canonical
+                    and prior_canonical != raw_name
+                    and prior_canonical not in existing.aliases
+            ):
+                new_aliases.append(prior_canonical)
+
+        entity_writes.append(
+            EntityWrite(
+                action="update",
+                entity_uuid=existing.uuid,
+                canonical_name=canonical_name,
+                summary=summary,
+                entity_type=item.entity_type,
+                aliases=new_aliases,
+                name_embedding=None,
+            ),
+        )
+        entities_merged += 1
+
+    return entity_writes, entities_created, entities_merged
+
+
+def build_fact_writes_for_classified(
+        classified: list[ClassifiedFactChange],
+        *,
+        existing_by_uuid: dict[str, Fact],
+) -> tuple[list[FactWrite], int, int]:
+    fact_writes: list[FactWrite] = []
+    facts_created = 0
+    facts_merged = 0
+
+    for item in classified:
+        fact_text = item.fact.strip()
+        predicate = item.predicate.strip()
+
+        if item.action == "insert":
+            fact_writes.append(
+                FactWrite(
+                    action="create",
+                    fact_uuid=item.uuid,
+                    source_entity_uuid=item.source_uuid,
+                    target_entity_uuid=item.target_uuid,
+                    predicate=predicate,
+                    fact=fact_text,
+                    fact_hash=compute_fact_hash(fact_text),
+                    fact_embedding=None,
+                    valid_at=None,
+                    invalid_at=None,
+                ),
+            )
+            facts_created += 1
+            continue
+
+        if item.action == "unchanged":
+            fact_writes.append(
+                FactWrite(
+                    action="merge",
+                    fact_uuid=item.uuid,
+                    source_entity_uuid=item.source_uuid,
+                    target_entity_uuid=item.target_uuid,
+                    predicate=predicate,
+                    fact=fact_text,
+                    fact_hash="",
+                    fact_embedding=None,
+                    valid_at=None,
+                    invalid_at=None,
+                ),
+            )
+            facts_merged += 1
+            continue
+
+        fact_writes.append(
+            FactWrite(
+                action="update",
+                fact_uuid=item.uuid,
+                source_entity_uuid=item.source_uuid,
+                target_entity_uuid=item.target_uuid,
+                predicate=predicate,
+                fact=fact_text,
+                fact_hash=compute_fact_hash(fact_text),
+                fact_embedding=None,
+                valid_at=None,
+                invalid_at=None,
+            ),
+        )
+        facts_merged += 1
+
+    return fact_writes, facts_created, facts_merged
+
+
+def collect_embedding_batch(
+        entity_writes: list[EntityWrite],
+        fact_writes: list[FactWrite],
+        *,
+        existing_entities: dict[str, Entity],
+        existing_facts: dict[str, Fact],
+) -> tuple[list[str], list[tuple[str, int, str]]]:
+    texts: list[str] = []
+    indices: list[tuple[str, int, str]] = []
+
+    for write_index, entity in enumerate(entity_writes):
+        if entity.action == "create":
+            texts.append(entity.canonical_name.strip())
+            indices.append(("entity", write_index, "name_embedding"))
+            continue
+
+        if entity.action == "update":
+            prior = existing_entities[entity.entity_uuid].canonical_name
+            if entity.canonical_name.strip() != prior.strip():
+                texts.append(entity.canonical_name.strip())
+                indices.append(("entity", write_index, "name_embedding"))
+
+    for write_index, fact in enumerate(fact_writes):
+        if fact.action == "create":
+            texts.append(fact.fact.strip())
+            indices.append(("fact", write_index, "fact_embedding"))
+            continue
+
+        if fact.action == "update":
+            prior = existing_facts[fact.fact_uuid].fact
+            if fact.fact.strip() != prior.strip():
+                texts.append(fact.fact.strip())
+                indices.append(("fact", write_index, "fact_embedding"))
+
+    return texts, indices
+
+
+def _apply_embeddings(
+        entity_writes: list[EntityWrite],
+        fact_writes: list[FactWrite],
+        embeddings: list[list[float]],
+        indices: list[tuple[str, int, str]],
+) -> None:
+    for offset, (kind, write_index, field) in enumerate(indices):
+        if kind == "entity":
+            entity_writes[write_index].name_embedding = embeddings[offset]
+        else:
+            fact_writes[write_index].fact_embedding = embeddings[offset]
 
 
 async def build_chunk_persist_plan(
@@ -56,79 +246,45 @@ async def build_chunk_persist_plan(
         target_facts: list[CarryOverFact],
         embedder_client: EmbedderClient,
 ) -> ChunkPersistOutcome:
-    del classified_facts, target_facts
+    del target_entities, target_facts
     warnings: list[str] = []
-    entity_writes: list[EntityWrite] = []
-    mention_entity_uuids = [entity.uuid for entity in target_entities]
-    entities_created = 0
-    entities_merged = 0
 
-    embed_texts: list[str] = []
-    embed_entity_indices: list[int] = []
-
-    def _queue_name_embedding(write_index: int, canonical_name: str, prior_name: str) -> None:
-        if canonical_name.strip() != prior_name.strip():
-            embed_texts.append(canonical_name.strip())
-            embed_entity_indices.append(write_index)
-
+    existing_entities: dict[str, Entity] = {}
     for item in classified:
-        raw_name = item.name.strip()
-        summary = item.summary.strip()
-
-        if item.action == "insert":
-            entity_writes.append(
-                EntityWrite(
-                    action="create",
-                    entity_uuid=item.uuid,
-                    canonical_name=raw_name,
-                    summary=summary,
-                    entity_type=item.entity_type,
-                    aliases=[],
-                    name_embedding=None,
-                ),
+        if item.action == "update":
+            existing_entities[item.uuid] = await graph_entities.get_entity(
+                session,
+                tenant_id,
+                item.uuid,
             )
-            embed_texts.append(raw_name)
-            embed_entity_indices.append(len(entity_writes) - 1)
-            entities_created += 1
-            continue
 
-        if item.action == "unchanged":
-            continue
+    existing_facts: dict[str, Fact] = {}
+    for item in classified_facts:
+        if item.action == "update":
+            existing_facts[item.uuid] = await graph_facts.get_fact(
+                session,
+                tenant_id,
+                item.uuid,
+            )
 
-        existing = await graph_entities.get_entity(
-            session,
-            tenant_id,
-            item.uuid,
-        )
-        new_aliases: list[str] = []
-        canonical_name = existing.canonical_name
-        if raw_name != existing.canonical_name.strip():
-            canonical_name = raw_name
-            if raw_name not in existing.aliases:
-                new_aliases.append(raw_name)
+    entity_writes, entities_created, entities_merged = build_entity_writes_for_classified(
+        classified,
+        existing_by_uuid=existing_entities,
+    )
+    fact_writes, facts_created, facts_merged = build_fact_writes_for_classified(
+        classified_facts,
+        existing_by_uuid=existing_facts,
+    )
 
-        entity_writes.append(
-            EntityWrite(
-                action="update",
-                entity_uuid=existing.uuid,
-                canonical_name=canonical_name,
-                summary=summary,
-                entity_type=item.entity_type,
-                aliases=new_aliases,
-                name_embedding=None,
-            ),
-        )
-        _queue_name_embedding(
-            len(entity_writes) - 1,
-            canonical_name,
-            existing.canonical_name,
-        )
-        entities_merged += 1
-
+    embed_texts, embed_indices = collect_embedding_batch(
+        entity_writes,
+        fact_writes,
+        existing_entities=existing_entities,
+        existing_facts=existing_facts,
+    )
     if embed_texts:
         embeddings = await embedder_client.embed(embed_texts)
-        for offset, write_index in enumerate(embed_entity_indices):
-            entity_writes[write_index].name_embedding = embeddings[offset]
+        _apply_embeddings(entity_writes, fact_writes, embeddings, embed_indices)
 
     plan = IngestPersistPlan(
         tenant_id=tenant_id,
@@ -148,16 +304,15 @@ async def build_chunk_persist_plan(
         create_document=create_document,
         prev_chunk_uuid=prev_chunk_uuid,
         entities=entity_writes,
-        facts=[],
-        mention_entity_uuids=mention_entity_uuids,
+        facts=fact_writes,
+        mention_entity_uuids=mention_entity_uuids_from_classified(classified),
     )
     return ChunkPersistOutcome(
         plan=plan,
         entities_created=entities_created,
         entities_merged=entities_merged,
-        facts_created=0,
-        facts_merged=0,
+        facts_created=facts_created,
+        facts_merged=facts_merged,
         facts_rejected=0,
         warnings=warnings,
-        persisted_carry_over=list(target_entities),
     )

@@ -49,8 +49,7 @@ async def test_add_document_invokes_fact_classify_per_chunk(
     doc = await knowledge_base.get_document(tenant_id, report.document_uuid)
     assert len(calls) == doc.chunk_count
     assert doc.chunk_count >= 2
-    assert report.facts_created == 0
-    assert report.facts_merged == 0
+    assert report.facts_created >= 1 or report.facts_merged >= 1
     assert report.facts_rejected == 0
 
 

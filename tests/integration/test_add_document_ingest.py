@@ -8,6 +8,7 @@ from tests.helpers import (
     REFERENCE_TIME,
     count_nodes,
     count_relationships,
+    find_fact_by_endpoints,
     list_entity_names,
     load_document,
     load_expected,
@@ -30,8 +31,8 @@ async def test_add_document_ingests_json_happy_path(knowledge_base, tenant_id):
 
     assert report.document_uuid
     assert report.entities_created >= 1
-    assert report.facts_created == 0
-    assert report.facts_merged == 0
+    assert report.facts_created >= 1
+    assert report.facts_merged >= 0
     assert report.facts_rejected == 0
     assert report.processing_time_ms >= 0
 
@@ -52,7 +53,20 @@ async def test_add_document_ingests_json_happy_path(knowledge_base, tenant_id):
 
     assert await count_nodes(knowledge_base._graph, tenant_id, "Document") == 1
     assert await count_nodes(knowledge_base._graph, tenant_id, "Chunk") == 1
+    assert await count_relationships(knowledge_base._graph, tenant_id, "RELATES_TO") >= 1
     assert await count_relationships(knowledge_base._graph, tenant_id, "MENTIONS") >= 1
+
+    for spec in expected["facts"]:
+        fact = await find_fact_by_endpoints(
+            knowledge_base._graph,
+            tenant_id,
+            source_name=spec["source"],
+            target_name=spec["target"],
+            predicate=spec["predicate"],
+        )
+        assert fact is not None, spec
+        for fragment in spec.get("fact_contains", []):
+            assert fragment in fact["fact"]
 
 
 @pytest.mark.integration
@@ -70,8 +84,8 @@ async def test_add_document_ingests_markdown_happy_path(knowledge_base, tenant_i
 
     assert report.document_uuid
     assert report.entities_created >= 1
-    assert report.facts_created == 0
-    assert report.facts_merged == 0
+    assert report.facts_created >= 1
+    assert report.facts_merged >= 0
     assert report.facts_rejected == 0
 
     chunks = await knowledge_base.list_chunks_for_document(tenant_id, report.document_uuid)
