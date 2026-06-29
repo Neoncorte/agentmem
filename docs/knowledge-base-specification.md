@@ -1365,7 +1365,7 @@ CI блокирует merge если metrics по integration corpus degrade.
 - Post-validation (§6.5.1 step 3 gates)
 - Record/replay fixtures
 
-### Step 6 — Pipeline step 4: classify facts
+### [x] Step 6 — Pipeline step 4: classify facts
 - Candidate retrieval для facts (§6.6.1)
 - LLM classify: `insert` | `update` | `unchanged` + `predicate`
 - Algorithmic target fact set; post-validation
