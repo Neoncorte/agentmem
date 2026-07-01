@@ -47,7 +47,7 @@ def empty_graph(monkeypatch):
 
     async def _no_entity_types(session, tenant_id):
         del session, tenant_id
-        return []
+        return [], False, 0
 
     monkeypatch.setattr(
         "agentmem.pipeline.classify_entities.graph_entities.find_entity_by_normalized_name",
@@ -58,7 +58,7 @@ def empty_graph(monkeypatch):
         _no_vector_candidates,
     )
     monkeypatch.setattr(
-        "agentmem.pipeline.classify_entities.graph_entities.list_distinct_entity_types",
+        "agentmem.pipeline.classify_entities.graph_entities.list_entity_types_for_classify_prompt",
         _no_entity_types,
     )
 

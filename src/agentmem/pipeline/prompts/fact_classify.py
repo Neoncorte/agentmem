@@ -32,6 +32,9 @@ def build_fact_classify_messages(
         candidates_by_change: list[list[FactClassifyCandidate]],
         id_mapper: CarryOverIdMapper,
         predicates: list[str],
+        *,
+        predicate_vocab_capped: bool = False,
+        predicate_vocab_total: int = 0,
 ) -> list[ChatMessage]:
     if len(changes) != len(candidates_by_change):
         raise ValueError("changes and candidates_by_change must have the same length")
@@ -60,6 +63,18 @@ def build_fact_classify_messages(
         if predicates
         else "(none yet for this tenant)"
     )
+    if predicate_vocab_capped:
+        vocab_intro = (
+            "Known predicates in this tenant "
+            f"(top {len(predicates)} by frequency of {predicate_vocab_total}; "
+            "soft vocabulary, prefer reuse when equivalent; "
+            "new predicates allowed when none match):\n"
+        )
+    else:
+        vocab_intro = (
+            "Known predicates in this tenant "
+            "(soft vocabulary, prefer reuse when equivalent):\n"
+        )
     changes_block = json.dumps(items_payload, ensure_ascii=False, indent=2)
 
     system = (
@@ -70,7 +85,7 @@ def build_fact_classify_messages(
         f"{_OUTPUT_DISCIPLINE.strip()}"
     )
     user = (
-        f"Known predicates in this tenant (soft vocabulary, prefer reuse when equivalent):\n"
+        f"{vocab_intro}"
         f"{predicates_block}\n\n"
         f"Fact changes to classify:\n"
         f"{changes_block}\n\n"

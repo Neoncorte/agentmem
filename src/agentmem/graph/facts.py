@@ -1,4 +1,5 @@
 import uuid
+from agentmem.config import CLASSIFY_VOCAB_CAP
 from agentmem.graph.utils import (
     node_to_dict,
     to_python_datetime,
@@ -9,6 +10,7 @@ from agentmem.models.fact import (
     FactCreate,
     FactUpdate,
 )
+from agentmem.pipeline.vocab_cap import apply_vocab_cap
 from datetime import (
     UTC,
     datetime,
@@ -262,18 +264,45 @@ async def append_fact_provenance(
     )
 
 
-async def list_distinct_predicates(
+async def list_predicate_frequencies(
         session: AsyncSession,
         tenant_id: str,
-) -> list[str]:
+) -> list[tuple[str, int]]:
     query = """
     MATCH ()-[r:RELATES_TO {tenant_id: $tenant_id}]->()
-    RETURN DISTINCT r.predicate AS predicate
+    WHERE r.predicate IS NOT NULL AND trim(r.predicate) <> ""
+    RETURN r.predicate AS predicate, count(r) AS frequency
     ORDER BY predicate
     """
     result = await session.run(query, tenant_id=tenant_id)
     records = await result.data()
-    return [record["predicate"] for record in records if record.get("predicate")]
+    return [
+        (record["predicate"], int(record["frequency"]))
+        for record in records
+        if record.get("predicate")
+    ]
+
+
+async def list_distinct_predicates(
+        session: AsyncSession,
+        tenant_id: str,
+) -> list[str]:
+    frequencies = await list_predicate_frequencies(session, tenant_id)
+    return sorted(predicate for predicate, _ in frequencies)
+
+
+async def list_predicates_for_classify_prompt(
+        session: AsyncSession,
+        tenant_id: str,
+        *,
+        cap: int | None = None,
+) -> tuple[list[str], bool, int]:
+    limit = CLASSIFY_VOCAB_CAP if cap is None else cap
+    frequencies = await list_predicate_frequencies(session, tenant_id)
+    total_count = len(frequencies)
+    capped = total_count > limit
+    predicates = apply_vocab_cap(frequencies, cap=limit)
+    return predicates, capped, total_count
 
 
 async def expand_incident_facts(

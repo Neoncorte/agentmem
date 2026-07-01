@@ -204,13 +204,17 @@ async def classify_entities_from_chunk(
         prev_chunk_entities,
         candidates_by_change,
     )
-    entity_types = await graph_entities.list_distinct_entity_types(session, tenant_id)
+    entity_types, entity_type_vocab_capped, entity_type_vocab_total = (
+        await graph_entities.list_entity_types_for_classify_prompt(session, tenant_id)
+    )
 
     messages = build_entity_classify_messages(
         changes,
         candidates_by_change,
         id_mapper,
         entity_types,
+        entity_type_vocab_capped=entity_type_vocab_capped,
+        entity_type_vocab_total=entity_type_vocab_total,
     )
     response = await llm_client.complete_json(messages, EntityClassifyLLMResponse)
     aligned_entities, batch_warnings = _align_classify_response(response.entities, changes)

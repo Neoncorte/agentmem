@@ -183,10 +183,10 @@ Merge/dedup/extraction должны работать на моделях уро�
 
 | Правило | Описание |
 |---------|----------|
-| **Ответственность клиента** | При `add_document` (`reference_time`) и `search` (`SearchFilters.reference_time_range`; Step 15+ — `as_of`, `valid_at_range`) передавать моменты времени в **UTC+0** |
+| **Ответственность клиента** | При `add_document` (`reference_time`) и `search` (`SearchFilters.reference_time_range`; Step 11+ — `as_of`, `valid_at_range`) передавать моменты времени в **UTC+0** |
 | **Naive `datetime`** | Без `tzinfo` трактуется как UTC wall time; перед persist/query нормализуется в UTC-aware |
 | **Aware non-UTC** | Конвертируется в UTC (страховка); предпочтительно передавать UTC явно |
-| **Хранение в Neo4j** | `Document.ingested_at`, `Document.reference_time`, `Entity.created_at` / `updated_at`, `RELATES_TO.created_at` и темпоральные поля (Step 15+) — UTC+0 |
+| **Хранение в Neo4j** | `Document.ingested_at`, `Document.reference_time`, `Entity.created_at` / `updated_at`, `RELATES_TO.created_at` и темпоральные поля (Step 11+) — UTC+0 |
 
 Сравнения (`reference_time_range`, temporal filters) выполняются в одной шкале UTC; смешивать локальное время клиента с UTC в API **не** поддерживается.
 
@@ -203,7 +203,7 @@ Merge/dedup/extraction должны работать на моделях уро�
 | **NEXT_EPISODE chain** | Связность эпизодов в saga | `HAS_CHUNK` + `NEXT_CHUNK` для упорядоченных фрагментов документа (§4.2) |
 | **EntityEdge с natural language fact** | Ребро хранит `fact` + embedding | Сохранить; добавить `fact_hash`, `predicate` |
 | **Hybrid search recipes** | BM25 + cosine + RRF | Основа read path; убрать cross-encoder reranker |
-| **SearchFilters** | Фильтры по provenance, document metadata, `reference_time_range`, entity/fact constraints, fact event-time (Step 15+) | §7.2, §8 |
+| **SearchFilters** | Фильтры по provenance, document metadata, `reference_time_range`, entity/fact constraints, fact event-time (Step 11+) | §7.2, §8 |
 | **Incremental add, no batch recompute** | Каждый документ обрабатывается отдельно | Per-chunk extract → resolve против графа → persist (§2.1) |
 | **OpenAI-compatible LLM/embedder clients** | OpenRouter, Azure, Ollama | Сохранить как transport layer |
 | **Structured output (Pydantic)** | JSON schema для extraction | Четыре structured calls per chunk (§6.4) |
@@ -510,20 +510,20 @@ AND expired_at IS NULL
 ### 6.1. Обзор
 
 ```
-add_document(tenant_id, content, content_type, metadata, reference_time?, chunks?)
+add_document(tenant_id, content, content_type, metadata, reference_time?, …)
   │
   ├─ 0. Acquire tenant ingest lock (fail → TenantIngestBusyError)
   ├─ 1. Validate tenant_id (required, non-empty)
   ├─ 2. Normalize & hash content
   ├─ 3. Idempotency check (tenant_id + content_hash + idempotency_key)
-  ├─ 4. Chunk (always ≥ 1) OR accept pre-chunked `chunks[]` (§6.3)
+  ├─ 4. Default chunker on normalized content (always ≥ 1 chunk; §6.3)
   │     → build HAS_CHUNK + NEXT_CHUNK chain (if count > 1)
   ├─ 5. For each chunk (**sequential**, §2.3):
   │     ├─ 5a. Extract entities (name, summary) — LLM + validate (§6.4.1, §6.5)
   │     ├─ 5b. Dedup & classify entities — candidates + LLM + validate → target set (§6.4.2)
   │     ├─ 5c. Extract facts (fact, source, target) — LLM + validate (§6.4.3, §6.5)
   │     ├─ 5d. Dedup & classify facts — candidates + LLM + validate → target set (§6.4.4)
-  │     ├─ 5e. Temporal resolve (succession invalidation, §5.2) — **Step 15+** (optional, eval-driven; не near-term pipeline)
+  │     ├─ 5e. Temporal resolve (succession invalidation, §5.2) — **Step 11+** (optional, eval-driven; не near-term pipeline)
   │     └─ 5f. **Single Neo4j transaction:** persist entities/facts/changes + embed + MENTIONS
   └─ 6. Commit (Document + все writes ingest), release lock, return IngestReport
 ```
@@ -598,16 +598,18 @@ skills:
 
 **Правило:** после chunking у document **всегда** `chunk_count ≥ 1`. Короткий текст → один chunk с полным body.
 
-**Pluggable chunker:** agentmem предоставляет default chunker; клиент может передать **готовый список chunks** (`chunks: list[str] | None`) — тогда internal split не вызывается. Типичный кейс: свой алгоритм нарезки по структуре/смыслу **без overlap**.
+**Вход:** caller передаёт только **`content`** (полный текст документа). Нарезка — **внутренний default chunker** на normalized text (§6.2); pre-chunked списки fragments снаружи **не принимаются**.
+
+**Validation:** пустой `content` после normalize → `AgentMemValidationError`; chunker, вернувший 0 non-empty fragments → та же ошибка.
 
 | Параметр | Default | Логика |
 |----------|---------|--------|
-| `max_chunk_tokens` | 2000 | Split по heading boundaries, затем по размеру (только default chunker) |
+| `max_chunk_tokens` | 2000 | Split по heading boundaries, затем по размеру |
 | `min_chunk_tokens` | 200 | Не создавать micro-chunks при split |
 
-**Overlap между chunks — не используем.** Соседние chunks не пересекаются; контекст на границе section теряется — сознательный trade-off (нет duplicate facts из overlap window). При необходимости клиент задаёт более крупные semantic chunks снаружи.
+**Overlap между chunks — не используем.** Соседние chunks не пересекаются; контекст на границе section теряется — сознательный trade-off (нет duplicate facts из overlap window).
 
-**Оценка размера (transient, не в БД):** эвристика `len(text) // 4` in-memory для default chunker. В Neo4j **не сохраняется**.
+**Оценка размера (transient, не в БД):** эвристика `len(text) // 4` in-memory для chunker. В Neo4j **не сохраняется**.
 
 ### 6.4. Per-chunk pipeline (четыре шага)
 
@@ -632,8 +634,8 @@ skills:
 
 | Шаг | Поведение |
 |-----|-----------|
-| **Fact classify (step 2d / Step 6) – Step 11** | Все distinct predicates tenant'а (без cap) |
-| **Step 12** | При превышении порога — **top-K по частоте** (tunable K) |
+| **Fact classify (step 2d / Step 6)** | Все distinct predicates tenant'а (без cap) |
+| **Step 9.1** | При превышении порога — **top-K по частоте** (tunable K) |
 
 ---
 
@@ -676,7 +678,7 @@ class EntityClassification:
 
 #### 6.4.3. Step 3 — Extract facts (fact, source, target)
 
-**Input:** `chunk_text`; full **target entity set** step 2; `prev_chunk_facts`; `reference_time` (document anchor; temporal LLM fields — **Step 15+** optional).
+**Input:** `chunk_text`; full **target entity set** step 2; `prev_chunk_facts`; `reference_time` (document anchor; temporal LLM fields — **Step 11+** optional).
 
 **LLM output:** JSON list `{fact, source, target}` — source/target = short_id или name из target set; новые + изменённые facts из carry-over.
 
@@ -702,11 +704,11 @@ class FactClassification:
     match_uuid: str | None
     fact: str
     predicate: str              # SCREAMING_SNAKE_CASE
-    valid_at: datetime | None   # Step 15+ (optional, eval-driven)
+    valid_at: datetime | None   # Step 11+ (optional, eval-driven)
     invalid_at: datetime | None
 ```
 
-**Resolution (per classified item):** insert/update/unchanged; semantic same → merge + union `source_chunk_uuids` (I5); succession invalidation — **Step 15+** optional (§5.2).
+**Resolution (per classified item):** insert/update/unchanged; semantic same → merge + union `source_chunk_uuids` (I5); succession invalidation — **Step 11+** optional (§5.2).
 
 **Target fact set** для carry-over следующего chunk = **carry-through** (`prev_chunk_facts` минус facts, затронутые step 3) **∪** результаты classify для каждого item step 3. Пустой step 3 output → target set = `prev_chunk_facts` без LLM.
 
@@ -728,7 +730,7 @@ class ExtractedFact:
     fact: str
     valid_at: datetime | None
     invalid_at: datetime | None
-    evidence: str | None  # Step 15+
+    evidence: str | None  # Step 11+
 
 class ExtractionResult:  # Phase 1 only
     entities: list[ExtractedEntity]
@@ -744,7 +746,7 @@ Post-validation после **каждого** LLM-шага (§6.4.1–6.4.4). Re
 | Шаг | Scope |
 |-----|-------|
 | **Phase 1** | Structural gates на combined extract (§6.5.1) |
-| **Step 15** | Eval-driven improvements (§6.5.2), incl. optional temporal |
+| **Step 11** | Eval-driven improvements (§6.5.2), incl. optional temporal |
 
 #### 6.5.1. Structural gates
 
@@ -765,11 +767,11 @@ Post-validation после **каждого** LLM-шага (§6.4.1–6.4.4). Re
 
 **Phase 1 combined extract** (interim): все gates step 3 + step 4 predicate + entity summary gates; entity list = extracted entities (not target set).
 
-**Explicitly out (до Step 15):** evidence substring; fact as verbatim substring of chunk.
+**Explicitly out (до Step 11):** evidence substring; fact as verbatim substring of chunk.
 
-#### 6.5.2. Eval-driven improvements (optional, Step 15)
+#### 6.5.2. Eval-driven improvements (optional, Step 11)
 
-Не блокер релиза. Включается по результатам Step 14 (метрики), если eval показывает проблемы **или** явный запрос на темпоральность.
+Не блокер релиза. Включается по результатам **Step 10** (regression corpus), если eval показывает системные проблемы **или** явный запрос на темпоральность / search polish.
 
 **Citation validation (anti-hallucination):**
 
@@ -790,7 +792,7 @@ Post-validation после **каждого** LLM-шага (§6.4.1–6.4.4). Re
 
 **Entities:** exact normalize → alias lookup (Neo4j) → unified entity retrieval (FTS + vector, §7; Step 8+) tenant-scoped; dedupe; cap K (e.g. 10). Отдельного in-memory alias cache **нет** — classify reuse read path search.
 
-**Facts:** filter `(source_uuid, target_uuid)`; `fact_hash` exact short-circuit; иначе top-K fact embedding cosine; cap K per item (Step 6). Token overlap — optional, Step 15 (§6.5.2).
+**Facts:** filter `(source_uuid, target_uuid)`; `fact_hash` exact short-circuit; иначе top-K fact embedding cosine; cap K per item (Step 6). Token overlap — optional, Step 11 (§6.5.2).
 
 Candidates в classify prompt с short_id.
 
@@ -800,7 +802,7 @@ Candidates в classify prompt с short_id.
 
 1. Begin Neo4j transaction
 2. Entity inserts/updates (incl. `aliases`)
-3. Fact inserts/updates; temporal invalidation (**Step 15+** optional)
+3. Fact inserts/updates; temporal invalidation (**Step 11+** optional)
 4. Embeddings для new/changed names and facts
 5. `MENTIONS` chunk ↔ entities
 6. Commit
@@ -891,7 +893,7 @@ class SearchFilters:
     # Fact constraints
     predicates: list[str] | None
     
-    # Fact event-time (Step 15+; не путать с reference_time_range на Document)
+    # Fact event-time (Step 11+; не путать с reference_time_range на Document)
     as_of: datetime | None
     valid_at_range: DateRange | None
     
@@ -1224,7 +1226,6 @@ class KnowledgeBase:
         reference_time: datetime | None = None,  # UTC+0; naive → UTC; default: now UTC (§2.6)
         idempotency_key: str | None = None,
         force: bool = False,
-        chunks: list[str] | None = None,  # pre-chunked content; skips default chunker
     ) -> IngestReport
     # Raises TenantIngestBusyError if another ingest is active for tenant_id
 
@@ -1275,7 +1276,7 @@ class IngestReport:
     entities_merged: int
     facts_created: int
     facts_merged: int
-    facts_invalidated: int   # Step 15+ (optional, eval-driven)
+    facts_invalidated: int   # Step 11+ (optional, eval-driven)
     facts_rejected: int
     warnings: list[str]
     processing_time_ms: float
@@ -1316,7 +1317,9 @@ class IngestReport:
 
 ### 11.1. Regression corpus (integration)
 
-Набор **~10 реальных документов** в `tests/fixtures/documents/` + semantic expected YAML. Покрывается **integration**-тестами (не отдельный test layer): record/replay LLM на этапах pipeline → unit; полный ingest + graph + search → integration.
+Набор **~10 реальных документов** в `tests/fixtures/documents/` + semantic expected YAML — deliverable **Step 10**. Покрывается **integration**-тестами (не отдельный test layer): record/replay LLM на этапах pipeline → unit; полный ingest + graph + search → integration.
+
+**Workflow Step 10:** документы поставляет domain expert; exploratory ingest **по одному** в **реальную Neo4j** (dev/staging, не testcontainers); после каждого — анализ graph/search; по находкам — integration test + fixtures в CI.
 
 Сценарии в корпусе:
 
@@ -1343,7 +1346,7 @@ class IngestReport:
 
 ### 11.3. Regression gates
 
-CI блокирует merge если metrics по integration corpus degrade.
+**Optional (Step 11):** CI блокирует merge если metrics по integration corpus degrade. Step 10 использует метрики §11.2 для анализа и проектирования expected, без обязательных merge gates.
 
 ---
 
@@ -1353,7 +1356,7 @@ CI блокирует merge если metrics по integration corpus degrade.
 |--------|----------|-----|
 | Unit of input | Episode (message/text/json) | Document → Chunk(s), extract always on Chunk |
 | Extraction context | Previous episodes in edges | Текст текущего chunk + carry-over target set prior chunk **same document** (I7) |
-| Validation | Name in entity list | Phase 1: structural gates; Step 15: + citation/vector anti-hallucination |
+| Validation | Name in entity list | Phase 1: structural gates; Step 11: + citation/vector anti-hallucination |
 | Node dedup | MinHash + LLM | Candidate retrieval + LLM classify (§6.4.2) |
 | Edge dedup | Exact + per-edge LLM | Candidate retrieval + LLM classify (§6.4.4) |
 | Self-edges | Allowed in combined mode | Unary facts via self-loop; binary requires distinct endpoints |
@@ -1392,7 +1395,6 @@ CI блокирует merge если metrics по integration corpus degrade.
 ### [x] Step 2 — Full chunking
 - Default chunker: split по heading/size (§6.3, no overlap)
 - Multi-chunk → `NEXT_CHUNK` chain
-- Pluggable pre-chunked input (`chunks[]`)
 - `chunk_total` / `index` на всех chunks; integration test multi-chunk document
 
 ### [x] Step 3 — Pipeline step 1: extract entities
@@ -1435,37 +1437,50 @@ CI блокирует merge если metrics по integration corpus degrade.
 - Optional 1-hop expansion from top entity hits
 - `FactHit.source_chunk` populate
 
-### Step 10 — Regression corpus (pipeline)
-- **После Step 8–9:** retrieval влияет на entity/fact classify (§6.6.1 reuse read path)
-- Расширить fixtures: duplicate names, paraphrase facts, multi-chunk same document
-- Integration tests на 4-step pipeline + dedup quality metrics (§11)
-
-### Step 11 — Idempotency & ingest observability
-- Skip ingest by `content_hash` + `idempotency_key`
-- `force` re-ingest flag
-- IngestReport counters alignment с classify actions
-
-### Step 12 — Production hardening
-- Async job queue (optional wrapper)
-- Full regression corpus (~10 docs) in CI
+### [x] Step 9.1 - vocabulary prompt cap
 - **Predicate prompt cap:** top-K by frequency when vocabulary exceeds threshold (§6.4)
+- **Entity type prompt cap:** top-K by frequency when vocabulary exceeds threshold
 
-### Step 13 — Pre-chunked & API polish
-- `chunks[]` validation (len ≥ 1, non-empty)
-- `expand_adjacent_chunks` in search (NEXT_CHUNK neighbors)
-- `center_entity_uuid` graph bias
+### Step 10 — Regression corpus (pipeline + CI)
 
-### Step 14 — Eval metrics & CI gates
+**Контекст:** после Step 8–9 candidate retrieval для classify reuse read path search (§6.6.1); качество entity/fact dedup зависит от FTS + vector + RRF.
+
+**Deliverable:** полный regression corpus **~10 реальных документов** в CI (`tests/fixtures/documents/`, expected YAML, record/replay LLM, integration tests).
+
+**Workflow (exploratory → CI):**
+
+1. **Поставка корпуса** — ~10 реальных документов от domain expert / product owner.
+2. **Exploratory ingest (не test DB):** по одному документу в **реальную Neo4j** (dev/staging), без изоляции testcontainers — накопительный эффект cross-document dedup и search виден сразу.
+3. **Анализ после каждого документа:** entities/facts в графе, classify merge vs duplicate, search hits на типовых запросах; фиксация «хорошо / плохо».
+4. **Фиксация в CI:** по итогам шага — integration test + fixtures на выявленный сценарий; повтор для следующего документа, пока корпус не закрыт.
+
+**Покрытие корпуса (§11.1):** duplicate names, paraphrase facts, multi-chunk same document, spelling variants, cross-document same entity, tenant isolation, idempotent re-ingest, parallel ingest lock, …
+
+**Метрики (§11.2):** используются при exploratory-анализе и при проектировании expected; blocking CI gates — **не** часть Step 10 (см. Step 11).
+
+### Step 11 — Eval-driven improvements (optional)
+
+> Не блокер релиза. Near-term pipeline после Step 7/10 — **без temporal LLM fields** (снижение риска деградации classify/extract). Стартует по результатам **Step 10** (regression corpus выявил системные проблемы), по профилированию, или по явному запросу.
+
+**Eval metrics & CI gates:**
+
 - Duplicate fact rate, P@5, latency gates (§11.2–11.3)
 - Block merge on metric regression
 
-### Step 15 — Eval-driven improvements (optional)
+**Production hardening:**
 
-> Не блокер релиза. Стартует по результатам Step 14, если метрики показывают проблемы **или** явный запрос на темпоральность. **Near-term pipeline после Step 7 — без temporal LLM fields** (снижение риска деградации classify/extract).
+- Async job queue (optional wrapper around `add_document`)
+
+**Search API polish:**
+
+- `expand_adjacent_chunks` in search (NEXT_CHUNK neighbors)
+- `center_entity_uuid` graph bias
+
+**Pipeline & search quality:**
 
 - **Citation validation (§6.5.2):** Step 3 prompt — fact + verbatim quotes; quote substring + vector proximity gates
 - **Fact candidate retrieval:** token overlap fallback поверх vector (если duplicate fact rate недопустим)
-- **Search read-path batching (Step 8 follow-up):** materialize и fact hydration — batch provenance/chunk loads и hydrate merged fact UUIDs через `UNWIND` Cypher вместо per-hit round-trips (`materialize.py`, `search_facts_hybrid`); снижает O(limit × scopes) graph calls на запрос; триггер — latency gates Step 14 или профилирование hybrid search с materialize
+- **Search read-path batching (Step 8 follow-up):** materialize и fact hydration — batch provenance/chunk loads и hydrate merged fact UUIDs через `UNWIND` Cypher вместо per-hit round-trips (`materialize.py`, `search_facts_hybrid`); снижает O(limit × scopes) graph calls на запрос; триггер — latency из Step 10 / профилирование hybrid search с materialize
 - **Temporal extraction & invalidation (§5, отложено из near-term):**
   - `valid_at` / `invalid_at` (calendar day) в fact classify; `reference_time` anchor в extract prompt
   - Algorithmic **succession** invalidation (§5.2 сценарий B): same source + exact `predicate`, new target → `invalid_at` на старом; `IngestReport.facts_invalidated`
@@ -1485,10 +1500,11 @@ CI блокирует merge если metrics по integration corpus degrade.
 - **JSON ingestion** — только алгоритмический flatten → YAML-like text → общий LLM extract на chunk (§6.2). JSONPath / per-schema deterministic mapping не делаем.
 - **`search_scope`** — default `None` = все каналы; Phase 1 / до Step 8 — независимые каналы без materialize и rerank; Step 8–9 — full hybrid (§7).
 - **Document / ingest lifecycle status** — **non-goal.** Document в графе = успешный ingest; hard failure → rollback + exception. Progress tracking — клиент.
-- **Existing predicates в classify prompt** — Phase 1 combined extract / Step 6 fact classify – Step 11: все distinct predicates; top-K cap — **Step 12** (§6.4).
-- **Evidence / citation validation** — Phase 1 / Steps 3–14: structural gates only. **Step 15 (eval-driven):** fact + verbatim quotes (§6.5.2).
-- **Temporal extraction & invalidation** — **отложено** из near-term pipeline (после Step 7 → Step 8 Search). Причина: дополнительные temporal инструкции в classify/extract повышают риск деградации базового 4-step pipeline. Deliverable — **Step 15** (optional, eval-driven); модель данных §5 сохранена; v1 ingest — `valid_at`/`invalid_at` null, без temporal resolve.
+- **Existing predicates в classify prompt** — Phase 1 combined extract / Step 6 fact classify: все distinct predicates; top-K cap — **Step 9.1** (§6.4).
+- **Evidence / citation validation** — Phase 1 / Steps 3–10: structural gates only. **Step 11 (eval-driven):** fact + verbatim quotes (§6.5.2).
+- **Temporal extraction & invalidation** — **отложено** из near-term pipeline (после Step 7 → Step 8 Search). Причина: дополнительные temporal инструкции в classify/extract повышают риск деградации базового 4-step pipeline. Deliverable — **Step 11** (optional, eval-driven); модель данных §5 сохранена; v1 ingest — `valid_at`/`invalid_at` null, без temporal resolve.
 - **Ingest pipeline (post Phase 1)** — четыре LLM-шага per chunk (§6.4) + single transaction persist; carry-over entities/facts между chunks; short IDs в prompt; classify вместо gray-zone merge.
+- **Pre-chunked `chunks[]` на ingest** — **non-goal.** Caller передаёт только `content`; нарезка — internal default chunker (§6.3). Параметр `chunks` в `add_document` не предусмотрен.
 
 ---
 
@@ -1515,4 +1531,4 @@ CI блокирует merge если metrics по integration corpus degrade.
 
 ---
 
-*Document version: 0.20 — document_metadata pre-filter: exact match for primitive scalars (§8.2); datetime UTC+0 (§2.6)*
+*Document version: 0.23 — Step 10: regression corpus workflow + CI (~10 docs); бывш. Steps 11–14 → Step 11 Eval-driven improvements (optional)*

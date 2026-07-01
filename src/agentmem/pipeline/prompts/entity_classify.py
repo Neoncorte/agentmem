@@ -37,6 +37,9 @@ def build_entity_classify_messages(
         candidates_by_change: list[list[EntityClassifyCandidate]],
         id_mapper: CarryOverIdMapper,
         entity_types: list[str],
+        *,
+        entity_type_vocab_capped: bool = False,
+        entity_type_vocab_total: int = 0,
 ) -> list[ChatMessage]:
     if len(changes) != len(candidates_by_change):
         raise ValueError("changes and candidates_by_change must have the same length")
@@ -69,6 +72,17 @@ def build_entity_classify_messages(
         if entity_types
         else "(none yet for this tenant)"
     )
+    if entity_type_vocab_capped:
+        vocab_intro = (
+            "Known entity types in this tenant "
+            f"(top {len(entity_types)} by frequency of {entity_type_vocab_total}; "
+            "soft vocabulary, prefer reuse when appropriate; "
+            "new types allowed when none match):\n"
+        )
+    else:
+        vocab_intro = (
+            "Known entity types in this tenant (soft vocabulary, not exhaustive):\n"
+        )
     changes_block = json.dumps(items_payload, ensure_ascii=False, indent=2)
 
     system = (
@@ -79,7 +93,7 @@ def build_entity_classify_messages(
         f"{_OUTPUT_DISCIPLINE.strip()}"
     )
     user = (
-        f"Known entity types in this tenant (soft vocabulary, not exhaustive):\n"
+        f"{vocab_intro}"
         f"{entity_types_block}\n\n"
         f"Entity changes to classify:\n"
         f"{changes_block}\n\n"

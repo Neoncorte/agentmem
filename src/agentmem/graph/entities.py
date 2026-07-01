@@ -1,4 +1,5 @@
 import uuid
+from agentmem.config import CLASSIFY_VOCAB_CAP
 from agentmem.graph.utils import node_to_dict
 from agentmem.models.entity import (
     Entity,
@@ -6,6 +7,7 @@ from agentmem.models.entity import (
     EntityUpdate,
 )
 from agentmem.models.errors import NotFoundError
+from agentmem.pipeline.vocab_cap import apply_vocab_cap
 from datetime import (
     UTC,
     datetime,
@@ -147,19 +149,45 @@ async def find_entity_by_normalized_name(
     return Entity.model_validate(node_to_dict(record["e"]))
 
 
-async def list_distinct_entity_types(
+async def list_entity_type_frequencies(
         session: AsyncSession,
         tenant_id: str,
-) -> list[str]:
+) -> list[tuple[str, int]]:
     query = """
     MATCH (e:Entity {tenant_id: $tenant_id})
     WHERE e.entity_type IS NOT NULL AND trim(e.entity_type) <> ""
-    RETURN DISTINCT e.entity_type AS entity_type
+    RETURN e.entity_type AS entity_type, count(e) AS frequency
     ORDER BY entity_type
     """
     result = await session.run(query, tenant_id=tenant_id)
     records = await result.data()
-    return [record["entity_type"] for record in records if record.get("entity_type")]
+    return [
+        (record["entity_type"], int(record["frequency"]))
+        for record in records
+        if record.get("entity_type")
+    ]
+
+
+async def list_distinct_entity_types(
+        session: AsyncSession,
+        tenant_id: str,
+) -> list[str]:
+    frequencies = await list_entity_type_frequencies(session, tenant_id)
+    return sorted(entity_type for entity_type, _ in frequencies)
+
+
+async def list_entity_types_for_classify_prompt(
+        session: AsyncSession,
+        tenant_id: str,
+        *,
+        cap: int | None = None,
+) -> tuple[list[str], bool, int]:
+    limit = CLASSIFY_VOCAB_CAP if cap is None else cap
+    frequencies = await list_entity_type_frequencies(session, tenant_id)
+    total_count = len(frequencies)
+    capped = total_count > limit
+    entity_types = apply_vocab_cap(frequencies, cap=limit)
+    return entity_types, capped, total_count
 
 
 async def merge_entity_aliases(

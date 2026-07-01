@@ -80,7 +80,7 @@ def empty_graph(monkeypatch):
 
     async def _no_predicates(session, tenant_id):
         del session, tenant_id
-        return []
+        return [], False, 0
 
     async def _no_entity_exact_match(session, tenant_id, normalized):
         del session, tenant_id, normalized
@@ -92,7 +92,7 @@ def empty_graph(monkeypatch):
 
     async def _no_entity_types(session, tenant_id):
         del session, tenant_id
-        return []
+        return [], False, 0
 
     monkeypatch.setattr(
         "agentmem.pipeline.classify_facts.graph_facts.find_fact_by_hash_in_group",
@@ -103,7 +103,7 @@ def empty_graph(monkeypatch):
         _no_vector_candidates,
     )
     monkeypatch.setattr(
-        "agentmem.pipeline.classify_facts.graph_facts.list_distinct_predicates",
+        "agentmem.pipeline.classify_facts.graph_facts.list_predicates_for_classify_prompt",
         _no_predicates,
     )
     monkeypatch.setattr(
@@ -115,7 +115,7 @@ def empty_graph(monkeypatch):
         _no_entity_vector_candidates,
     )
     monkeypatch.setattr(
-        "agentmem.pipeline.classify_entities.graph_entities.list_distinct_entity_types",
+        "agentmem.pipeline.classify_entities.graph_entities.list_entity_types_for_classify_prompt",
         _no_entity_types,
     )
 

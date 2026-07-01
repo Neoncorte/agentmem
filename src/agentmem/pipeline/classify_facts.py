@@ -221,13 +221,17 @@ async def classify_facts_from_chunk(
         candidates_by_change,
     )
     target_entity_uuids = {entity.uuid for entity in target_entities}
-    predicates = await graph_facts.list_distinct_predicates(session, tenant_id)
+    predicates, predicate_vocab_capped, predicate_vocab_total = (
+        await graph_facts.list_predicates_for_classify_prompt(session, tenant_id)
+    )
 
     messages = build_fact_classify_messages(
         changes,
         candidates_by_change,
         id_mapper,
         predicates,
+        predicate_vocab_capped=predicate_vocab_capped,
+        predicate_vocab_total=predicate_vocab_total,
     )
     response = await llm_client.complete_json(messages, FactClassifyLLMResponse)
     aligned_facts, batch_warnings = _align_classify_response(response.facts, changes)
