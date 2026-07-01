@@ -10,3 +10,10 @@ def resolve_search_scope(search_scope: list[SearchScope] | None) -> list[SearchS
     if not search_scope:
         raise AgentMemValidationError("search_scope must not be empty")
     return list(search_scope)
+
+
+def validate_search_params(*, limit: int, graph_hop_seed_k: int) -> None:
+    if limit <= 0:
+        raise AgentMemValidationError("limit must be positive")
+    if graph_hop_seed_k < 0:
+        raise AgentMemValidationError("graph_hop_seed_k must be non-negative")

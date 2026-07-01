@@ -4,6 +4,7 @@ from agentmem.clients.protocols import (
     LLMClient,
 )
 from agentmem.config import (
+    DEFAULT_GRAPH_HOP_SEED_K,
     DEFAULT_SEARCH_LIMIT,
     DEFAULT_SNIPPET_MAX_CHARS,
 )
@@ -231,6 +232,7 @@ class KnowledgeBase:
             center_entity_uuid: str | None = None,
             expand_adjacent_chunks: bool = False,
             snippet_max_chars: int = DEFAULT_SNIPPET_MAX_CHARS,
+            graph_hop_seed_k: int = DEFAULT_GRAPH_HOP_SEED_K,
     ) -> SearchResults:
         return await run_search(
             self._graph,
@@ -243,4 +245,5 @@ class KnowledgeBase:
             center_entity_uuid=center_entity_uuid,
             expand_adjacent_chunks=expand_adjacent_chunks,
             snippet_max_chars=snippet_max_chars,
+            graph_hop_seed_k=graph_hop_seed_k,
         )

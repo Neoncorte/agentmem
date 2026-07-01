@@ -1,3 +1,4 @@
+from agentmem.config import MIN_VECTOR_SCORE
 from agentmem.graph.utils import (
     node_to_dict,
     relationship_to_dict,
@@ -10,7 +11,10 @@ from agentmem.models.search import (
     SourceCitation,
 )
 from agentmem.search.citation import format_source_citation
-from agentmem.search.merge import merge_hybrid_hits
+from agentmem.search.merge import (
+    filter_vector_channel,
+    merge_hybrid_hits,
+)
 from dataclasses import dataclass
 from neo4j import AsyncSession
 
@@ -121,6 +125,23 @@ async def _fact_vector_hits(
     ]
 
 
+async def hydrate_fact_hit(
+        session: AsyncSession,
+        *,
+        tenant_id: str,
+        fact_uuid: str,
+        score: float,
+        matched_via: list[str],
+) -> FactHit | None:
+    return await _hydrate_fact_hit(
+        session,
+        tenant_id=tenant_id,
+        fact_uuid=fact_uuid,
+        score=score,
+        matched_via=matched_via,
+    )
+
+
 async def _hydrate_fact_hit(
         session: AsyncSession,
         *,
@@ -217,13 +238,17 @@ async def search_facts_hybrid(
         limit=fetch_limit,
         allowed_chunk_uuids=allowed_chunk_uuids,
     )
+    vector_hits = filter_vector_channel(
+        vector_hits,
+        score_fn=lambda hit: hit.score,
+        min_score=MIN_VECTOR_SCORE,
+    )
     merged = merge_hybrid_hits(
         fts_hits,
         vector_hits,
         key_fn=lambda hit: hit.fact_uuid,
         fts_score_fn=lambda hit: hit.score,
         vector_score_fn=lambda hit: hit.score,
-        limit=fetch_limit,
     )
 
     hits: list[FactHit] = []
@@ -239,7 +264,7 @@ async def search_facts_hybrid(
         )
         if hydrated is not None:
             hits.append(hydrated)
-    return hits[:limit]
+    return hits
 
 
 async def search_facts(

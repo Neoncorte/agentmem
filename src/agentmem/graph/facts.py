@@ -274,3 +274,54 @@ async def list_distinct_predicates(
     result = await session.run(query, tenant_id=tenant_id)
     records = await result.data()
     return [record["predicate"] for record in records if record.get("predicate")]
+
+
+async def expand_incident_facts(
+        session: AsyncSession,
+        *,
+        tenant_id: str,
+        seed_entity_uuids: list[str],
+        max_edges: int,
+        allowed_chunk_uuids: frozenset[str] | None = None,
+) -> list:
+    """1-hop RELATES_TO expansion from seed entities; returns GraphHopEdge rows."""
+    from agentmem.search.graph_hop import GraphHopEdge
+
+    del max_edges
+
+    if not seed_entity_uuids:
+        return []
+
+    params: dict[str, object] = {
+        "tenant_id": tenant_id,
+        "seed_entity_uuids": seed_entity_uuids,
+    }
+    prefilter_clause = ""
+    if allowed_chunk_uuids is not None:
+        params["allowed_chunk_uuids"] = list(allowed_chunk_uuids)
+        prefilter_clause = (
+            "AND ANY(u IN r.source_chunk_uuids WHERE u IN $allowed_chunk_uuids)"
+        )
+
+    result = await session.run(
+        f"""
+        UNWIND $seed_entity_uuids AS seed_uuid
+        MATCH (e:Entity {{uuid: seed_uuid, tenant_id: $tenant_id}})
+              -[r:RELATES_TO {{tenant_id: $tenant_id}}]-
+              (:Entity {{tenant_id: $tenant_id}})
+        WHERE true {prefilter_clause}
+        RETURN r.uuid AS fact_uuid,
+               seed_uuid AS seed_entity_uuid,
+               r.source_chunk_uuids AS source_chunk_uuids
+        """,
+        params,
+    )
+    records = await result.data()
+    return [
+        GraphHopEdge(
+            fact_uuid=record["fact_uuid"],
+            seed_entity_uuid=record["seed_entity_uuid"],
+            source_chunk_uuids=record.get("source_chunk_uuids") or [],
+        )
+        for record in records
+    ]

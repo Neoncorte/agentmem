@@ -87,9 +87,8 @@ async def test_search_default_scope_includes_structured_and_materialized_chunks(
 
     assert results.chunks
     assert results.entities or results.facts
-    assert results.total_candidates == (
-            len(results.chunks) + len(results.entities) + len(results.facts)
-    )
+    returned = len(results.chunks) + len(results.entities) + len(results.facts)
+    assert results.total_candidates >= returned
     structured_channels = {
         channel
         for hit in results.entities + results.facts

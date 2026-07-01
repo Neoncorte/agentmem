@@ -40,3 +40,16 @@ async def test_search_scope_limits_channels(knowledge_base, tenant_id):
     assert entities_only.facts == []
     if entities_only.entities:
         assert any("entity_provenance" in hit.matched_via for hit in entities_only.chunks)
+
+    entities_and_facts = await knowledge_base.search(
+        "Lignum biomaterials",
+        tenant_id=tenant_id,
+        search_scope=["entities", "facts"],
+        limit=5,
+    )
+    assert entities_and_facts.entities or entities_and_facts.facts or entities_and_facts.total_candidates == 0
+    if entities_and_facts.chunks:
+        assert all(
+            "entity_provenance" in hit.matched_via or "fact_provenance" in hit.matched_via
+            for hit in entities_and_facts.chunks
+        )

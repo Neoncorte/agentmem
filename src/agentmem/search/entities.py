@@ -1,9 +1,13 @@
+from agentmem.config import MIN_VECTOR_SCORE
 from agentmem.graph.utils import node_to_dict
 from agentmem.models.search import (
     EntityHit,
     EntitySummary,
 )
-from agentmem.search.merge import merge_hybrid_hits
+from agentmem.search.merge import (
+    filter_vector_channel,
+    merge_hybrid_hits,
+)
 from dataclasses import dataclass
 from neo4j import AsyncSession
 
@@ -162,13 +166,17 @@ async def search_entities_hybrid(
         limit=limit,
         allowed_chunk_uuids=allowed_chunk_uuids,
     )
+    vector_hits = filter_vector_channel(
+        vector_hits,
+        score_fn=lambda hit: hit.score,
+        min_score=MIN_VECTOR_SCORE,
+    )
     merged = merge_hybrid_hits(
         fts_hits,
         vector_hits,
         key_fn=lambda hit: hit.uuid,
         fts_score_fn=lambda hit: hit.score,
         vector_score_fn=lambda hit: hit.score,
-        limit=limit,
     )
 
     return [

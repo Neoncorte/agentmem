@@ -1429,7 +1429,7 @@ CI блокирует merge если metrics по integration corpus degrade.
 - Metadata pre-filter → `allowed_chunk_uuids` (§8.3), incl. **`reference_time_range`** на `Document.reference_time`
 - **Unified entity retrieval:** `classify_entities` reuse тот же read path (exact + FTS + vector, §6.6.1); без отдельного in-memory alias cache
 
-### Step 9 — Search: RRF + cutoff + graph hop
+### [x] Step 9 — Search: RRF + cutoff + graph hop
 - RRF rerank across scope channels
 - Score cutoff tuning (§7.5)
 - Optional 1-hop expansion from top entity hits

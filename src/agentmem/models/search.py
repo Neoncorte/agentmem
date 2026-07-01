@@ -111,7 +111,13 @@ class FactHit(BaseModel):
     score: float
     matched_via: list[str] = Field(default_factory=list)
     source: SourceCitation
-    source_chunk: ChunkHit | None = None
+    source_chunk: ChunkHit | None = Field(
+        default=None,
+        description=(
+            "Best provenance chunk for UI display (Step 9); populated when "
+            "'facts' is in effective search scope."
+        ),
+    )
 
 
 class SearchResults(BaseModel):

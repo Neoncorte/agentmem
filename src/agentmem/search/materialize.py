@@ -55,7 +55,29 @@ async def _entity_provenance_chunk_uuids(
     return combined
 
 
-async def _load_chunk_hit(
+async def _fact_source_chunk_uuids(
+        session: AsyncSession,
+        *,
+        tenant_id: str,
+        fact_uuid: str,
+        fallback_chunk_uuid: str = "",
+) -> list[str]:
+    fact_result = await session.run(
+        """
+        MATCH ()-[r:RELATES_TO {uuid: $fact_uuid, tenant_id: $tenant_id}]->()
+        RETURN r.source_chunk_uuids AS source_chunk_uuids
+        """,
+        fact_uuid=fact_uuid,
+        tenant_id=tenant_id,
+    )
+    record = await fact_result.single()
+    source_chunks = record["source_chunk_uuids"] or [] if record else []
+    if not source_chunks and fallback_chunk_uuid:
+        source_chunks = [fallback_chunk_uuid]
+    return source_chunks
+
+
+async def _build_source_chunk_hit(
         session: AsyncSession,
         *,
         tenant_id: str,
@@ -98,9 +120,9 @@ async def materialize_entity_hits(
         query: str,
         entity_hits: list[EntityHit],
         snippet_max_chars: int,
-) -> list[ChunkHit]:
-    materialized: list[ChunkHit] = []
-    for hit in entity_hits:
+) -> list[tuple[ChunkHit, int]]:
+    materialized: list[tuple[ChunkHit, int]] = []
+    for rank, hit in enumerate(entity_hits, start=1):
         provenance = await _entity_provenance_chunk_uuids(
             session,
             tenant_id=tenant_id,
@@ -116,7 +138,7 @@ async def materialize_entity_hits(
         )
         best_uuid = pick_best_provenance_chunk(fts_scores, provenance)
         matched_via = list(dict.fromkeys(hit.matched_via + ["entity_provenance"]))
-        chunk_hit = await _load_chunk_hit(
+        chunk_hit = await _build_source_chunk_hit(
             session,
             tenant_id=tenant_id,
             chunk_uuid=best_uuid,
@@ -126,7 +148,7 @@ async def materialize_entity_hits(
             matched_via=matched_via,
         )
         if chunk_hit is not None:
-            materialized.append(chunk_hit)
+            materialized.append((chunk_hit, rank))
     return materialized
 
 
@@ -137,24 +159,15 @@ async def materialize_fact_hits(
         query: str,
         fact_hits: list[FactHit],
         snippet_max_chars: int,
-) -> list[ChunkHit]:
-    materialized: list[ChunkHit] = []
-    for hit in fact_hits:
-        provenance = hit.source.chunk_uuid
-        source_chunks: list[str] = []
-        fact_result = await session.run(
-            """
-            MATCH ()-[r:RELATES_TO {uuid: $fact_uuid, tenant_id: $tenant_id}]->()
-            RETURN r.source_chunk_uuids AS source_chunk_uuids
-            """,
-            fact_uuid=hit.fact_uuid,
+) -> list[tuple[ChunkHit, int]]:
+    materialized: list[tuple[ChunkHit, int]] = []
+    for rank, hit in enumerate(fact_hits, start=1):
+        source_chunks = await _fact_source_chunk_uuids(
+            session,
             tenant_id=tenant_id,
+            fact_uuid=hit.fact_uuid,
+            fallback_chunk_uuid=hit.source.chunk_uuid,
         )
-        record = await fact_result.single()
-        if record is not None:
-            source_chunks = record["source_chunk_uuids"] or []
-        if not source_chunks and provenance:
-            source_chunks = [provenance]
         if not source_chunks:
             continue
         fts_scores = await fts_scores_for_chunks(
@@ -165,7 +178,7 @@ async def materialize_fact_hits(
         )
         best_uuid = pick_best_provenance_chunk(fts_scores, source_chunks)
         matched_via = list(dict.fromkeys(hit.matched_via + ["fact_provenance"]))
-        chunk_hit = await _load_chunk_hit(
+        chunk_hit = await _build_source_chunk_hit(
             session,
             tenant_id=tenant_id,
             chunk_uuid=best_uuid,
@@ -175,5 +188,46 @@ async def materialize_fact_hits(
             matched_via=matched_via,
         )
         if chunk_hit is not None:
-            materialized.append(chunk_hit)
+            materialized.append((chunk_hit, rank))
     return materialized
+
+
+async def populate_fact_source_chunks(
+        session: AsyncSession,
+        *,
+        tenant_id: str,
+        query: str,
+        fact_hits: list[FactHit],
+        snippet_max_chars: int,
+) -> list[FactHit]:
+    populated: list[FactHit] = []
+    for hit in fact_hits:
+        source_chunks = await _fact_source_chunk_uuids(
+            session,
+            tenant_id=tenant_id,
+            fact_uuid=hit.fact_uuid,
+            fallback_chunk_uuid=hit.source.chunk_uuid,
+        )
+        if not source_chunks:
+            populated.append(hit)
+            continue
+        fts_scores = await fts_scores_for_chunks(
+            session,
+            tenant_id=tenant_id,
+            query=query,
+            chunk_uuids=source_chunks,
+        )
+        best_uuid = pick_best_provenance_chunk(fts_scores, source_chunks)
+        chunk_score = fts_scores.get(best_uuid, 0.0)
+        matched_via = list(dict.fromkeys(hit.matched_via + ["fact_provenance"]))
+        source_chunk = await _build_source_chunk_hit(
+            session,
+            tenant_id=tenant_id,
+            chunk_uuid=best_uuid,
+            query=query,
+            snippet_max_chars=snippet_max_chars,
+            score=chunk_score,
+            matched_via=matched_via,
+        )
+        populated.append(hit.model_copy(update={"source_chunk": source_chunk}))
+    return populated
