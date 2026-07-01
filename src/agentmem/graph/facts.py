@@ -48,10 +48,6 @@ async def create_fact(
         "source_chunk_uuids": data.source_chunk_uuids,
         "fact_embedding": data.fact_embedding,
         "fact_hash": data.fact_hash,
-        "valid_at": data.valid_at,
-        "invalid_at": data.invalid_at,
-        "expired_at": data.expired_at,
-        "reference_time": data.reference_time,
         "created_at": now,
     }
     query = """
@@ -65,10 +61,6 @@ async def create_fact(
         source_chunk_uuids: $source_chunk_uuids,
         fact_embedding: $fact_embedding,
         fact_hash: $fact_hash,
-        valid_at: $valid_at,
-        invalid_at: $invalid_at,
-        expired_at: $expired_at,
-        reference_time: $reference_time,
         created_at: $created_at
     }]->(b)
     RETURN r, a.uuid AS source_entity_uuid, b.uuid AS target_entity_uuid

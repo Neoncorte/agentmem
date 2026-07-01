@@ -57,6 +57,7 @@ from agentmem.models.fact import (
 from agentmem.models.ingest import IngestReport
 from agentmem.models.search import (
     ChunkHit,
+    DateRange,
     EntityHit,
     EntitySummary,
     FactHit,
@@ -78,6 +79,7 @@ __all__ = [
     "ChunkHit",
     "ChunkUpdate",
     "ContentType",
+    "DateRange",
     "Document",
     "DocumentCreate",
     "DocumentUpdate",

@@ -24,7 +24,7 @@ from agentmem.pipeline.validate_entity_classify import (
     remap_classify_llm_ids,
     validate_entity_classify_batch,
 )
-from agentmem.search.entities import search_entities
+from agentmem.search.entities import search_entities_hybrid
 from neo4j import AsyncSession
 
 
@@ -49,15 +49,18 @@ def _entity_hit_to_classify_candidate(hit: EntityHit) -> EntityClassifyCandidate
 async def _vector_entity_candidates(
         session: AsyncSession,
         tenant_id: str,
+        name: str,
         query_embedding: list[float],
         *,
         k: int = ENTITY_CANDIDATE_K,
 ) -> list[EntityClassifyCandidate]:
-    hits = await search_entities(
+    hits = await search_entities_hybrid(
         session,
         tenant_id=tenant_id,
+        query=name,
         query_embedding=query_embedding,
         limit=k,
+        allowed_chunk_uuids=None,
     )
     return [_entity_hit_to_classify_candidate(hit) for hit in hits]
 
@@ -81,6 +84,7 @@ async def retrieve_entity_candidates(
     return await _vector_entity_candidates(
         session,
         tenant_id,
+        normalized_name,
         query_embedding,
         k=k,
     )
@@ -114,10 +118,11 @@ async def retrieve_candidates_for_changes(
 
     if embed_queue:
         embeddings = await embedder_client.embed([name for _, name in embed_queue])
-        for (index, _), query_embedding in zip(embed_queue, embeddings, strict=True):
+        for (index, name), query_embedding in zip(embed_queue, embeddings, strict=True):
             candidates_by_change[index] = await _vector_entity_candidates(
                 session,
                 tenant_id,
+                name,
                 query_embedding,
                 k=k,
             )

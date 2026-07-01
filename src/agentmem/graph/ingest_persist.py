@@ -33,8 +33,6 @@ class FactWrite:
     fact: str
     fact_hash: str
     fact_embedding: list[float] | None
-    valid_at: datetime | None
-    invalid_at: datetime | None
 
 
 @dataclass
@@ -214,10 +212,6 @@ async def persist_ingest_plan(tx: AsyncTransaction, plan: IngestPersistPlan) -> 
                     source_chunk_uuids: [$chunk_uuid],
                     fact_embedding: $fact_embedding,
                     fact_hash: $fact_hash,
-                    valid_at: $valid_at,
-                    invalid_at: $invalid_at,
-                    expired_at: null,
-                    reference_time: $reference_time,
                     created_at: $now
                 }]->(b)
                 """,
@@ -231,9 +225,6 @@ async def persist_ingest_plan(tx: AsyncTransaction, plan: IngestPersistPlan) -> 
                     "chunk_uuid": plan.chunk_uuid,
                     "fact_embedding": fact.fact_embedding,
                     "fact_hash": fact.fact_hash,
-                    "valid_at": fact.valid_at,
-                    "invalid_at": fact.invalid_at,
-                    "reference_time": plan.reference_time,
                     "now": now,
                 },
             )
@@ -244,8 +235,7 @@ async def persist_ingest_plan(tx: AsyncTransaction, plan: IngestPersistPlan) -> 
                 SET r.fact = $fact,
                     r.predicate = $predicate,
                     r.fact_hash = $fact_hash,
-                    r.fact_embedding = coalesce($fact_embedding, r.fact_embedding),
-                    r.reference_time = $reference_time
+                    r.fact_embedding = coalesce($fact_embedding, r.fact_embedding)
                 """,
                 {
                     "fact_uuid": fact.fact_uuid,
@@ -254,7 +244,6 @@ async def persist_ingest_plan(tx: AsyncTransaction, plan: IngestPersistPlan) -> 
                     "predicate": fact.predicate,
                     "fact_hash": fact.fact_hash,
                     "fact_embedding": fact.fact_embedding,
-                    "reference_time": plan.reference_time,
                 },
             )
         elif fact.action == "merge":

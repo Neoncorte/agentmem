@@ -265,8 +265,6 @@ def test_collect_embedding_batch_unified_indexing():
             fact="New fact text.",
             fact_hash=compute_fact_hash("New fact text."),
             fact_embedding=None,
-            valid_at=None,
-            invalid_at=None,
         ),
         FactWrite(
             action="update",
@@ -277,8 +275,6 @@ def test_collect_embedding_batch_unified_indexing():
             fact="Updated fact text.",
             fact_hash=compute_fact_hash("Updated fact text."),
             fact_embedding=None,
-            valid_at=None,
-            invalid_at=None,
         ),
         FactWrite(
             action="merge",
@@ -289,8 +285,6 @@ def test_collect_embedding_batch_unified_indexing():
             fact="Unchanged fact.",
             fact_hash="",
             fact_embedding=None,
-            valid_at=None,
-            invalid_at=None,
         ),
     ]
 

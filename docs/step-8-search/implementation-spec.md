@@ -34,7 +34,7 @@
 | Модель / API | Изменение |
 |--------------|-----------|
 | `DateRange` | Новая модель: `start: datetime \| None`, `end: datetime \| None`; validator — хотя бы одна граница; обе timezone-aware. |
-| `SearchFilters` | Удалить `as_of`. Добавить `reference_time_range: DateRange \| None`. Поля `entity_types`, `entity_uuids`, `predicates` — оставить, **игнорировать** в Step 8. Docstring: pre-filter активен для `source_type`, `source_actor`, `document_metadata`, `document_uuids`, `chunk_uuids`, `reference_time_range`. |
+| `SearchFilters` | Удалить `as_of`. Добавить `reference_time_range: DateRange \| None`. `document_metadata`: exact match по примитивам `str \| int \| float \| bool` (§8.2); nested values → validation error. Поля `entity_types`, `entity_uuids`, `predicates` — оставить, **игнорировать** в Step 8. Docstring: pre-filter активен для `source_type`, `source_actor`, `document_metadata`, `document_uuids`, `chunk_uuids`, `reference_time_range`. |
 | `EntityHit` | Добавить `matched_via: list[str]` (как у `ChunkHit`). |
 | `FactHit` | Удалить `valid_at`, `invalid_at`. Добавить `matched_via: list[str]`. `source_chunk` — не заполнять (Step 9). |
 | `KnowledgeBase.search` | Удалить параметр `as_of`; пробросить `filters` в search service. |
@@ -50,7 +50,7 @@
 **Pre-filter (§8.3):**
 
 1. Базовый набор: все `Chunk` tenant'а, если фильтры не заданы.
-2. Document-условия (AND между типами, OR внутри list): `source_type IN …`, `source_actor = …`, `document_uuids IN …`, `document_metadata` — **exact match** string по promoted `metadata_{key}` (ключи из `index_keys` при ingest; отсутствующий promoted key → условие не матчит document).
+2. Document-условия (AND между типами, OR внутри list): `source_type IN …`, `source_actor = …`, `document_uuids IN …`, `document_metadata` — **exact match** по promoted `metadata_{key}` для примитивов `str | int | float | bool` (ключи из `index_keys` при ingest; тип и значение как на `Document` после persist; отсутствующий promoted key → document не матчит). Неподдерживаемый тип значения в filter → validation error на `SearchFilters`. Если `document_metadata` задан, но ни один predicate не построен → **пустой** allowlist (не fallback на весь tenant).
 3. **`reference_time_range`:** на `Document.reference_time` — `>= $start` если задан `start`, `<= $end` если задан `end` (inclusive); границы AND между собой и с остальными document-условиями.
 4. `chunk_uuids`: ограничение множества; при совместном задании с document-фильтрами — **пересечение**.
 5. Результат: `DISTINCT c.uuid` для matching `(Document)-[:HAS_CHUNK]->(Chunk)`.
@@ -156,7 +156,7 @@ Classify **не** применяет `SearchFilters` (ingest path). Pre-filter �
 | Слой | Файл(ы) | Маркер | Покрытие |
 |------|---------|--------|----------|
 | Unit | `tests/unit/test_search_merge.py` | — | `merge_hybrid_hits`, `merge_chunk_hits`, `pick_best_provenance_chunk`, `filters_require_pre_filter` |
-| Unit | `tests/unit/test_search_prefilter.py` | — | построение WHERE для `document_metadata`, `reference_time_range` (pure) |
+| Unit | `tests/unit/test_search_prefilter.py` | — | построение WHERE для `document_metadata` (str/int/float/bool), `reference_time_range` (pure) |
 | Replay | существующие ingest/classify | `@pytest.mark.replay` | classify reuse hybrid — обновить fixtures при смене embed calls (same count, другой code path — проверить) |
 | Integration | `tests/integration/test_search_*.py` | `@pytest.mark.integration` | hybrid entities/facts, materialize в `chunks`, pre-filter (session_id, source_type+actor, **reference_time_range**), empty pre-filter, `search_scope=["chunks"]`, tenant isolation |
 | Integration | `tests/integration/test_entity_classify_candidates.py` (новый или расширить) | `@pytest.mark.integration` | exact short-circuit; hybrid = search scope entities (modulo K vs limit) |

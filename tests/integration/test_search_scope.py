@@ -36,5 +36,7 @@ async def test_search_scope_limits_channels(knowledge_base, tenant_id):
         search_scope=["entities"],
         limit=5,
     )
-    assert entities_only.chunks == []
     assert entities_only.entities or entities_only.total_candidates == 0
+    assert entities_only.facts == []
+    if entities_only.entities:
+        assert any("entity_provenance" in hit.matched_via for hit in entities_only.chunks)

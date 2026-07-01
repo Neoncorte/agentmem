@@ -5,13 +5,19 @@
         "action": "insert",
         "fact": "Ligneum Inc. is located in Daejeon.",
         "id": null,
-        "predicate": "OPERATES"
+        "predicate": "LOCATION"
       },
       {
         "action": "insert",
         "fact": "Ligneum Inc. is located in South Korea.",
         "id": null,
-        "predicate": "OPERATES"
+        "predicate": "LOCATION"
+      },
+      {
+        "action": "insert",
+        "fact": "Daejeon is located in South Korea.",
+        "id": null,
+        "predicate": "LOCATION"
       }
     ]
   }

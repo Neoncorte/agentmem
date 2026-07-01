@@ -1,0 +1,24 @@
+{
+  "response": {
+    "facts": [
+      {
+        "fact": "Ligneum Inc. is located in Daejeon.",
+        "id": null,
+        "source": "00000004",
+        "target": "00000019"
+      },
+      {
+        "fact": "Ligneum Inc. is located in South Korea.",
+        "id": null,
+        "source": "00000004",
+        "target": "0000001a"
+      },
+      {
+        "fact": "Daejeon is located in South Korea.",
+        "id": null,
+        "source": "00000019",
+        "target": "0000001a"
+      }
+    ]
+  }
+}

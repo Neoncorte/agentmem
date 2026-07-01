@@ -127,8 +127,6 @@ def build_fact_writes_for_classified(
                     fact=fact_text,
                     fact_hash=compute_fact_hash(fact_text),
                     fact_embedding=None,
-                    valid_at=None,
-                    invalid_at=None,
                 ),
             )
             facts_created += 1
@@ -145,8 +143,6 @@ def build_fact_writes_for_classified(
                     fact=fact_text,
                     fact_hash="",
                     fact_embedding=None,
-                    valid_at=None,
-                    invalid_at=None,
                 ),
             )
             facts_merged += 1
@@ -162,8 +158,6 @@ def build_fact_writes_for_classified(
                 fact=fact_text,
                 fact_hash=compute_fact_hash(fact_text),
                 fact_embedding=None,
-                valid_at=None,
-                invalid_at=None,
             ),
         )
         facts_merged += 1

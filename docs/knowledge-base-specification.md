@@ -177,6 +177,19 @@ class TenantIngestBusyError(AgentMemError):
 
 Merge/dedup/extraction должны работать на моделях уровня **DeepSeek V3**, **MiMo-V2.5**, **GPT-4o-mini** и аналогах. Качество обеспечивается **структурой pipeline и deterministic gates**, а не силой frontier-модели.
 
+### 2.6. Datetime convention (UTC+0)
+
+Все datetime в API и графе — **UTC+0**. Локальные timezone и offset'ы клиента библиотека **не** интерпретирует.
+
+| Правило | Описание |
+|---------|----------|
+| **Ответственность клиента** | При `add_document` (`reference_time`) и `search` (`SearchFilters.reference_time_range`; Step 15+ — `as_of`, `valid_at_range`) передавать моменты времени в **UTC+0** |
+| **Naive `datetime`** | Без `tzinfo` трактуется как UTC wall time; перед persist/query нормализуется в UTC-aware |
+| **Aware non-UTC** | Конвертируется в UTC (страховка); предпочтительно передавать UTC явно |
+| **Хранение в Neo4j** | `Document.ingested_at`, `Document.reference_time`, `Entity.created_at` / `updated_at`, `RELATES_TO.created_at` и темпоральные поля (Step 15+) — UTC+0 |
+
+Сравнения (`reference_time_range`, temporal filters) выполняются в одной шкале UTC; смешивать локальное время клиента с UTC в API **не** поддерживается.
+
 ---
 
 ## 3. Что взять из Graphiti (паттерны)
@@ -253,8 +266,8 @@ Document {
   source_type: enum         // file | user_message | agent_message | agent_document (§1.3)
   source_actor: string?     // USERNAME / AGENTNAME; required for user_message, agent_message, agent_document
   content_hash: string      // SHA-256 полного normalized текста; unique per tenant
-  ingested_at: datetime
-  reference_time: datetime  // document-level timestamp (default: ingested_at)
+  ingested_at: datetime     // UTC+0 — момент записи в KB (§2.6)
+  reference_time: datetime  // UTC+0 — document anchor; default: ingested_at (§2.6)
   metadata: map             // arbitrary user metadata (indexed keys, см. §8)
   chunk_count: int          // >= 1 после успешного ingest
 }
@@ -302,8 +315,8 @@ Entity {
   name_embedding: float[]    // embedding of canonical_name
   entity_type: string        // optional: Person, Organization, Location, ...
   aliases: string[]          // normalized alias strings
-  created_at: datetime
-  updated_at: datetime
+  created_at: datetime       // UTC+0 (§2.6)
+  updated_at: datetime       // UTC+0 (§2.6)
 }
 ```
 
@@ -865,8 +878,8 @@ class SearchFilters:
     source_type: list[str] | None       # e.g. ["user_message", "agent_message"]
     source_actor: str | None
 
-    # Document metadata (exact match or range for numbers/dates)
-    document_metadata: dict[str, MetadataPredicate] | None
+    # Document metadata — exact match по promoted metadata_{key} (Step 8+: str | int | float | bool)
+    document_metadata: dict[str, str | int | float | bool] | None
 
     # Document anchor time (caller-provided at ingest; default ingested_at) — Step 8+
     reference_time_range: DateRange | None
@@ -887,16 +900,16 @@ class SearchFilters:
     chunk_uuids: list[str] | None
 
 class DateRange:
-    """Inclusive bounds; хотя бы одна граница обязательна."""
-    start: datetime | None = None   # reference_time >= start (Document pre-filter)
-    end: datetime | None = None     # reference_time <= end (Document pre-filter)
+    """Inclusive UTC bounds; хотя бы одна граница обязательна (§2.6)."""
+    start: datetime | None = None   # Document.reference_time >= start (UTC+0)
+    end: datetime | None = None     # Document.reference_time <= end (UTC+0)
 ```
 
 **Document vs fact temporal filters:**
 
 | Filter | Scope | Step | Семантика |
 |--------|-------|------|-----------|
-| `reference_time_range` | `Document.reference_time` | 8+ | Pre-filter по document anchor; query-time join по provenance (§8.3) |
+| `reference_time_range` | `Document.reference_time` | 8+ | Pre-filter по document anchor (UTC+0, §2.6); query-time join по provenance (§8.3) |
 | `as_of`, `valid_at_range` | `RELATES_TO` event-time | 15+ | Активность facts на момент / в интервале (§5.3) |
 
 **Tenant isolation:** API layer отклоняет запросы без `tenant_id`. Driver layer добавляет `tenant_id` во все Cypher-параметры; попытка передать `entity_uuid` из другого tenant → пустой результат (не error, unless explicit get by id).
@@ -1100,13 +1113,13 @@ search(
     "revenue forecast",
     tenant_id="acme",
     filters=SearchFilters(
-        reference_time_range=DateRange(start=datetime(2024, 1, 1, tzinfo=UTC), end=datetime(2024, 3, 31, 23, 59, tzinfo=UTC)),
+        reference_time_range=DateRange(start=datetime(2024, 1, 1), end=datetime(2024, 3, 31, 23, 59)),
     ),
 )
 ```
 
-**v1:** exact match для string в `document_metadata`; comparison operators для number/datetime в `document_metadata` — v1.1. **`reference_time_range`:** inclusive bounds на `Document.reference_time` (Step 8+).  
-**v1.1:** `tags` CONTAINS через fulltext или array property.
+**Step 8 / v1:** exact match в `document_metadata` по promoted `metadata_{key}` для **примитивов** — `str`, `int`, `float`, `bool` (тип и значение должны совпадать с ingest через `index_keys`; nested values в filter не поддерживаются). **`reference_time_range`:** inclusive bounds на `Document.reference_time` (UTC+0, §2.6).  
+**v1.1:** comparison / range operators (`>`, `<`, between) для number/datetime в `document_metadata`; `tags` CONTAINS через fulltext или array property.
 
 ### 8.3. Metadata и фильтрация (без копирования на fact)
 
@@ -1208,7 +1221,7 @@ class KnowledgeBase:
         title: str | None = None,
         metadata: dict[str, Any] | None = None,
         index_keys: list[str] | None = None,
-        reference_time: datetime | None = None,
+        reference_time: datetime | None = None,  # UTC+0; naive → UTC; default: now UTC (§2.6)
         idempotency_key: str | None = None,
         force: bool = False,
         chunks: list[str] | None = None,  # pre-chunked content; skips default chunker
@@ -1410,7 +1423,7 @@ CI блокирует merge если metrics по integration corpus degrade.
 - Carry-over `prev_chunk_entities` / `prev_chunk_facts` между chunks
 - Embeddings batch; `MENTIONS`; удалить interim combined extract
 
-### Step 8 — Search: FTS + hybrid baseline
+### [x] Step 8 — Search: FTS + hybrid baseline
 - FTS на `Entity.canonical_name`, `aliases`, `summary`; `RELATES_TO.fact`
 - Provenance materialize: entity/fact hits → `Chunk.content`
 - Metadata pre-filter → `allowed_chunk_uuids` (§8.3), incl. **`reference_time_range`** на `Document.reference_time`
@@ -1452,12 +1465,12 @@ CI блокирует merge если metrics по integration corpus degrade.
 
 - **Citation validation (§6.5.2):** Step 3 prompt — fact + verbatim quotes; quote substring + vector proximity gates
 - **Fact candidate retrieval:** token overlap fallback поверх vector (если duplicate fact rate недопустим)
+- **Search read-path batching (Step 8 follow-up):** materialize и fact hydration — batch provenance/chunk loads и hydrate merged fact UUIDs через `UNWIND` Cypher вместо per-hit round-trips (`materialize.py`, `search_facts_hybrid`); снижает O(limit × scopes) graph calls на запрос; триггер — latency gates Step 14 или профилирование hybrid search с materialize
 - **Temporal extraction & invalidation (§5, отложено из near-term):**
   - `valid_at` / `invalid_at` (calendar day) в fact classify; `reference_time` anchor в extract prompt
   - Algorithmic **succession** invalidation (§5.2 сценарий B): same source + exact `predicate`, new target → `invalid_at` на старом; `IngestReport.facts_invalidated`
   - Temporal resolve (step 5e) перед persist; `as_of` в `search` / `get_entity`
-  - Semantic contradiction **не** invalidate — parallel facts (см. draft feature spec)
-  - Черновик требований: `docs/step-8-temporal-extraction-invalidation/feature-spec.md`
+  - Semantic contradiction **не** invalidate — parallel facts (см. draft feature spec)  
 
 ---
 
@@ -1474,7 +1487,7 @@ CI блокирует merge если metrics по integration corpus degrade.
 - **Document / ingest lifecycle status** — **non-goal.** Document в графе = успешный ingest; hard failure → rollback + exception. Progress tracking — клиент.
 - **Existing predicates в classify prompt** — Phase 1 combined extract / Step 6 fact classify – Step 11: все distinct predicates; top-K cap — **Step 12** (§6.4).
 - **Evidence / citation validation** — Phase 1 / Steps 3–14: structural gates only. **Step 15 (eval-driven):** fact + verbatim quotes (§6.5.2).
-- **Temporal extraction & invalidation** — **отложено** из near-term pipeline (после Step 7 → Step 8 Search). Причина: дополнительные temporal инструкции в classify/extract повышают риск деградации базового 4-step pipeline. Deliverable — **Step 15** (optional, eval-driven); модель данных §5 сохранена; v1 ingest — `valid_at`/`invalid_at` null, без temporal resolve. Черновик: `docs/step-8-temporal-extraction-invalidation/feature-spec.md`.
+- **Temporal extraction & invalidation** — **отложено** из near-term pipeline (после Step 7 → Step 8 Search). Причина: дополнительные temporal инструкции в classify/extract повышают риск деградации базового 4-step pipeline. Deliverable — **Step 15** (optional, eval-driven); модель данных §5 сохранена; v1 ingest — `valid_at`/`invalid_at` null, без temporal resolve.
 - **Ingest pipeline (post Phase 1)** — четыре LLM-шага per chunk (§6.4) + single transaction persist; carry-over entities/facts между chunks; short IDs в prompt; classify вместо gray-zone merge.
 
 ---
@@ -1492,6 +1505,7 @@ CI блокирует merge если metrics по integration corpus degrade.
 | **source_type** | Происхождение document: `file`, `user_message`, `agent_message`, `agent_document` |
 | **source_actor** | USERNAME / AGENTNAME (обязателен для `user_message`, `agent_message`, `agent_document`) |
 | **tenant_id** | Обязательный ключ изоляции; все данные и запросы scoped by tenant |
+| **UTC datetime** | Все datetime в API и графе — UTC+0; naive `datetime` трактуется как UTC (§2.6) |
 | **Tenant ingest lock** | Сериализация `add_document` per tenant; parallel ingest → `TenantIngestBusyError` |
 | **Event time** | `valid_at` / `invalid_at` — when truth changed in the world |
 | **Ingestion time** | `created_at` / `expired_at` — when KB learned / superseded |
@@ -1501,4 +1515,4 @@ CI блокирует merge если metrics по integration corpus degrade.
 
 ---
 
-*Document version: 0.18 — SearchFilters.reference_time_range (Document pre-filter, Step 8); document vs fact temporal filters clarified*
+*Document version: 0.20 — document_metadata pre-filter: exact match for primitive scalars (§8.2); datetime UTC+0 (§2.6)*

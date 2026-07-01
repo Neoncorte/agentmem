@@ -23,7 +23,7 @@ Step 8 расширяет read path до **hybrid baseline**: keyword (FTS) + se
 
 - Если в `SearchFilters` задан хотя бы один из: `source_type`, `source_actor`, `document_metadata`, `document_uuids`, `chunk_uuids`, `reference_time_range` — SHALL выполниться **pre-filter** → множество `allowed_chunk_uuids` в scope tenant.
 - Pre-filter строится по цепочке `Document` → `Chunk` (все chunks matching documents); metadata-условия — по promoted properties `metadata_{key}` на `Document` (ключи из `index_keys` при ingest).
-- `document_metadata`: v1 — **exact match** для string-значений (§8.2).
+- `document_metadata`: **exact match** по promoted `metadata_{key}` для **примитивных** значений — `str`, `int`, `float`, `bool` (тот же тип и значение, что записаны при ingest через `index_keys`; §8.2). Вложенные типы (`dict`, `list`) в filter → validation error. Отсутствующий promoted key на document → document не матчит условие.
 - **`reference_time_range`** — фильтр по **`Document.reference_time`** (document anchor при ingest, не event-time на facts):
   - Поле `SearchFilters.reference_time_range: DateRange | None`; `DateRange` — опциональные границы `start`, `end` (timezone-aware `datetime`).
   - Должна быть задана **хотя бы одна** граница; обе `None` → validation error.
@@ -158,6 +158,14 @@ Step 8 расширяет read path до **hybrid baseline**: keyword (FTS) + se
 
 ---
 
+### Metadata pre-filter — numeric metadata
+**Given** D1 (`metadata.version=2`), D2 (`metadata.version=1`); оба с `index_keys=["version"]`; facts/entities в обоих  
+**When** `search(..., filters=SearchFilters(document_metadata={"version": 2}))`  
+**Then** pre-filter → только chunks D1  
+**And** structured hits с provenance только из D2 **отсутствуют**  
+
+---
+
 ### Pre-filter — source_type + source_actor
 **Given** documents: `user_message` от alice, `agent_message` от researcher, оба про одну тему  
 **When** `search(..., filters=SearchFilters(source_type=["user_message"], source_actor="alice"))`  
@@ -229,7 +237,7 @@ Step 8 расширяет read path до **hybrid baseline**: keyword (FTS) + se
 - `center_entity_uuid`, `expand_adjacent_chunks` — без изменения поведения (no-op или stub до Step 14).
 - Step 15: fact event-time (`valid_at` / `invalid_at` / `expired_at`, `reference_time` на `RELATES_TO`, `as_of` / `valid_at_range` в search, event-time invalidation). Document-level `reference_time_range` — **в Step 8**.
 - Chunk-level metadata filters (v1.1, §8.3).
-- `tags` CONTAINS и comparison operators для number/datetime в `document_metadata` (v1.1, §8.2).
+- `tags` CONTAINS; comparison / range operators (`>`, `<`, `>=`, `<=`, between) для `document_metadata` (v1.1, §8.2) — exact match по примитивам уже в Step 8.
 - Regression corpus / P@5 eval (Step 10).
 - Auto-creation B-tree индексов на новые `metadata_{key}` — implementation detail; требование Step 8: pre-filter **работает** для keys, переданных в `index_keys` при ingest.
 

@@ -41,8 +41,8 @@ def empty_graph(monkeypatch):
         del session, tenant_id, normalized
         return None
 
-    async def _no_vector_candidates(session, tenant_id, query_embedding, *, k=3):
-        del session, tenant_id, query_embedding, k
+    async def _no_vector_candidates(session, tenant_id, name, query_embedding, *, k=3):
+        del session, tenant_id, name, query_embedding, k
         return []
 
     async def _no_entity_types(session, tenant_id):

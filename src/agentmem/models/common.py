@@ -1,6 +1,10 @@
 import re
 
 from agentmem.models.errors import AgentMemValidationError
+from datetime import (
+    UTC,
+    datetime,
+)
 
 _INDEX_KEY_RE = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]*$")
 
@@ -48,3 +52,10 @@ def validate_source_actor(
             f"source_actor is required when source_type is {source_type!r}",
             tenant_id=tenant_id,
         )
+
+
+def as_utc(value: datetime) -> datetime:
+    """Return a UTC-aware datetime; naive values are treated as UTC wall time."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)

@@ -1,0 +1,179 @@
+from agentmem.graph.utils import node_to_dict
+from agentmem.models.chunk import Chunk
+from agentmem.models.document import Document
+from agentmem.models.search import (
+    ChunkHit,
+    EntityHit,
+    FactHit,
+)
+from agentmem.search.chunks import (
+    _build_snippet,
+    fts_scores_for_chunks,
+)
+from agentmem.search.citation import format_source_citation
+from agentmem.search.merge import pick_best_provenance_chunk
+from neo4j import AsyncSession
+
+
+async def _entity_provenance_chunk_uuids(
+        session: AsyncSession,
+        *,
+        tenant_id: str,
+        entity_uuid: str,
+) -> list[str]:
+    mention_result = await session.run(
+        """
+        MATCH (c:Chunk {tenant_id: $tenant_id})-[:MENTIONS]->(e:Entity {uuid: $entity_uuid, tenant_id: $tenant_id})
+        RETURN collect(DISTINCT c.uuid) AS chunk_uuids
+        """,
+        entity_uuid=entity_uuid,
+        tenant_id=tenant_id,
+    )
+    mention_record = await mention_result.single()
+    mention_uuids = mention_record["chunk_uuids"] if mention_record else []
+
+    fact_result = await session.run(
+        """
+        MATCH (e:Entity {uuid: $entity_uuid, tenant_id: $tenant_id})
+              -[r:RELATES_TO {tenant_id: $tenant_id}]-(:Entity)
+        RETURN r.source_chunk_uuids AS source_chunk_uuids
+        """,
+        entity_uuid=entity_uuid,
+        tenant_id=tenant_id,
+    )
+    fact_records = await fact_result.data()
+    fact_uuids: list[str] = []
+    for record in fact_records:
+        fact_uuids.extend(record.get("source_chunk_uuids") or [])
+
+    combined: list[str] = []
+    seen: set[str] = set()
+    for chunk_uuid in mention_uuids + fact_uuids:
+        if chunk_uuid and chunk_uuid not in seen:
+            seen.add(chunk_uuid)
+            combined.append(chunk_uuid)
+    return combined
+
+
+async def _load_chunk_hit(
+        session: AsyncSession,
+        *,
+        tenant_id: str,
+        chunk_uuid: str,
+        query: str,
+        snippet_max_chars: int,
+        score: float,
+        matched_via: list[str],
+) -> ChunkHit | None:
+    result = await session.run(
+        """
+        MATCH (c:Chunk {uuid: $chunk_uuid, tenant_id: $tenant_id})
+        MATCH (d:Document {uuid: c.document_uuid, tenant_id: $tenant_id})
+        RETURN c, d
+        """,
+        chunk_uuid=chunk_uuid,
+        tenant_id=tenant_id,
+    )
+    record = await result.single()
+    if record is None:
+        return None
+    chunk = Chunk.model_validate(node_to_dict(record["c"]))
+    document = Document.model_validate(node_to_dict(record["d"]))
+    content = chunk.content
+    snippet = _build_snippet(content, query, snippet_max_chars)
+    return ChunkHit(
+        chunk_uuid=chunk.uuid,
+        content=content if snippet_max_chars == 0 or snippet is None else content,
+        snippet=snippet,
+        score=score,
+        matched_via=matched_via,
+        citation=format_source_citation(document, chunk),
+    )
+
+
+async def materialize_entity_hits(
+        session: AsyncSession,
+        *,
+        tenant_id: str,
+        query: str,
+        entity_hits: list[EntityHit],
+        snippet_max_chars: int,
+) -> list[ChunkHit]:
+    materialized: list[ChunkHit] = []
+    for hit in entity_hits:
+        provenance = await _entity_provenance_chunk_uuids(
+            session,
+            tenant_id=tenant_id,
+            entity_uuid=hit.entity.uuid,
+        )
+        if not provenance:
+            continue
+        fts_scores = await fts_scores_for_chunks(
+            session,
+            tenant_id=tenant_id,
+            query=query,
+            chunk_uuids=provenance,
+        )
+        best_uuid = pick_best_provenance_chunk(fts_scores, provenance)
+        matched_via = list(dict.fromkeys(hit.matched_via + ["entity_provenance"]))
+        chunk_hit = await _load_chunk_hit(
+            session,
+            tenant_id=tenant_id,
+            chunk_uuid=best_uuid,
+            query=query,
+            snippet_max_chars=snippet_max_chars,
+            score=hit.score,
+            matched_via=matched_via,
+        )
+        if chunk_hit is not None:
+            materialized.append(chunk_hit)
+    return materialized
+
+
+async def materialize_fact_hits(
+        session: AsyncSession,
+        *,
+        tenant_id: str,
+        query: str,
+        fact_hits: list[FactHit],
+        snippet_max_chars: int,
+) -> list[ChunkHit]:
+    materialized: list[ChunkHit] = []
+    for hit in fact_hits:
+        provenance = hit.source.chunk_uuid
+        source_chunks: list[str] = []
+        fact_result = await session.run(
+            """
+            MATCH ()-[r:RELATES_TO {uuid: $fact_uuid, tenant_id: $tenant_id}]->()
+            RETURN r.source_chunk_uuids AS source_chunk_uuids
+            """,
+            fact_uuid=hit.fact_uuid,
+            tenant_id=tenant_id,
+        )
+        record = await fact_result.single()
+        if record is not None:
+            source_chunks = record["source_chunk_uuids"] or []
+        if not source_chunks and provenance:
+            source_chunks = [provenance]
+        if not source_chunks:
+            continue
+        fts_scores = await fts_scores_for_chunks(
+            session,
+            tenant_id=tenant_id,
+            query=query,
+            chunk_uuids=source_chunks,
+        )
+        best_uuid = pick_best_provenance_chunk(fts_scores, source_chunks)
+        matched_via = list(dict.fromkeys(hit.matched_via + ["fact_provenance"]))
+        chunk_hit = await _load_chunk_hit(
+            session,
+            tenant_id=tenant_id,
+            chunk_uuid=best_uuid,
+            query=query,
+            snippet_max_chars=snippet_max_chars,
+            score=hit.score,
+            matched_via=matched_via,
+        )
+        if chunk_hit is not None:
+            materialized.append(chunk_hit)
+    return materialized

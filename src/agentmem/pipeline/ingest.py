@@ -12,7 +12,10 @@ from agentmem.graph.ingest_persist import (
     IngestPersistPlan,
     persist_ingest_plan,
 )
-from agentmem.models.common import validate_index_keys
+from agentmem.models.common import (
+    as_utc,
+    validate_index_keys,
+)
 from agentmem.models.enums import (
     ContentType,
     SourceType,
@@ -103,7 +106,7 @@ async def run_add_document(
                 tenant_id=tenant_id,
             )
 
-        ref_time = reference_time or datetime.now(tz=UTC)
+        ref_time = as_utc(reference_time) if reference_time is not None else datetime.now(tz=UTC)
         doc_metadata = metadata or {}
         promoted = _build_promoted_metadata(doc_metadata, index_keys or [])
 
