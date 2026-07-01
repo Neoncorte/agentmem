@@ -8,6 +8,16 @@ from agentmem.models.errors import AgentMemValidationError
 
 _WHITESPACE_RE = re.compile(r"[^\S\n]+")
 _TRAILING_SPACE_RE = re.compile(r"[ \t]+$", re.MULTILINE)
+_LINKED_IMAGE_RE = re.compile(r"\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)")
+_IMAGE_RE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
+_HAS_IMAGE_RE = re.compile(
+    r"(?:\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)|!\[[^\]]*\]\([^)]*\))",
+)
+
+
+def _strip_markdown_images(text: str) -> str:
+    without_linked = _LINKED_IMAGE_RE.sub("", text)
+    return _IMAGE_RE.sub("", without_linked)
 
 
 def normalize_markdown(text: str) -> str:
@@ -15,8 +25,12 @@ def normalize_markdown(text: str) -> str:
     normalized = normalized.replace("\r\n", "\n").replace("\r", "\n")
     lines: list[str] = []
     for line in normalized.split("\n"):
-        collapsed = _WHITESPACE_RE.sub(" ", line)
-        lines.append(_TRAILING_SPACE_RE.sub("", collapsed))
+        without_images = _strip_markdown_images(line)
+        collapsed = _WHITESPACE_RE.sub(" ", without_images)
+        trimmed = _TRAILING_SPACE_RE.sub("", collapsed)
+        if not trimmed and _HAS_IMAGE_RE.search(line):
+            continue
+        lines.append(trimmed)
     return "\n".join(lines)
 
 
