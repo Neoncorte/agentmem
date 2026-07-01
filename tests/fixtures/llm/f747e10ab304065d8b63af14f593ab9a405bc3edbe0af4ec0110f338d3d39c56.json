@@ -1,0 +1,18 @@
+{
+  "response": {
+    "facts": [
+      {
+        "action": "insert",
+        "fact": "The Acme Corp Annual Report contains a section on North America Operations.",
+        "id": null,
+        "predicate": "CONTAINS_SECTION"
+      },
+      {
+        "action": "insert",
+        "fact": "Acme Corp operates across multiple regions and product lines in North America.",
+        "id": null,
+        "predicate": "OPERATES_IN"
+      }
+    ]
+  }
+}

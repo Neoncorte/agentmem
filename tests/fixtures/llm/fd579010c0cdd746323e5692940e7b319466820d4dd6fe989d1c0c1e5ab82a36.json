@@ -1,0 +1,30 @@
+{
+  "response": {
+    "facts": [
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio is a proud member of NVIDIA Inception.",
+        "id": null,
+        "predicate": "MEMBER_OF"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio is a proud member of Nebius for Startups.",
+        "id": null,
+        "predicate": "MEMBER_OF"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio is the author of the publication AI-driven Taq Polymerase Rational Design (July 2024).",
+        "id": null,
+        "predicate": "AUTHORED"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio is the author of the publication Knot Diagrams Deep Learning Classification (October 2022).",
+        "id": null,
+        "predicate": "AUTHORED"
+      }
+    ]
+  }
+}

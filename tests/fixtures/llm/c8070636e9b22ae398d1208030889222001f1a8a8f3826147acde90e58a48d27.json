@@ -1,0 +1,18 @@
+{
+  "response": {
+    "facts": [
+      {
+        "fact": "Lignum Inc. operates in South Korea.",
+        "id": null,
+        "source": "Lignum Inc.",
+        "target": "South Korea"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park leads Lignum Inc.",
+        "id": null,
+        "source": "Dr. Oh-Jin Park",
+        "target": "Lignum Inc."
+      }
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "response": {
+    "facts": [
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio is a proud member of NVIDIA Inception.",
+        "id": null,
+        "predicate": "MEMBER_OF"
+      }
+    ]
+  }
+}

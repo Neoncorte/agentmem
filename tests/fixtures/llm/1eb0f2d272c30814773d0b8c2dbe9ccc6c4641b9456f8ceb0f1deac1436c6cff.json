@@ -1,0 +1,24 @@
+{
+  "response": {
+    "facts": [
+      {
+        "action": "insert",
+        "fact": "The Acme Corp Annual Report covers Customer Success.",
+        "id": null,
+        "predicate": "COVERS"
+      },
+      {
+        "action": "insert",
+        "fact": "Acme Corp operates across multiple regions and product lines in Customer Success.",
+        "id": null,
+        "predicate": "OPERATES_IN"
+      },
+      {
+        "action": "insert",
+        "fact": "Customer Success is a section of the Acme Corp Annual Report.",
+        "id": null,
+        "predicate": "PART_OF"
+      }
+    ]
+  }
+}

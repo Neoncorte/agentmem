@@ -19,6 +19,7 @@ from agentmem.pipeline.normalize import compute_fact_hash
 from agentmem.pipeline.prompts.fact_classify import build_fact_classify_messages
 from agentmem.pipeline.short_id import build_fact_classify_id_mapper
 from agentmem.pipeline.target_fact_set import build_chunk_target_fact_set
+from agentmem.pipeline.validate import endpoints_in_same_group
 from agentmem.pipeline.validate_fact_classify import (
     remap_classify_llm_ids,
     validate_fact_classify_batch,
@@ -65,8 +66,12 @@ async def _vector_fact_candidates(
     filtered = [
         _fact_hit_to_classify_candidate(hit)
         for hit in hits
-        if hit.source_entity.uuid == source_uuid
-           and hit.target_entity.uuid == target_uuid
+        if endpoints_in_same_group(
+            hit.source_entity.uuid,
+            hit.target_entity.uuid,
+            source_uuid,
+            target_uuid,
+        )
     ]
     return filtered[:k]
 
@@ -94,6 +99,14 @@ async def retrieve_candidates_for_changes(
             change.target_uuid,
             fact_hash,
         )
+        if exact_match is None and change.source_uuid != change.target_uuid:
+            exact_match = await graph_facts.find_fact_by_hash_in_group(
+                session,
+                tenant_id,
+                change.target_uuid,
+                change.source_uuid,
+                fact_hash,
+            )
         if exact_match is not None:
             candidates_by_change[index] = [_fact_to_classify_candidate(exact_match)]
         else:
@@ -142,6 +155,8 @@ def _build_known_hashes_in_group(
     ) -> None:
         fact_hash = compute_fact_hash(fact_text)
         known[(source_uuid, target_uuid, fact_hash)] = fact_uuid
+        if source_uuid != target_uuid:
+            known[(target_uuid, source_uuid, fact_hash)] = fact_uuid
 
     for fact in prev_chunk_facts:
         _register(fact.source_uuid, fact.target_uuid, fact.fact, fact.uuid)

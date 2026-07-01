@@ -11,12 +11,12 @@ from agentmem.pipeline.short_id import CarryOverIdMapper
 _CLASSIFY_RULES = """
 CLASSIFY RULES:
 1. For each fact change, decide insert | update | unchanged against the candidate list.
-2. insert: no matching existing fact in the (source, target) group; id MUST be null.
+2. insert: no matching existing fact for the same endpoint pair (order may differ); id MUST be null.
 3. update: merge with an existing fact (graph candidate or carry-over match); set id to that fact's id.
 4. unchanged: duplicate of an existing fact; set id; keep fact text and predicate from the matched fact.
 5. predicate: assign a SCREAMING_SNAKE_CASE label; prefer reuse from tenant vocabulary when semantically equivalent.
 6. Do not invent facts beyond the change items provided.
-7. Endpoints (source_uuid, target_uuid) are fixed from extraction; do not change them.
+7. Endpoints on the change item are fixed from extraction; candidates may list inverted source/target for the same entity pair — merge only when the semantic relationship is the same (including symmetric relations), otherwise insert.
 """
 
 _OUTPUT_DISCIPLINE = """

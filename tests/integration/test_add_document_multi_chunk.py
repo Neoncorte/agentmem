@@ -18,10 +18,11 @@ from tests.helpers import (
 
 # Integration UUID sequence (tenant_id fixture consumes the first uuid4).
 _CHUNK0_UUID = "00000003-0000-4000-8000-000000000003"
-_CHUNK1_UUID = "00000006-0000-4000-8000-000000000006"
+_CHUNK1_UUID = "0000000a-0000-4000-8000-00000000000a"
+_CHUNK3_UUID = "0000000c-0000-4000-8000-00000000000c"
 _ACME_ENTITY_UUID = "00000004-0000-4000-8000-000000000004"
-_CHUNK0_FACT_UUID = "00000005-0000-4000-8000-000000000005"
-_CHUNK1_FACT_UUID = "00000007-0000-4000-8000-000000000007"
+_CHUNK0_FACT_UUID = "00000007-0000-4000-8000-000000000007"
+_CHUNK3_FACT_UUID = "0000000e-0000-4000-8000-00000000000e"
 
 
 @pytest.mark.integration
@@ -95,15 +96,17 @@ async def test_add_document_multi_chunk_carry_through_persist(knowledge_base, te
 
     chunk0 = next(chunk for chunk in chunks if chunk.index == 0)
     chunk1 = next(chunk for chunk in chunks if chunk.index == 1)
+    chunk3 = next(chunk for chunk in chunks if chunk.index == 3)
     assert chunk0.uuid == _CHUNK0_UUID
     assert chunk1.uuid == _CHUNK1_UUID
+    assert chunk3.uuid == _CHUNK3_UUID
 
     chunk0_fact = await knowledge_base.get_fact(tenant_id, _CHUNK0_FACT_UUID)
     assert chunk0_fact.source_chunk_uuids == [chunk0.uuid]
 
-    chunk1_fact = await knowledge_base.get_fact(tenant_id, _CHUNK1_FACT_UUID)
-    assert chunk1_fact.source_chunk_uuids == [chunk1.uuid]
-    assert chunk0.uuid not in chunk1_fact.source_chunk_uuids
+    chunk3_fact = await knowledge_base.get_fact(tenant_id, _CHUNK3_FACT_UUID)
+    assert chunk3_fact.source_chunk_uuids == [chunk3.uuid]
+    assert chunk0.uuid not in chunk3_fact.source_chunk_uuids
 
 
 @pytest.mark.integration

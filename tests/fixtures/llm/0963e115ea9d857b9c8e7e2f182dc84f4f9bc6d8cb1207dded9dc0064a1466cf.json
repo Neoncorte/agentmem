@@ -1,0 +1,11 @@
+{
+  "response": {
+    "entities": [
+      {
+        "id": null,
+        "name": "European Expansion",
+        "summary": "A section or domain of Acme Corp's operations related to expansion across multiple regions and product lines."
+      }
+    ]
+  }
+}

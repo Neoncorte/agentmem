@@ -1,0 +1,84 @@
+{
+  "response": {
+    "facts": [
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. is a biomaterials company.",
+        "id": null,
+        "predicate": "BUSINESS_TYPE"
+      },
+      {
+        "action": "insert",
+        "fact": "SSEIF\u00ae Biofiller technology involves chemical and physical processing of lignin for automotive plastics.",
+        "id": null,
+        "predicate": "TECHNOLOGY_INVOLVES_PROCESS"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park has expertise in biocatalysis.",
+        "id": null,
+        "predicate": "HAS_EXPERTISE_IN"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park's biocatalysis expertise is not applied at Lignum Inc.",
+        "id": null,
+        "predicate": "EXPERTISE_NOT_APPLIED_AT"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. is capital-constrained.",
+        "id": null,
+        "predicate": "IS_CAPITAL_CONSTRAINED"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. has raised approximately $500K.",
+        "id": null,
+        "predicate": "HAS_RAISED_FUNDS"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. is building a demo plant.",
+        "id": null,
+        "predicate": "IS_BUILDING_PLANT"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. has no evidence of discretionary R&D budget for external ML/AI partnerships.",
+        "id": null,
+        "predicate": "LACKS_DISCRETIONARY_RD_BUDGET"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc.'s wet-lab infrastructure is materials-focused and not suited for protein validation.",
+        "id": null,
+        "predicate": "INFRASTRUCTURE_FOCUS"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park operates 3PLINK International.",
+        "id": null,
+        "predicate": "OPERATES"
+      },
+      {
+        "action": "insert",
+        "fact": "3PLINK International is a consulting platform for science-based businesses.",
+        "id": null,
+        "predicate": "PLATFORM_TYPE"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park maintains academic collaborations with the ExpandFibre ecosystem.",
+        "id": null,
+        "predicate": "MAINTAINS_COLLABORATIONS_WITH"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park could broker introductions for Neoncorte's technology.",
+        "id": null,
+        "predicate": "COULD_BROKER_INTRODUCTIONS_FOR"
+      }
+    ]
+  }
+}

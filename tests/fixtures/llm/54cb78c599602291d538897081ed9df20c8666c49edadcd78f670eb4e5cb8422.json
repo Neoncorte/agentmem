@@ -1,0 +1,24 @@
+{
+  "response": {
+    "facts": [
+      {
+        "fact": "The Acme Corp Annual Report covers North America Operations.",
+        "id": null,
+        "source": "00000005",
+        "target": "00000006"
+      },
+      {
+        "fact": "Acme Corp operates across multiple regions and product lines in North America Operations.",
+        "id": null,
+        "source": "00000004",
+        "target": "00000006"
+      },
+      {
+        "fact": "North America Operations is a section of the Acme Corp Annual Report.",
+        "id": null,
+        "source": "00000006",
+        "target": "00000005"
+      }
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "response": {
+    "facts": [
+      {
+        "action": "insert",
+        "fact": "North America Operations is a section of the Acme Corp Annual Report.",
+        "id": null,
+        "predicate": "IS_SECTION_OF"
+      },
+      {
+        "action": "insert",
+        "fact": "Acme Corp Annual Report covers Acme Corp's operations.",
+        "id": null,
+        "predicate": "COVERS_OPERATIONS"
+      },
+      {
+        "action": "insert",
+        "fact": "North America Operations covers Acme Corp's operations across multiple regions and product lines.",
+        "id": null,
+        "predicate": "COVERS_OPERATIONS"
+      }
+    ]
+  }
+}

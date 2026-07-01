@@ -10,7 +10,10 @@ from agentmem.models.extraction import (
 )
 from agentmem.pipeline.normalize import compute_fact_hash
 from agentmem.pipeline.short_id import CarryOverIdMapper
-from agentmem.pipeline.validate import is_screaming_snake_case
+from agentmem.pipeline.validate import (
+    endpoints_in_same_group,
+    is_screaming_snake_case,
+)
 from dataclasses import dataclass
 
 _VALID_ACTIONS = frozenset({"insert", "update", "unchanged"})
@@ -110,19 +113,25 @@ def validate_fact_classify_batch(
                 continue
             fact_hash = compute_fact_hash(fact_text)
             duplicate_key = (change.source_uuid, change.target_uuid, fact_hash)
-            if duplicate_key in known_hashes_in_group:
+            inverted_key = (change.target_uuid, change.source_uuid, fact_hash)
+            if (
+                    duplicate_key in known_hashes_in_group
+                    or inverted_key in known_hashes_in_group
+            ):
                 warnings.append(
                     f"Fact {display_fact!r} rejected: duplicate fact hash in "
                     f"({change.source_uuid!r}, {change.target_uuid!r}) group",
                 )
                 continue
-            if duplicate_key in seen_hashes:
+            if duplicate_key in seen_hashes or inverted_key in seen_hashes:
                 warnings.append(
                     f"Fact {display_fact!r} rejected: duplicate insert in batch for "
                     f"({change.source_uuid!r}, {change.target_uuid!r}) group",
                 )
                 continue
             seen_hashes.add(duplicate_key)
+            if change.source_uuid != change.target_uuid:
+                seen_hashes.add(inverted_key)
             classified.append(
                 ClassifiedFactChange(
                     action="insert",
@@ -148,10 +157,12 @@ def validate_fact_classify_batch(
             )
             continue
 
-        if (
+        if not endpoints_in_same_group(
                 matched.source_uuid,
                 matched.target_uuid,
-        ) != (change.source_uuid, change.target_uuid):
+                change.source_uuid,
+                change.target_uuid,
+        ):
             warnings.append(
                 f"Fact {display_fact!r} rejected: id {item.llm_id!r} "
                 f"does not match change endpoints",

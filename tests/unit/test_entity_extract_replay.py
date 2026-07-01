@@ -72,15 +72,17 @@ async def test_extract_neoncorte_about_markdown_replay(replay_llm):
 
 
 @pytest.mark.replay
-async def test_extract_carry_over_unchanged_returns_empty(replay_llm):
+async def test_extract_multi_chunk_new_entity_european_expansion(replay_llm):
     chunk_text = await _multi_section_chunk(replay_llm, 1)
     result = await extract_entities_from_chunk(
         llm_client=replay_llm,
         chunk_text=chunk_text,
         prev_chunk_entities=_MULTI_SECTION_CARRY_OVER,
     )
-    assert result.changes == []
-    assert result.warnings == []
+    assert len(result.changes) == 1
+    assert result.changes[0].name == "European Expansion"
+    assert result.changes[0].uuid is None
+    assert not result.warnings
 
 
 @pytest.mark.replay

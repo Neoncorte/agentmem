@@ -229,29 +229,95 @@ async def persist_ingest_plan(tx: AsyncTransaction, plan: IngestPersistPlan) -> 
                 },
             )
         elif fact.action == "update":
-            await tx.run(
+            endpoint_result = await tx.run(
                 """
-                MATCH ()-[r:RELATES_TO {uuid: $fact_uuid, tenant_id: $tenant_id}]->()
-                SET r.fact = $fact,
-                    r.predicate = $predicate,
-                    r.fact_hash = $fact_hash,
-                    r.fact_embedding = coalesce($fact_embedding, r.fact_embedding),
-                    r.source_chunk_uuids = CASE
-                        WHEN $chunk_uuid IN r.source_chunk_uuids
-                        THEN r.source_chunk_uuids
-                        ELSE r.source_chunk_uuids + [$chunk_uuid]
-                    END
+                MATCH (a:Entity {tenant_id: $tenant_id})
+                      -[r:RELATES_TO {uuid: $fact_uuid, tenant_id: $tenant_id}]
+                      ->(b:Entity {tenant_id: $tenant_id})
+                RETURN a.uuid AS source_uuid,
+                       b.uuid AS target_uuid,
+                       r.created_at AS created_at,
+                       r.fact_embedding AS fact_embedding,
+                       r.source_chunk_uuids AS source_chunk_uuids
                 """,
                 {
                     "fact_uuid": fact.fact_uuid,
                     "tenant_id": plan.tenant_id,
-                    "fact": fact.fact,
-                    "predicate": fact.predicate,
-                    "fact_hash": fact.fact_hash,
-                    "fact_embedding": fact.fact_embedding,
-                    "chunk_uuid": plan.chunk_uuid,
                 },
             )
+            endpoint_record = await endpoint_result.single()
+            rewire_endpoints = (
+                    endpoint_record is not None
+                    and (
+                            endpoint_record["source_uuid"] != fact.source_entity_uuid
+                            or endpoint_record["target_uuid"] != fact.target_entity_uuid
+                    )
+            )
+            if rewire_endpoints:
+                await tx.run(
+                    """
+                    MATCH (old_a:Entity {tenant_id: $tenant_id})
+                          -[r:RELATES_TO {uuid: $fact_uuid, tenant_id: $tenant_id}]
+                          ->(old_b:Entity {tenant_id: $tenant_id})
+                    WITH r,
+                         r.created_at AS created_at,
+                         r.fact_embedding AS old_embedding,
+                         r.source_chunk_uuids AS old_chunks
+                    DELETE r
+                    WITH created_at, old_embedding, old_chunks
+                    MATCH (new_a:Entity {uuid: $source_uuid, tenant_id: $tenant_id})
+                    MATCH (new_b:Entity {uuid: $target_uuid, tenant_id: $tenant_id})
+                    CREATE (new_a)-[r2:RELATES_TO {
+                        uuid: $fact_uuid,
+                        tenant_id: $tenant_id,
+                        predicate: $predicate,
+                        fact: $fact,
+                        source_chunk_uuids: CASE
+                            WHEN $chunk_uuid IN old_chunks
+                            THEN old_chunks
+                            ELSE old_chunks + [$chunk_uuid]
+                        END,
+                        fact_embedding: coalesce($fact_embedding, old_embedding),
+                        fact_hash: $fact_hash,
+                        created_at: created_at
+                    }]->(new_b)
+                    """,
+                    {
+                        "source_uuid": fact.source_entity_uuid,
+                        "target_uuid": fact.target_entity_uuid,
+                        "tenant_id": plan.tenant_id,
+                        "fact_uuid": fact.fact_uuid,
+                        "predicate": fact.predicate,
+                        "fact": fact.fact,
+                        "chunk_uuid": plan.chunk_uuid,
+                        "fact_embedding": fact.fact_embedding,
+                        "fact_hash": fact.fact_hash,
+                    },
+                )
+            else:
+                await tx.run(
+                    """
+                    MATCH ()-[r:RELATES_TO {uuid: $fact_uuid, tenant_id: $tenant_id}]->()
+                    SET r.fact = $fact,
+                        r.predicate = $predicate,
+                        r.fact_hash = $fact_hash,
+                        r.fact_embedding = coalesce($fact_embedding, r.fact_embedding),
+                        r.source_chunk_uuids = CASE
+                            WHEN $chunk_uuid IN r.source_chunk_uuids
+                            THEN r.source_chunk_uuids
+                            ELSE r.source_chunk_uuids + [$chunk_uuid]
+                        END
+                    """,
+                    {
+                        "fact_uuid": fact.fact_uuid,
+                        "tenant_id": plan.tenant_id,
+                        "fact": fact.fact,
+                        "predicate": fact.predicate,
+                        "fact_hash": fact.fact_hash,
+                        "fact_embedding": fact.fact_embedding,
+                        "chunk_uuid": plan.chunk_uuid,
+                    },
+                )
         elif fact.action == "merge":
             await tx.run(
                 """

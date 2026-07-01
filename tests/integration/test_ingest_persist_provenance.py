@@ -197,3 +197,95 @@ async def test_persist_fact_merge_unions_source_chunk_provenance(
     assert chunk1.uuid in fetched.source_chunk_uuids
     assert chunk2_uuid in fetched.source_chunk_uuids
     assert len(fetched.source_chunk_uuids) == 2
+
+
+@pytest.mark.integration
+async def test_persist_fact_update_rewires_inverted_endpoints(
+        knowledge_base,
+        tenant_id,
+        neo4j_driver,
+):
+    doc1 = await knowledge_base.create_document(
+        tenant_id,
+        DocumentCreate(content_hash="hash-rewire-doc1"),
+    )
+    chunk1 = await knowledge_base.create_chunk(
+        tenant_id,
+        ChunkCreate(
+            document_uuid=doc1.uuid,
+            index=0,
+            chunk_total=1,
+            content="Partner support details.",
+        ),
+    )
+    company = await knowledge_base.create_entity(
+        tenant_id,
+        EntityCreate(canonical_name="Neoncorte Bio"),
+    )
+    partner = await knowledge_base.create_entity(
+        tenant_id,
+        EntityCreate(canonical_name="NVIDIA Inception"),
+    )
+    fact_text = "NVIDIA Inception provides GPU ecosystem support to Neoncorte Bio."
+    existing = await knowledge_base.create_fact(
+        tenant_id,
+        FactCreate(
+            source_entity_uuid=company.uuid,
+            target_entity_uuid=partner.uuid,
+            predicate="PROVIDES",
+            fact=fact_text,
+            fact_hash=compute_fact_hash(fact_text),
+            source_chunk_uuids=[chunk1.uuid],
+        ),
+    )
+
+    doc2 = await knowledge_base.create_document(
+        tenant_id,
+        DocumentCreate(content_hash="hash-rewire-doc2"),
+    )
+    chunk2_uuid = "0000000c-0000-4000-8000-00000000000c"
+    corrected_text = "NVIDIA Inception provides GPU ecosystem support to Neoncorte Bio."
+    plan = IngestPersistPlan(
+        tenant_id=tenant_id,
+        document_uuid=doc2.uuid,
+        title="Doc 2",
+        content_type=ContentType.MARKDOWN,
+        source_type=SourceType.FILE,
+        source_actor=None,
+        content_hash="hash-rewire-doc2-chunk",
+        reference_time=REFERENCE_TIME,
+        metadata={},
+        promoted_metadata={},
+        chunk_uuid=chunk2_uuid,
+        chunk_content=corrected_text,
+        chunk_index=0,
+        chunk_total=1,
+        create_document=False,
+        prev_chunk_uuid=None,
+        entities=[],
+        facts=[
+            FactWrite(
+                action="update",
+                fact_uuid=existing.uuid,
+                source_entity_uuid=partner.uuid,
+                target_entity_uuid=company.uuid,
+                predicate="PROVIDES",
+                fact=corrected_text,
+                fact_hash=compute_fact_hash(corrected_text),
+                fact_embedding=None,
+            ),
+        ],
+        mention_entity_uuids=[],
+    )
+
+    async def _persist(tx):
+        await persist_ingest_plan(tx, plan)
+
+    async with neo4j_driver.session() as session:
+        await session.execute_write(_persist)
+
+    fetched = await knowledge_base.get_fact(tenant_id, existing.uuid)
+    assert fetched.source_entity_uuid == partner.uuid
+    assert fetched.target_entity_uuid == company.uuid
+    assert chunk1.uuid in fetched.source_chunk_uuids
+    assert chunk2_uuid in fetched.source_chunk_uuids

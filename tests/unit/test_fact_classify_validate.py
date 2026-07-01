@@ -303,6 +303,100 @@ def test_rejects_duplicate_insert_in_group():
     assert any("duplicate fact hash" in warning for warning in warnings)
 
 
+def test_accepts_update_with_inverted_endpoints():
+    fact_uuid = "00000001-0000-4000-8000-000000000001"
+    candidate = FactClassifyCandidate(
+        uuid=fact_uuid,
+        fact="NVIDIA Inception provides GPU ecosystem support to Neoncorte Bio.",
+        predicate="PROVIDES",
+        source_uuid=_ACME.uuid,
+        target_uuid=_ALICE.uuid,
+    )
+    change = FactExtractChange(
+        fact="NVIDIA Inception provides GPU ecosystem support to Neoncorte Bio.",
+        source_uuid=_ALICE.uuid,
+        target_uuid=_ACME.uuid,
+    )
+    classified, warnings = _validate(
+        [
+            FactClassifyLLMItem(
+                action="update",
+                id="00000001",
+                fact="NVIDIA Inception provides GPU ecosystem support to Neoncorte Bio.",
+                predicate="PROVIDES",
+            ),
+        ],
+        changes=[change],
+        candidates=[candidate],
+    )
+    assert not warnings
+    assert len(classified) == 1
+    assert classified[0].uuid == fact_uuid
+    assert classified[0].source_uuid == _ALICE.uuid
+    assert classified[0].target_uuid == _ACME.uuid
+
+
+def test_accepts_unchanged_with_inverted_endpoints():
+    fact_uuid = "00000001-0000-4000-8000-000000000001"
+    candidate = FactClassifyCandidate(
+        uuid=fact_uuid,
+        fact="Vasya and Petya are friends.",
+        predicate="FRIENDS_WITH",
+        source_uuid=_BOB.uuid,
+        target_uuid=_ALICE.uuid,
+    )
+    change = FactExtractChange(
+        fact="Vasya and Petya are friends.",
+        source_uuid=_ALICE.uuid,
+        target_uuid=_BOB.uuid,
+    )
+    classified, warnings = _validate(
+        [
+            FactClassifyLLMItem(
+                action="unchanged",
+                id="00000001",
+                fact="Vasya and Petya are friends.",
+                predicate="FRIENDS_WITH",
+            ),
+        ],
+        changes=[change],
+        candidates=[candidate],
+        target_entities=[_ALICE, _ACME, _BOB],
+    )
+    assert not warnings
+    assert len(classified) == 1
+    assert classified[0].action == "unchanged"
+
+
+def test_rejects_duplicate_insert_in_inverted_group():
+    change = FactExtractChange(
+        fact="Vasya and Petya are friends.",
+        source_uuid=_ALICE.uuid,
+        target_uuid=_BOB.uuid,
+    )
+    fact_hash = compute_fact_hash("Vasya and Petya are friends.")
+    known_hashes = {
+        (_BOB.uuid, _ALICE.uuid, fact_hash): (
+            "00000001-0000-4000-8000-000000000001"
+        ),
+    }
+    classified, warnings = _validate(
+        [
+            FactClassifyLLMItem(
+                action="insert",
+                id=None,
+                fact="Vasya and Petya are friends.",
+                predicate="FRIENDS_WITH",
+            ),
+        ],
+        changes=[change],
+        known_hashes=known_hashes,
+        target_entities=[_ALICE, _BOB],
+    )
+    assert not classified
+    assert any("duplicate fact hash" in warning for warning in warnings)
+
+
 def test_rejects_cross_group_id_for_update():
     other_group_fact = FactClassifyCandidate(
         uuid="00000002-0000-4000-8000-000000000002",

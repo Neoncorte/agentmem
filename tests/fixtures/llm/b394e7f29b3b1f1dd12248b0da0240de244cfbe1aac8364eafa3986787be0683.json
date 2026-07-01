@@ -1,0 +1,36 @@
+{
+  "response": {
+    "facts": [
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. is a biomaterials company.",
+        "id": null,
+        "predicate": "COMPANY_INDUSTRY"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. develops SSEIF\u00ae Biofiller technology.",
+        "id": null,
+        "predicate": "DEVELOPS"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park has expertise in biocatalysis.",
+        "id": null,
+        "predicate": "HAS_EXPERTISE"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park operates 3PLINK International.",
+        "id": null,
+        "predicate": "OPERATES"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park is part of the ExpandFibre ecosystem.",
+        "id": null,
+        "predicate": "MEMBER_OF"
+      }
+    ]
+  }
+}

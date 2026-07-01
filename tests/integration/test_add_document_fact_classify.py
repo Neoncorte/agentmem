@@ -173,3 +173,62 @@ async def test_fact_classify_candidate_retrieval_vector_match(
     assert len(candidates) == 1
     assert len(candidates[0]) == 1
     assert candidates[0][0].uuid == existing.uuid
+
+
+@pytest.mark.integration
+async def test_fact_classify_candidate_retrieval_inverted_exact_match(
+        knowledge_base,
+        tenant_id,
+        replay_embedder,
+        neo4j_driver,
+):
+    doc = await knowledge_base.create_document(
+        tenant_id,
+        DocumentCreate(content_hash="hash-fact-classify-inverted-exact"),
+    )
+    chunk = await knowledge_base.create_chunk(
+        tenant_id,
+        ChunkCreate(
+            document_uuid=doc.uuid,
+            index=0,
+            chunk_total=1,
+            content="Vasya and Petya are friends.",
+        ),
+    )
+    vasya = await knowledge_base.create_entity(
+        tenant_id,
+        EntityCreate(canonical_name="Vasya"),
+    )
+    petya = await knowledge_base.create_entity(
+        tenant_id,
+        EntityCreate(canonical_name="Petya"),
+    )
+    fact_text = "Vasya and Petya are friends."
+    existing = await knowledge_base.create_fact(
+        tenant_id,
+        FactCreate(
+            source_entity_uuid=petya.uuid,
+            target_entity_uuid=vasya.uuid,
+            predicate="FRIENDS_WITH",
+            fact=fact_text,
+            fact_hash=compute_fact_hash(fact_text),
+            source_chunk_uuids=[chunk.uuid],
+        ),
+    )
+    change = FactExtractChange(
+        fact=fact_text,
+        source_uuid=vasya.uuid,
+        target_uuid=petya.uuid,
+    )
+
+    async with neo4j_driver.session() as session:
+        candidates = await retrieve_candidates_for_changes(
+            session,
+            replay_embedder,
+            tenant_id,
+            [change],
+        )
+
+    assert len(candidates) == 1
+    assert len(candidates[0]) == 1
+    assert candidates[0][0].uuid == existing.uuid

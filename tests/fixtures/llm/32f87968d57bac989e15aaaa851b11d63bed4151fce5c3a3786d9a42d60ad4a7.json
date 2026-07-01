@@ -1,0 +1,24 @@
+{
+  "response": {
+    "facts": [
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. is a biomaterials company.",
+        "id": null,
+        "predicate": "IS_A"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. develops SSEIF\u00ae Biofiller technology.",
+        "id": null,
+        "predicate": "DEVELOPS"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park has expertise in biocatalysis.",
+        "id": null,
+        "predicate": "HAS_EXPERTISE_IN"
+      }
+    ]
+  }
+}

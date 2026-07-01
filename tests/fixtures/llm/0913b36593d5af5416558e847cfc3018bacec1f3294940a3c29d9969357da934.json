@@ -1,0 +1,12 @@
+{
+  "response": {
+    "facts": [
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. is located in Daejeon, South Korea.",
+        "id": null,
+        "predicate": "LOCATED_IN"
+      }
+    ]
+  }
+}
