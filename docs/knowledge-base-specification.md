@@ -190,7 +190,7 @@ Merge/dedup/extraction должны работать на моделях уро�
 | **NEXT_EPISODE chain** | Связность эпизодов в saga | `HAS_CHUNK` + `NEXT_CHUNK` для упорядоченных фрагментов документа (§4.2) |
 | **EntityEdge с natural language fact** | Ребро хранит `fact` + embedding | Сохранить; добавить `fact_hash`, `predicate` |
 | **Hybrid search recipes** | BM25 + cosine + RRF | Основа read path; убрать cross-encoder reranker |
-| **SearchFilters** | Фильтры по labels, edge types, temporal bounds, metadata | Расширить metadata filters (§8) |
+| **SearchFilters** | Фильтры по provenance, document metadata, `reference_time_range`, entity/fact constraints, fact event-time (Step 15+) | §7.2, §8 |
 | **Incremental add, no batch recompute** | Каждый документ обрабатывается отдельно | Per-chunk extract → resolve против графа → persist (§2.1) |
 | **OpenAI-compatible LLM/embedder clients** | OpenRouter, Azure, Ollama | Сохранить как transport layer |
 | **Structured output (Pydantic)** | JSON schema для extraction | Четыре structured calls per chunk (§6.4) |
@@ -487,6 +487,8 @@ Search filter: `as_of: datetime` — возвращать только факт�
 AND (invalid_at IS NULL OR invalid_at > as_of)
 AND expired_at IS NULL
 ```
+
+**Не путать с `SearchFilters.reference_time_range` (§7.2):** фильтр по **`Document.reference_time`** (document anchor) через pre-filter §8.3 — доступен с Step 8; не проверяет `valid_at`/`invalid_at` на рёбрах.
 
 ---
 
@@ -865,6 +867,9 @@ class SearchFilters:
 
     # Document metadata (exact match or range for numbers/dates)
     document_metadata: dict[str, MetadataPredicate] | None
+
+    # Document anchor time (caller-provided at ingest; default ingested_at) — Step 8+
+    reference_time_range: DateRange | None
     
     # Entity constraints
     entity_types: list[str] | None
@@ -873,27 +878,39 @@ class SearchFilters:
     # Fact constraints
     predicates: list[str] | None
     
-    # Temporal
+    # Fact event-time (Step 15+; не путать с reference_time_range на Document)
     as_of: datetime | None
     valid_at_range: DateRange | None
     
     # Provenance
     document_uuids: list[str] | None
     chunk_uuids: list[str] | None
+
+class DateRange:
+    """Inclusive bounds; хотя бы одна граница обязательна."""
+    start: datetime | None = None   # reference_time >= start (Document pre-filter)
+    end: datetime | None = None     # reference_time <= end (Document pre-filter)
 ```
+
+**Document vs fact temporal filters:**
+
+| Filter | Scope | Step | Семантика |
+|--------|-------|------|-----------|
+| `reference_time_range` | `Document.reference_time` | 8+ | Pre-filter по document anchor; query-time join по provenance (§8.3) |
+| `as_of`, `valid_at_range` | `RELATES_TO` event-time | 15+ | Активность facts на момент / в интервале (§5.3) |
 
 **Tenant isolation:** API layer отклоняет запросы без `tenant_id`. Driver layer добавляет `tenant_id` во все Cypher-параметры; попытка передать `entity_uuid` из другого tenant → пустой результат (не error, unless explicit get by id).
 
 **Metadata indexing:** при `add_document` пользователь может указать `index_keys: list[str]` — для этих ключей создаются Neo4j properties `metadata_{key}` на `Document` для быстрой фильтрации (§8.3).
 
-**Применение filters в search:** если заданы `source_type`, `source_actor`, `document_metadata`, `document_uuids` — **pre-filter** → множество разрешённых `chunk_uuid` (§8.3); retrieval (§7.3) работает только внутри этого scope.
+**Применение filters в search:** если задан хотя бы один из `source_type`, `source_actor`, `document_metadata`, `document_uuids`, `chunk_uuids`, `reference_time_range` — **pre-filter** → множество разрешённых `chunk_uuid` (§8.3); retrieval (§7.3) работает только внутри этого scope. Пустой `allowed_chunk_uuids` → пустая выдача (без fallback на весь tenant).
 
 ### 7.3. Retrieval pipeline
 
 **Effective scope:** `search_scope or ["chunks", "facts", "entities"]`.
 
 ```
-0. Pre-filter (optional, Phase 4) → allowed_chunk_uuids from Document filters (§8.3)
+0. Pre-filter (optional, Step 8+) → allowed_chunk_uuids from Document filters incl. reference_time_range (§8.3)
 
 For each scope in effective scope (независимо):
 
@@ -1077,9 +1094,18 @@ search(
         document_metadata={"session_id": eq("sess-42")},
     ),
 )
+
+# Ограничить поиск документами за Q1 2024 (document anchor, не fact event-time)
+search(
+    "revenue forecast",
+    tenant_id="acme",
+    filters=SearchFilters(
+        reference_time_range=DateRange(start=datetime(2024, 1, 1, tzinfo=UTC), end=datetime(2024, 3, 31, 23, 59, tzinfo=UTC)),
+    ),
+)
 ```
 
-**v1:** exact match для string; comparison operators для number/datetime.  
+**v1:** exact match для string в `document_metadata`; comparison operators для number/datetime в `document_metadata` — v1.1. **`reference_time_range`:** inclusive bounds на `Document.reference_time` (Step 8+).  
 **v1.1:** `tags` CONTAINS через fulltext или array property.
 
 ### 8.3. Metadata и фильтрация (без копирования на fact)
@@ -1099,12 +1125,12 @@ Facts **не хранят** `session_id` и т.п. на ребре. Фильтр
 ```
 RELATES_TO.source_chunk_uuids[]
   → Chunk.document_uuid
-  → Document (source_type, source_actor, metadata, metadata_{index_keys})
+  → Document (source_type, source_actor, reference_time, metadata, metadata_{index_keys})
 ```
 
 **Pre-filter (основной механизм v1):**
 
-1. По `SearchFilters` выбрать `Document`, удовлетворяющие `tenant_id` + `source_type` + `source_actor` + `document_metadata` (B-tree на `Document.metadata_*`).
+1. По `SearchFilters` выбрать `Document`, удовлетворяющие `tenant_id` + `source_type` + `source_actor` + `document_metadata` (B-tree на `Document.metadata_*`) + **`reference_time_range`** (predicate на `Document.reference_time`: `>= start`, `<= end`, inclusive; хотя бы одна граница) + `document_uuids` / `chunk_uuids` (§7.2).
 2. Собрать все `Chunk.uuid` этих documents (`HAS_CHUNK` + `NEXT_CHUNK` chain, или `Chunk.document_uuid IN …`).
 3. Передать `allowed_chunk_uuids` в retrieval:
    - **`"chunks"` in scope:** FTS только по chunks из списка;
@@ -1113,7 +1139,7 @@ RELATES_TO.source_chunk_uuids[]
      - есть `MENTIONS` от `Chunk`, где `chunk_uuid ∈ allowed_chunk_uuids`, **или**
      - есть incident `RELATES_TO` (source/target), у которого в `source_chunk_uuids` есть хотя бы один `chunk_uuid ∈ allowed_chunk_uuids`.
 
-**Семантика multi-provenance:** fact с `source_chunk_uuids: [A, B]` проходит filter `session_id=sess-42`, если **любой** source chunk ведёт к document с этим metadata (OR).
+**Семантика multi-provenance:** fact с `source_chunk_uuids: [A, B]` проходит filter `session_id=sess-42` или `reference_time_range`, если **любой** source chunk ведёт к document, удовлетворяющему условию (OR).
 Для entities действует тот же принцип OR через provenance: entity возвращается, если она подтверждается **хотя бы одним** допустимым chunk по одному из путей выше.
 
 **Cypher (pre-filter, conceptual):**
@@ -1122,6 +1148,8 @@ RELATES_TO.source_chunk_uuids[]
 MATCH (d:Document {tenant_id: $tenant_id})
 WHERE d.source_type IN $source_types
   AND d.metadata_session_id = $session_id   // promoted via index_keys
+  AND d.reference_time >= $reference_time_start   // optional, from reference_time_range
+  AND d.reference_time <= $reference_time_end     // optional, inclusive
 MATCH (c:Chunk {tenant_id: $tenant_id, document_uuid: d.uuid})
 RETURN collect(DISTINCT c.uuid) AS allowed_chunk_uuids
 ```
@@ -1385,7 +1413,7 @@ CI блокирует merge если metrics по integration corpus degrade.
 ### Step 8 — Search: FTS + hybrid baseline
 - FTS на `Entity.canonical_name`, `aliases`, `summary`; `RELATES_TO.fact`
 - Provenance materialize: entity/fact hits → `Chunk.content`
-- Metadata pre-filter → `allowed_chunk_uuids` (§8.3)
+- Metadata pre-filter → `allowed_chunk_uuids` (§8.3), incl. **`reference_time_range`** на `Document.reference_time`
 - **Unified entity retrieval:** `classify_entities` reuse тот же read path (exact + FTS + vector, §6.6.1); без отдельного in-memory alias cache
 
 ### Step 9 — Search: RRF + cutoff + graph hop
@@ -1473,4 +1501,4 @@ CI блокирует merge если metrics по integration corpus degrade.
 
 ---
 
-*Document version: 0.17 — dev plan: temporal extraction deferred to Step 15 (eval-driven); near-term Step 8 = Search FTS; steps renumbered 8–15*
+*Document version: 0.18 — SearchFilters.reference_time_range (Document pre-filter, Step 8); document vs fact temporal filters clarified*
