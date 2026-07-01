@@ -235,7 +235,12 @@ async def persist_ingest_plan(tx: AsyncTransaction, plan: IngestPersistPlan) -> 
                 SET r.fact = $fact,
                     r.predicate = $predicate,
                     r.fact_hash = $fact_hash,
-                    r.fact_embedding = coalesce($fact_embedding, r.fact_embedding)
+                    r.fact_embedding = coalesce($fact_embedding, r.fact_embedding),
+                    r.source_chunk_uuids = CASE
+                        WHEN $chunk_uuid IN r.source_chunk_uuids
+                        THEN r.source_chunk_uuids
+                        ELSE r.source_chunk_uuids + [$chunk_uuid]
+                    END
                 """,
                 {
                     "fact_uuid": fact.fact_uuid,
@@ -244,16 +249,18 @@ async def persist_ingest_plan(tx: AsyncTransaction, plan: IngestPersistPlan) -> 
                     "predicate": fact.predicate,
                     "fact_hash": fact.fact_hash,
                     "fact_embedding": fact.fact_embedding,
+                    "chunk_uuid": plan.chunk_uuid,
                 },
             )
         elif fact.action == "merge":
             await tx.run(
                 """
                 MATCH ()-[r:RELATES_TO {uuid: $fact_uuid, tenant_id: $tenant_id}]->()
-                SET r.source_chunk_uuids = [
-                    x IN r.source_chunk_uuids + [$chunk_uuid]
-                    WHERE NOT x IN r.source_chunk_uuids
-                ]
+                SET r.source_chunk_uuids = CASE
+                    WHEN $chunk_uuid IN r.source_chunk_uuids
+                    THEN r.source_chunk_uuids
+                    ELSE r.source_chunk_uuids + [$chunk_uuid]
+                END
                 """,
                 {
                     "fact_uuid": fact.fact_uuid,

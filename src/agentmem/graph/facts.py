@@ -235,10 +235,11 @@ async def append_fact_provenance(
 ) -> Fact:
     query = """
     MATCH ()-[r:RELATES_TO {uuid: $fact_uuid, tenant_id: $tenant_id}]->()
-    SET r.source_chunk_uuids = [
-        x IN r.source_chunk_uuids + [$chunk_uuid]
-        WHERE NOT x IN r.source_chunk_uuids
-    ]
+    SET r.source_chunk_uuids = CASE
+        WHEN $chunk_uuid IN r.source_chunk_uuids
+        THEN r.source_chunk_uuids
+        ELSE r.source_chunk_uuids + [$chunk_uuid]
+    END
     WITH r
     MATCH (a:Entity {tenant_id: $tenant_id})-[r]->(b:Entity {tenant_id: $tenant_id})
     RETURN r, a.uuid AS source_entity_uuid, b.uuid AS target_entity_uuid
