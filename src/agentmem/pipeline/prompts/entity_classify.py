@@ -20,14 +20,14 @@ CLASSIFY RULES:
    (name/summary in output should reflect the consolidated entity after merge).
 5. Consolidate summary from the change and relevant candidates/carry-over context when updating.
 6. Summary soft target: ~{ENTITY_SUMMARY_SOFT_LIMIT} chars (hard max enforced in post-validation).
-7. entity_type: assign a concise type label or null; reuse tenant vocabulary when appropriate.
+7. entity_type: assign a concise type label (required); reuse tenant vocabulary when appropriate.
 8. Do not invent entities beyond the change items provided.
 """
 
 _OUTPUT_DISCIPLINE = """
 OUTPUT DISCIPLINE:
 - Return one classification per input change item, in the same order.
-- Use only id values from the candidate lists (first uuid segment); null for insert.
+- Use only id values from the candidate lists; null for insert.
 - Return ONLY the JSON matching the response schema. No preamble or trailing notes.
 """
 

@@ -22,7 +22,7 @@ CLASSIFY RULES:
 _OUTPUT_DISCIPLINE = """
 OUTPUT DISCIPLINE:
 - Return one classification per input change item, in the same order.
-- Use only id values from the candidate lists (first uuid segment); null for insert.
+- Use only id values from the candidate lists; null for insert.
 - Return ONLY the JSON matching the response schema. No preamble or trailing notes.
 """
 
