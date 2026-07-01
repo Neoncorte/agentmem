@@ -1,6 +1,7 @@
 from agentmem.pipeline.chunking import _chunk_algorithmic
 from agentmem.pipeline.normalize import normalize_markdown
 from agentmem.search.chunks import _build_snippet
+from tests.helpers import load_document
 
 _LEADERSHIP_SECTION = """\
 #### Leadership Team
@@ -30,8 +31,7 @@ Neoncorte Bio is part of the **NVIDIA Inception** and **Nebius for Startups** pr
 
 
 def _team_doc_chunk_two() -> str:
-    with open("code_samples/docs_samples/2_bio.neoncorte.com_team.md") as handle:
-        normalized = normalize_markdown(handle.read())
+    normalized = normalize_markdown(load_document("neoncorte_team.md"))
     chunks = _chunk_algorithmic(normalized)
     assert len(chunks) >= 2
     return chunks[1]
