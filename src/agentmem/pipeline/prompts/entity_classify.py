@@ -3,7 +3,7 @@ import json
 from agentmem.clients.protocols import ChatMessage
 from agentmem.config import (
     ENTITY_CLASSIFY_PROMPT_VERSION,
-    ENTITY_SUMMARY_SOFT_LIMIT,
+    ENTITY_SUMMARY_SOFT_LIMIT_TOKENS,
 )
 from agentmem.models.extraction import (
     EntityClassifyCandidate,
@@ -19,7 +19,7 @@ CLASSIFY RULES:
 4. unchanged: duplicate of an existing entity; set id; keep canonical fields from the matched entity
    (name/summary in output should reflect the consolidated entity after merge).
 5. Consolidate summary from the change and relevant candidates/carry-over context when updating.
-6. Summary soft target: ~{ENTITY_SUMMARY_SOFT_LIMIT} chars (hard max enforced in post-validation).
+6. Summary: max ~{ENTITY_SUMMARY_SOFT_LIMIT_TOKENS} tokens.
 7. entity_type: assign a concise type label (required); reuse tenant vocabulary when appropriate.
 8. Do not invent entities beyond the change items provided.
 """

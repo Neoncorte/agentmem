@@ -3,7 +3,7 @@ import json
 from agentmem.clients.protocols import ChatMessage
 from agentmem.config import (
     ENTITY_EXTRACT_PROMPT_VERSION,
-    ENTITY_EXTRACT_SUMMARY_SOFT_LIMIT,
+    ENTITY_EXTRACT_SUMMARY_SOFT_LIMIT_TOKENS,
 )
 from agentmem.models.extraction import CarryOverEntity
 from agentmem.pipeline.short_id import CarryOverIdMapper
@@ -35,7 +35,8 @@ ENTITY RULES:
 6. Extract named objects, places, organizations, and activities when specific enough to
    distinguish them from other items of the same category.
 7. Do NOT extract relationships, actions, roles, or temporal information as entities.
-8. Summary: 1-3 factual sentences from this chunk only; max ~{ENTITY_EXTRACT_SUMMARY_SOFT_LIMIT} chars.
+8. Summary: 1-3 factual sentences from this chunk only; max ~{ENTITY_EXTRACT_SUMMARY_SOFT_LIMIT_TOKENS} tokens.
+   On carry-over updates, chunk delta only — do not merge or rewrite the carry-over summary.
    State facts directly; avoid filler verbs like "mentioned", "discussed", "noted", "stated".
 9. Do not use outside or world knowledge — only the current chunk text.
 10. Carry-over entities are for updates only. Do not re-emit unchanged carry-over entities.
