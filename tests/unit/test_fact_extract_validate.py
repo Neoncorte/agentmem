@@ -320,7 +320,10 @@ def test_build_fact_extract_messages_payload():
         fact_id_mapper,
     )
     assert not warnings
-    assert FACT_EXTRACT_PROMPT_VERSION in messages[0].content
+    system_content = messages[0].content
+    assert FACT_EXTRACT_PROMPT_VERSION in system_content
+    assert "directed edge source → target" in system_content
+    assert "fact, source, target" in system_content
     assert "entity_type" not in messages[1].content
 
     target_payload, carry_over_payload = _parse_fact_extract_user_payload(

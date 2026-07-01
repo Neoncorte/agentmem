@@ -43,6 +43,8 @@ ENTITY RULES:
     - new entities explicitly mentioned in this chunk (no id field);
     - updates to carry-over entities whose name and/or summary changed (optional id from carry-over).
 12. Omit carry-over entities that are unchanged. An empty list is valid.
+13. Name and summary must identify the entity without the chunk; if a name is ambiguous
+    on its own, disambiguate in name or summary from chunk meaning, or omit the entity.
 {_ENTITY_EXCLUSIONS.strip()}
 """
 

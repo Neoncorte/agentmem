@@ -15,16 +15,19 @@ FACT RULES:
    - new facts linking entities from the target entity set;
    - updates to carry-over facts whose fact text and/or endpoints changed per this chunk.
 3. Do NOT re-emit unchanged carry-over facts. An empty list is valid.
-4. fact: one self-contained natural-language sentence; no filler.
+4. fact: one self-contained sentence understandable without the chunk; no filler.
 5. Prefer full entity names from the target entity set when the chunk provides them.
 6. source and target MUST reference entities from the target entity set (use id or name).
 7. Unary facts (scalar attributes): set source and target to the same entity.
 8. For carry-over fact updates, include the carry-over id field.
 9. Do not assign predicates, temporal fields, or evidence quotes.
+10. Each fact is a directed edge source → target. Write the fact sentence first, then set
+    source and target to match it (grammatical subject → source, recipient/object → target).
 """
 
 _OUTPUT_DISCIPLINE = """
 OUTPUT DISCIPLINE:
+- Per fact item, output fields in order: fact, source, target (id only for carry-over updates).
 - Return ONLY the JSON matching the response schema. No preamble or trailing notes.
 """
 
