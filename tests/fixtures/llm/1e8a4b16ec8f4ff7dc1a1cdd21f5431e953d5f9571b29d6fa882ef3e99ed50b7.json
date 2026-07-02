@@ -1,0 +1,21 @@
+{
+  "response": {
+    "entities": [
+      {
+        "id": null,
+        "name": "Lignum Inc.",
+        "summary": "A company operating in South Korea, led by Dr. Oh-Jin Park."
+      },
+      {
+        "id": null,
+        "name": "South Korea",
+        "summary": "The country where Lignum Inc. operates."
+      },
+      {
+        "id": null,
+        "name": "Dr. Oh-Jin Park",
+        "summary": "The leader of Lignum Inc."
+      }
+    ]
+  }
+}

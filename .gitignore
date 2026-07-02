@@ -3,6 +3,9 @@
 *.iml
 .env
 code_samples
+tests/fixtures/.replay-access-manifest.json
+tests/fixtures/.replay-access-log.jsonl
+tests/fixtures/.prune-trash/
 
 # Python
 __pycache__/

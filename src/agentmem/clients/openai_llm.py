@@ -7,7 +7,10 @@ from pydantic import (
     BaseModel,
     ValidationError,
 )
-from typing import TypeVar
+from typing import (
+    Any,
+    TypeVar,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -24,8 +27,10 @@ class OpenAIJsonObjectClient:
             base_url: str | None = None,
             model: str,
             small_llm_model: str,
-            temperature: float = 0.0,
+            temperature: float = 0.01,
             max_retries: int = LLM_MAX_RETRIES,
+            model_provider: dict[str, Any] | None = None,
+            small_llm_model_provider: dict[str, Any] | None = None,
     ) -> None:
         if not small_llm_model.strip():
             raise ValueError("small_llm_model must be a non-empty model identifier")
@@ -34,6 +39,8 @@ class OpenAIJsonObjectClient:
         self._small_llm_model = small_llm_model
         self._temperature = temperature
         self._max_retries = max_retries
+        self._model_provider = model_provider
+        self._small_llm_model_provider = small_llm_model_provider
 
     @property
     def model(self) -> str:
@@ -53,13 +60,21 @@ class OpenAIJsonObjectClient:
             {"role": message.role, "content": message.content}
             for message in messages
         ]
+        logger.debug(
+            "LLM request model=%s messages=%s",
+            self._small_llm_model,
+            json.dumps(openai_messages, ensure_ascii=False),
+        )
         response = await self._client.chat.completions.create(
             model=self._small_llm_model,
             messages=openai_messages,
             temperature=self._temperature,
             max_tokens=max_tokens,
+            **self._openrouter_extra_body(self._small_llm_model_provider),
         )
-        return (response.choices[0].message.content or "").strip()
+        content = (response.choices[0].message.content or "").strip()
+        logger.debug("LLM response model=%s content=%s", self._small_llm_model, content)
+        return content
 
     async def complete_json(
             self,
@@ -72,6 +87,11 @@ class OpenAIJsonObjectClient:
         openai_messages = self._build_openai_messages(messages, schema_suffix)
         last_error: Exception | None = None
 
+        logger.debug(
+            "LLM request model=%s messages=%s",
+            self._model,
+            json.dumps(openai_messages, ensure_ascii=False),
+        )
         for attempt in range(self._max_retries):
             try:
                 response = await self._client.chat.completions.create(
@@ -80,8 +100,10 @@ class OpenAIJsonObjectClient:
                     temperature=self._temperature,
                     max_tokens=max_tokens,
                     response_format={"type": "json_object"},
+                    **self._openrouter_extra_body(self._model_provider),
                 )
                 content = response.choices[0].message.content or ""
+                logger.debug("LLM response model=%s content=%s", self._model, content)
                 parsed = json.loads(content)
                 return response_model.model_validate(parsed)
             except (ValidationError, json.JSONDecodeError) as exc:
@@ -96,6 +118,11 @@ class OpenAIJsonObjectClient:
 
         assert last_error is not None
         raise last_error
+
+    def _openrouter_extra_body(self, provider: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
+        if provider is None:
+            return {}
+        return {"extra_body": {"provider": provider}}
 
     def _schema_instruction_suffix(self, response_model: type[BaseModel]) -> str:
         schema = response_model.model_json_schema()

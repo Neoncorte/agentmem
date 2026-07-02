@@ -2,43 +2,37 @@
 
 from __future__ import annotations
 
+import json
 import re
-import sys
+import shutil
+from agentmem.clients.replay import (
+    read_replay_access_log,
+    replay_accessed,
+)
+from datetime import (
+    UTC,
+    datetime,
+)
 from pathlib import Path
+from typing import Any
 
 TESTS_ROOT = Path(__file__).resolve().parent
 FIXTURES_ROOT = TESTS_ROOT / "fixtures"
 DOCUMENTS_DIR = FIXTURES_ROOT / "documents"
 EXPECTED_DIR = FIXTURES_ROOT / "expected"
-
-REPLAY_ACCESSED: set[tuple[str, str]] = set()
-_TRACKER_INSTALLED = False
+REPLAY_ACCESS_MANIFEST = FIXTURES_ROOT / ".replay-access-manifest.json"
+PRUNE_TRASH_ROOT = FIXTURES_ROOT / ".prune-trash"
 
 
 def install_replay_access_tracker() -> None:
-    """Wrap load_fixture so replay JSON usage is visible to test_fixture_hygiene."""
-    global _TRACKER_INSTALLED
-    if _TRACKER_INSTALLED:
-        return
+    """Enable fixture access tracking for hygiene (called from conftest)."""
+    from agentmem.clients.replay import enable_replay_access_tracking
 
-    import agentmem.clients.replay as replay_mod
+    enable_replay_access_tracking()
 
-    original_load = replay_mod.load_fixture
 
-    def tracking_load(kind: str, fingerprint: str):
-        path = replay_mod.fixture_path(kind, fingerprint)
-        if path.exists():
-            REPLAY_ACCESSED.add((kind, fingerprint))
-        return original_load(kind, fingerprint)
-
-    replay_mod.load_fixture = tracking_load
-    for module in list(sys.modules.values()):
-        if module is None:
-            continue
-        if getattr(module, "load_fixture", None) is original_load:
-            module.load_fixture = tracking_load
-
-    _TRACKER_INSTALLED = True
+def replay_accessed_fixtures() -> set[tuple[str, str]]:
+    return replay_accessed() | read_replay_access_log()
 
 
 def _referenced_from_tests(pattern: re.Pattern[str]) -> set[str]:
@@ -113,3 +107,118 @@ def is_full_suite_run(config) -> bool:
     tests_root = TESTS_ROOT.resolve()
     selected = {Path(path).resolve() for path in file_or_dir}
     return selected == {tests_root}
+
+
+def save_replay_access_manifest(
+        accessed: set[tuple[str, str]],
+        *,
+        full_suite: bool,
+        tests_collected: int,
+        pytest_exitstatus: int,
+) -> None:
+    log_accessed = read_replay_access_log()
+    merged = accessed | log_accessed
+    payload = {
+        "full_suite": full_suite,
+        "pytest_passed": pytest_exitstatus == 0,
+        "pytest_exitstatus": pytest_exitstatus,
+        "tests_collected": tests_collected,
+        "generated_at": datetime.now(tz=UTC).isoformat(),
+        "accessed": sorted([kind, fingerprint] for kind, fingerprint in merged),
+        "accessed_in_memory": len(accessed),
+        "accessed_in_log": len(log_accessed),
+    }
+    REPLAY_ACCESS_MANIFEST.write_text(
+        json.dumps(payload, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+
+
+def load_replay_access_manifest() -> dict[str, Any] | None:
+    if not REPLAY_ACCESS_MANIFEST.exists():
+        return None
+    return json.loads(REPLAY_ACCESS_MANIFEST.read_text(encoding="utf-8"))
+
+
+def accessed_from_manifest(manifest: dict[str, Any]) -> set[tuple[str, str]]:
+    accessed: set[tuple[str, str]] = set()
+    for kind, fingerprint in manifest.get("accessed", []):
+        accessed.add((kind, fingerprint))
+    return accessed
+
+
+def manifest_is_prune_ready(manifest: dict[str, Any]) -> tuple[bool, str]:
+    if not manifest.get("full_suite"):
+        return False, "manifest was not produced by a full-suite `uv run pytest` run"
+    if not manifest.get("pytest_passed"):
+        return False, "manifest was written after a failing pytest run"
+    if not manifest.get("accessed"):
+        return False, "manifest contains no accessed replay fixtures"
+    return True, ""
+
+
+def delete_paths(paths: list[Path]) -> None:
+    for path in paths:
+        path.unlink(missing_ok=True)
+
+
+def new_prune_trash_session() -> Path:
+    timestamp = datetime.now(tz=UTC).strftime("%Y%m%dT%H%M%SZ")
+    session = PRUNE_TRASH_ROOT / timestamp
+    session.mkdir(parents=True, exist_ok=False)
+    return session
+
+
+def move_paths_to_trash(paths: list[Path], *, session: Path | None = None) -> Path:
+    """Move replay JSON out of the tree instead of deleting (recoverable)."""
+    if not paths:
+        raise ValueError("move_paths_to_trash requires at least one path")
+    trash_session = session or new_prune_trash_session()
+    for path in paths:
+        relative = path.relative_to(FIXTURES_ROOT)
+        destination = trash_session / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(path), str(destination))
+    manifest = {
+        "moved_at": datetime.now(tz=UTC).isoformat(),
+        "count": len(paths),
+        "files": sorted(str(path.relative_to(FIXTURES_ROOT)) for path in paths),
+    }
+    (trash_session / "manifest.json").write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    return trash_session
+
+
+def list_prune_trash_sessions() -> list[Path]:
+    if not PRUNE_TRASH_ROOT.is_dir():
+        return []
+    return sorted(
+        (path for path in PRUNE_TRASH_ROOT.iterdir() if path.is_dir()),
+        reverse=True,
+    )
+
+
+def restore_prune_trash_session(
+        session: Path,
+        *,
+        overwrite: bool = False,
+) -> tuple[int, int]:
+    """Move files from a trash session back into tests/fixtures/."""
+    restored = 0
+    skipped = 0
+    for path in sorted(session.rglob("*.json")):
+        if path.name == "manifest.json" and path.parent == session:
+            continue
+        relative = path.relative_to(session)
+        if relative.parts[0] not in {"llm", "embeddings"}:
+            continue
+        destination = FIXTURES_ROOT / relative
+        if destination.exists() and not overwrite:
+            skipped += 1
+            continue
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(path), str(destination))
+        restored += 1
+    return restored, skipped

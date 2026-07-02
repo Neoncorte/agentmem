@@ -1,11 +1,12 @@
 entities:
   - match:
-      canonical_name: "Lignum Inc."
+      canonical_name: "Dr. Oh-Jin Park"
+  - match:
+      canonical_name: "3PLINK International"
 facts:
-  - source: "Lignum Inc."
-    target: "Lignum Inc."
-    predicate: "COMPANY_INDUSTRY"
-    fact_contains: [ "biomaterials" ]
+  - source: "Dr. Oh-Jin Park"
+    target: "3PLINK International"
+    fact_contains: [ "3PLINK International" ]
 search:
   query: "Lignum biomaterials South Korea"
   top_chunks_contain: [ "Lignum" ]

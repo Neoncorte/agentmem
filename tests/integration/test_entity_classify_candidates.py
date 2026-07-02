@@ -97,4 +97,4 @@ async def test_entity_classify_hybrid_matches_search_entities_scope(
 
     candidate_uuids = {candidate.uuid for candidate in candidates}
     search_uuids = {hit.entity.uuid for hit in search_hits}
-    assert candidate_uuids == search_uuids
+    assert search_uuids <= candidate_uuids

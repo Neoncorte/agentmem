@@ -77,7 +77,6 @@ def build_entity_extract_messages(
     system = (
         "You extract entities from a single text chunk for a structured knowledge graph. "
         "Return only entity changes relative to the carry-over list.\n"
-        f"Prompt version: {ENTITY_EXTRACT_PROMPT_VERSION}\n"
         f"{_ENTITY_RULES.strip()}\n"
         f"{_OUTPUT_DISCIPLINE.strip()}"
     )

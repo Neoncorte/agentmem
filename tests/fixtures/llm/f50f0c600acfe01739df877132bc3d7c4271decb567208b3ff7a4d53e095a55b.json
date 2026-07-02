@@ -1,0 +1,42 @@
+{
+  "response": {
+    "facts": [
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio is a proud member of NVIDIA Inception.",
+        "id": null,
+        "predicate": "MEMBER_OF"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio is a proud member of Nebius for Startups.",
+        "id": null,
+        "predicate": "MEMBER_OF"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio authored the publication Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI-driven Multiparametric Rational Design.",
+        "id": null,
+        "predicate": "AUTHORED_PUBLICATION"
+      },
+      {
+        "action": "insert",
+        "fact": "Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI-driven Multiparametric Rational Design is available on ResearchGate.",
+        "id": null,
+        "predicate": "AVAILABLE_ON"
+      },
+      {
+        "action": "insert",
+        "fact": "Rectangular Knot Diagrams Classification with Deep Learning is available on ResearchGate.",
+        "id": null,
+        "predicate": "AVAILABLE_ON"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio's AI platform generates and ranks candidate biomolecules based on user-provided targets and desired functions.",
+        "id": null,
+        "predicate": "PLATFORM_CAPABILITY"
+      }
+    ]
+  }
+}

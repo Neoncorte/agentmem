@@ -110,12 +110,14 @@ async def _target_entities(replay_llm, replay_embedder, content_name: str, conte
         changes=extract_result.changes,
         prev_chunk_entities=[],
     )
-    return classify_result.target_entities
+    return classify_result.target_entities, frozenset(
+        item.uuid for item in classify_result.classified
+    )
 
 
 @pytest.mark.replay
 async def test_extract_company_info_json_replay(replay_llm, replay_embedder, empty_graph):
-    target_entities = await _target_entities(
+    target_entities, chunk_entity_uuids = await _target_entities(
         replay_llm,
         replay_embedder,
         "company_info.json",
@@ -128,6 +130,7 @@ async def test_extract_company_info_json_replay(replay_llm, replay_embedder, emp
         chunk_text=normalized,
         target_entities=target_entities,
         prev_chunk_facts=[],
+        chunk_entity_uuids=chunk_entity_uuids,
     )
     assert result.changes
     assert all(change.uuid is None for change in result.changes)
@@ -135,7 +138,7 @@ async def test_extract_company_info_json_replay(replay_llm, replay_embedder, emp
 
 @pytest.mark.replay
 async def test_extract_neoncorte_about_markdown_replay(replay_llm, replay_embedder, empty_graph):
-    target_entities = await _target_entities(
+    target_entities, chunk_entity_uuids = await _target_entities(
         replay_llm,
         replay_embedder,
         "neoncorte_about.md",
@@ -148,6 +151,7 @@ async def test_extract_neoncorte_about_markdown_replay(replay_llm, replay_embedd
         chunk_text=normalized,
         target_entities=target_entities,
         prev_chunk_facts=[],
+        chunk_entity_uuids=chunk_entity_uuids,
     )
     assert result.changes
     assert all(change.uuid is None for change in result.changes)
@@ -161,6 +165,7 @@ async def test_extract_carry_over_unchanged_returns_empty(replay_llm):
         chunk_text=chunk_text,
         target_entities=_MULTI_SECTION_CARRY_OVER,
         prev_chunk_facts=_MULTI_SECTION_CARRY_OVER_FACTS,
+        chunk_entity_uuids=frozenset(),
     )
     assert result.changes == []
     assert result.warnings == []
@@ -181,6 +186,7 @@ async def test_extract_carry_over_update_replay(replay_llm):
         chunk_text=_CARRY_OVER_UPDATE_CHUNK,
         target_entities=_MULTI_SECTION_CARRY_OVER,
         prev_chunk_facts=_MULTI_SECTION_CARRY_OVER_FACTS,
+        chunk_entity_uuids=frozenset(),
     )
     assert result.changes
     assert any(
@@ -191,26 +197,16 @@ async def test_extract_carry_over_update_replay(replay_llm):
 
 
 @pytest.mark.replay
-async def test_extract_multi_chunk_new_facts_replay(replay_llm, replay_embedder, empty_graph):
+async def test_extract_multi_chunk_new_facts_replay(replay_llm):
     chunk_text = await _multi_section_chunk(replay_llm, 0)
-    extract_result = await extract_entities_from_chunk(
-        llm_client=replay_llm,
-        chunk_text=chunk_text,
-        prev_chunk_entities=[],
-    )
-    classify_result = await classify_entities_from_chunk(
-        session=None,
-        llm_client=replay_llm,
-        embedder_client=replay_embedder,
-        tenant_id="tenant-replay-fact-multi-chunk-0",
-        changes=extract_result.changes,
-        prev_chunk_entities=[],
-    )
     result = await extract_facts_from_chunk(
         llm_client=replay_llm,
         chunk_text=chunk_text,
-        target_entities=classify_result.target_entities,
+        target_entities=_MULTI_SECTION_CARRY_OVER,
         prev_chunk_facts=[],
+        chunk_entity_uuids=frozenset(
+            entity.uuid for entity in _MULTI_SECTION_CARRY_OVER
+        ),
     )
     assert result.changes
     assert all(change.uuid is None for change in result.changes)

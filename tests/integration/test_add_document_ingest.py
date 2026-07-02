@@ -8,7 +8,7 @@ from tests.helpers import (
     REFERENCE_TIME,
     count_nodes,
     count_relationships,
-    find_fact_by_endpoints,
+    list_facts_for_tenant,
     list_entity_names,
     load_document,
     load_expected,
@@ -57,14 +57,18 @@ async def test_add_document_ingests_json_happy_path(knowledge_base, tenant_id):
     assert await count_relationships(knowledge_base._graph, tenant_id, "MENTIONS") >= 1
 
     for spec in expected["facts"]:
-        fact = await find_fact_by_endpoints(
-            knowledge_base._graph,
-            tenant_id,
-            source_name=spec["source"],
-            target_name=spec["target"],
-            predicate=spec["predicate"],
-        )
-        assert fact is not None, spec
+        matches = [
+            fact
+            for fact in await list_facts_for_tenant(knowledge_base._graph, tenant_id)
+            if fact["source_name"] == spec["source"]
+               and fact["target_name"] == spec["target"]
+               and (
+                       spec.get("predicate") is None
+                       or fact["predicate"] == spec["predicate"]
+               )
+        ]
+        assert matches, spec
+        fact = matches[0]
         for fragment in spec.get("fact_contains", []):
             assert fragment in fact["fact"]
 

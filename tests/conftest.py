@@ -25,6 +25,8 @@ from tests.helpers import (
     REPLAY_EMBEDDING_DIMENSIONS,
     REPLAY_EMBEDDING_MODEL,
     REPLAY_LLM_MODEL,
+    REPLAY_LLM_MODEL_PROVIDER,
+    REPLAY_SMALL_LLM_MODEL_PROVIDER,
     REFERENCE_TIME,
 )
 
@@ -42,6 +44,39 @@ def pytest_configure(config: pytest.Config) -> None:
             raise RuntimeError(
                 f"AGENTMEM_FIXTURE_MODE={mode!r} is not allowed when CI=true"
             )
+
+
+def pytest_sessionstart(session: pytest.Session) -> None:
+    from agentmem.clients.replay import (
+        fixture_mode,
+        reset_replay_access_log,
+    )
+    from tests.fixture_hygiene import is_full_suite_run
+
+    if is_full_suite_run(session.config) and fixture_mode() == "replay":
+        reset_replay_access_log()
+
+
+def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
+    from agentmem.clients.replay import (
+        read_replay_access_log,
+        replay_accessed,
+    )
+    from tests.fixture_hygiene import (
+        is_full_suite_run,
+        save_replay_access_manifest,
+    )
+
+    accessed = replay_accessed() | read_replay_access_log()
+    if not accessed:
+        return
+
+    save_replay_access_manifest(
+        accessed,
+        full_suite=is_full_suite_run(session.config),
+        tests_collected=session.testscollected,
+        pytest_exitstatus=exitstatus,
+    )
 
 
 @pytest.fixture(scope="session")
@@ -110,6 +145,8 @@ def replay_llm():
         base_url=os.environ.get("OPENAI_BASE_URL"),
         model=model,
         small_llm_model=small_llm_model,
+        model_provider=REPLAY_LLM_MODEL_PROVIDER,
+        small_llm_model_provider=REPLAY_SMALL_LLM_MODEL_PROVIDER,
     )
     return ReplayLLMClient(live, model=model, small_llm_model=small_llm_model)
 

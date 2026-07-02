@@ -1,6 +1,7 @@
 from agentmem.clients.protocols import EmbedderClient
 from agentmem.clients.replay import (
     fingerprint_request,
+    fixture_miss_message,
     fixture_mode,
     load_fixture,
     save_fixture,
@@ -28,7 +29,7 @@ class ReplayEmbedderClient:
 
         if mode == "replay":
             raise FileNotFoundError(
-                f"Missing embeddings replay fixture: embeddings/{fingerprint}.json"
+                fixture_miss_message("embeddings", fingerprint),
             )
 
         embeddings = await self._live_client.embed(texts)

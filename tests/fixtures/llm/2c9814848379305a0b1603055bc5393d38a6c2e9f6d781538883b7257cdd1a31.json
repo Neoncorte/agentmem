@@ -1,0 +1,55 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "insert",
+        "entity_type": "company",
+        "id": null,
+        "name": "Neoncorte Bio",
+        "summary": "Neoncorte Bio is a company at the intersection of artificial intelligence and protein & enzyme engineering, accelerating innovation in enzyme design."
+      },
+      {
+        "action": "insert",
+        "entity_type": "program",
+        "id": null,
+        "name": "NVIDIA Inception",
+        "summary": "NVIDIA Inception is a global AI program that provides access to GPU technologies, expert guidance, and an ecosystem."
+      },
+      {
+        "action": "insert",
+        "entity_type": "program",
+        "id": null,
+        "name": "Nebius for Startups",
+        "summary": "Nebius for Startups provides high-performance compute infrastructure optimized for large-scale AI workloads and technical support."
+      },
+      {
+        "action": "insert",
+        "entity_type": "publication",
+        "id": null,
+        "name": "Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI-driven Multiparametric Rational Design",
+        "summary": "Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI-driven Multiparametric Rational Design is a publication by Neoncorte Bio from July 2024 on ResearchGate."
+      },
+      {
+        "action": "insert",
+        "entity_type": "publication",
+        "id": null,
+        "name": "Rectangular Knot Diagrams Classification with Deep Learning",
+        "summary": "Rectangular Knot Diagrams Classification with Deep Learning is a publication from October 2022 on ResearchGate."
+      },
+      {
+        "action": "insert",
+        "entity_type": "profile",
+        "id": null,
+        "name": "Nikolai Russkikh's ResearchGate profile",
+        "summary": "Nikolai Russkikh's ResearchGate profile contains a list of all publications related to the entity."
+      },
+      {
+        "action": "insert",
+        "entity_type": "platform",
+        "id": null,
+        "name": "Neoncorte Bio's AI platform",
+        "summary": "Neoncorte Bio's AI platform integrates deep learning, molecular dynamics, and predictive modeling to generate and rank candidate biomolecules for enzyme and protein engineering."
+      }
+    ]
+  }
+}

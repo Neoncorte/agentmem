@@ -14,6 +14,11 @@ from agentmem.models.extraction import (
     EntityExtractChange,
 )
 from agentmem.models.search import EntityHit
+from agentmem.pipeline.classify_candidates import (
+    EXACT_MATCH_SIMILARITY_SCORE,
+    classify_candidate_fetch_limit,
+    select_classify_candidates,
+)
 from agentmem.pipeline.normalize import normalize_entity_name
 from agentmem.pipeline.prompts.entity_classify import build_entity_classify_messages
 from agentmem.pipeline.short_id import (
@@ -28,12 +33,17 @@ from agentmem.search.entities import search_entities_hybrid
 from neo4j import AsyncSession
 
 
-def _entity_to_classify_candidate(entity: Entity) -> EntityClassifyCandidate:
+def _entity_to_classify_candidate(
+        entity: Entity,
+        *,
+        similarity_score: float | None = None,
+) -> EntityClassifyCandidate:
     return EntityClassifyCandidate(
         uuid=entity.uuid,
         name=entity.canonical_name,
         summary=entity.summary,
         entity_type=entity.entity_type,
+        similarity_score=similarity_score,
     )
 
 
@@ -43,6 +53,7 @@ def _entity_hit_to_classify_candidate(hit: EntityHit) -> EntityClassifyCandidate
         name=hit.entity.canonical_name,
         summary=hit.entity.summary,
         entity_type=hit.entity.entity_type,
+        similarity_score=hit.score,
     )
 
 
@@ -59,10 +70,15 @@ async def _vector_entity_candidates(
         tenant_id=tenant_id,
         query=name,
         query_embedding=query_embedding,
-        limit=k,
+        limit=classify_candidate_fetch_limit(k),
         allowed_chunk_uuids=None,
     )
-    return [_entity_hit_to_classify_candidate(hit) for hit in hits]
+    selected = select_classify_candidates(
+        hits,
+        score_fn=lambda hit: hit.score,
+        k=k,
+    )
+    return [_entity_hit_to_classify_candidate(hit) for hit in selected]
 
 
 async def retrieve_entity_candidates(
@@ -79,7 +95,12 @@ async def retrieve_entity_candidates(
         normalized_name,
     )
     if exact_match is not None:
-        return [_entity_to_classify_candidate(exact_match)]
+        return [
+            _entity_to_classify_candidate(
+                exact_match,
+                similarity_score=EXACT_MATCH_SIMILARITY_SCORE,
+            ),
+        ]
 
     return await _vector_entity_candidates(
         session,
@@ -112,7 +133,12 @@ async def retrieve_candidates_for_changes(
             normalized,
         )
         if exact_match is not None:
-            candidates_by_change[index] = [_entity_to_classify_candidate(exact_match)]
+            candidates_by_change[index] = [
+                _entity_to_classify_candidate(
+                    exact_match,
+                    similarity_score=EXACT_MATCH_SIMILARITY_SCORE,
+                ),
+            ]
         else:
             embed_queue.append((index, change.name.strip()))
 

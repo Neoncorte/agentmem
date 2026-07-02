@@ -50,6 +50,10 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 
+def _elapsed_ms(since: float) -> float:
+    return (time.perf_counter() - since) * 1000
+
+
 async def run_add_document(
         *,
         graph: GraphSessionFactory,
@@ -99,12 +103,19 @@ async def run_add_document(
                     tenant_id=tenant_id,
                 )
 
+        chunking_started = time.perf_counter()
         chunk_drafts = await build_chunk_drafts(normalized, llm_client=llm_client)
         if not chunk_drafts:
             raise AgentMemValidationError(
                 "Document content is empty after normalization",
                 tenant_id=tenant_id,
             )
+        logger.info(
+            "Ingest chunking complete tenant=%s chunks=%d step_time_ms=%.0f",
+            tenant_id,
+            len(chunk_drafts),
+            _elapsed_ms(chunking_started),
+        )
 
         ref_time = as_utc(reference_time) if reference_time is not None else datetime.now(tz=UTC)
         doc_metadata = metadata or {}
@@ -124,13 +135,26 @@ async def run_add_document(
         for draft in chunk_drafts:
             chunk_uuid = str(uuid.uuid4())
 
+            entity_extract_started = time.perf_counter()
             extract_result = await extract_entities_from_chunk(
                 llm_client=llm_client,
                 chunk_text=draft.content,
                 prev_chunk_entities=prev_chunk_entities,
             )
             warnings.extend(extract_result.warnings)
+            logger.info(
+                "Ingest entity extract complete tenant=%s document=%s chunk=%d/%d "
+                "changes=%d warnings=%d step_time_ms=%.0f",
+                tenant_id,
+                document_uuid,
+                draft.index + 1,
+                draft.chunk_total,
+                len(extract_result.changes),
+                len(extract_result.warnings),
+                _elapsed_ms(entity_extract_started),
+            )
 
+            entity_classify_started = time.perf_counter()
             async with graph.session() as session:
                 classify_result = await classify_entities_from_chunk(
                     session=session,
@@ -141,15 +165,43 @@ async def run_add_document(
                     prev_chunk_entities=prev_chunk_entities,
                 )
             warnings.extend(classify_result.warnings)
+            logger.info(
+                "Ingest entity classify complete tenant=%s document=%s chunk=%d/%d "
+                "classified=%d target_entities=%d warnings=%d step_time_ms=%.0f",
+                tenant_id,
+                document_uuid,
+                draft.index + 1,
+                draft.chunk_total,
+                len(classify_result.classified),
+                len(classify_result.target_entities),
+                len(classify_result.warnings),
+                _elapsed_ms(entity_classify_started),
+            )
 
+            fact_extract_started = time.perf_counter()
             fact_extract_result = await extract_facts_from_chunk(
                 llm_client=llm_client,
                 chunk_text=draft.content,
                 target_entities=classify_result.target_entities,
                 prev_chunk_facts=prev_chunk_facts,
+                chunk_entity_uuids=frozenset(
+                    item.uuid for item in classify_result.classified
+                ),
             )
             warnings.extend(fact_extract_result.warnings)
+            logger.info(
+                "Ingest fact extract complete tenant=%s document=%s chunk=%d/%d "
+                "changes=%d warnings=%d step_time_ms=%.0f",
+                tenant_id,
+                document_uuid,
+                draft.index + 1,
+                draft.chunk_total,
+                len(fact_extract_result.changes),
+                len(fact_extract_result.warnings),
+                _elapsed_ms(fact_extract_started),
+            )
 
+            fact_classify_started = time.perf_counter()
             async with graph.session() as session:
                 fact_classify_result = await classify_facts_from_chunk(
                     session=session,
@@ -161,7 +213,20 @@ async def run_add_document(
                     target_entities=classify_result.target_entities,
                 )
             warnings.extend(fact_classify_result.warnings)
+            logger.info(
+                "Ingest fact classify complete tenant=%s document=%s chunk=%d/%d "
+                "classified=%d target_facts=%d warnings=%d step_time_ms=%.0f",
+                tenant_id,
+                document_uuid,
+                draft.index + 1,
+                draft.chunk_total,
+                len(fact_classify_result.classified),
+                len(fact_classify_result.target_facts),
+                len(fact_classify_result.warnings),
+                _elapsed_ms(fact_classify_started),
+            )
 
+            chunk_persist_started = time.perf_counter()
             async with graph.session() as session:
                 outcome = await build_chunk_persist_plan(
                     session,
@@ -208,7 +273,37 @@ async def run_add_document(
             facts_created += outcome.facts_created
             facts_merged += outcome.facts_merged
             warnings.extend(outcome.warnings)
+            logger.info(
+                "Ingest chunk persist complete tenant=%s document=%s chunk=%d/%d "
+                "entities_created=%d entities_merged=%d facts_created=%d facts_merged=%d "
+                "warnings=%d step_time_ms=%.0f",
+                tenant_id,
+                document_uuid,
+                draft.index + 1,
+                draft.chunk_total,
+                outcome.entities_created,
+                outcome.entities_merged,
+                outcome.facts_created,
+                outcome.facts_merged,
+                len(outcome.warnings),
+                _elapsed_ms(chunk_persist_started),
+            )
 
+        processing_time_ms = (time.perf_counter() - started) * 1000
+        logger.info(
+            "Ingest complete tenant=%s document=%s chunks=%d "
+            "entities_created=%d entities_merged=%d facts_created=%d facts_merged=%d "
+            "warnings=%d processing_time_ms=%.0f",
+            tenant_id,
+            document_uuid,
+            chunks_persisted,
+            entities_created,
+            entities_merged,
+            facts_created,
+            facts_merged,
+            len(warnings),
+            processing_time_ms,
+        )
         return IngestReport(
             document_uuid=document_uuid,
             entities_created=entities_created,
@@ -217,7 +312,7 @@ async def run_add_document(
             facts_merged=facts_merged,
             facts_rejected=0,
             warnings=warnings,
-            processing_time_ms=(time.perf_counter() - started) * 1000,
+            processing_time_ms=processing_time_ms,
         )
     except Exception as exc:
         if document_uuid is not None and chunks_persisted > 0:

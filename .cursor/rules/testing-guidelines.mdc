@@ -76,6 +76,23 @@ Do not commit new `documents/` or `expected/` files without a test that loads th
 
 Env: `AGENTMEM_FIXTURE_MODE` (`replay` | `record` | `record-missing`).
 
+After prompt, model, or embedder changes:
+
+```bash
+uv run record-fixtures --replay-only   # ~2 min: unit replay only (prompt/API changes)
+uv run record-fixtures --integration-only  # ~5 min: integration only (needs live API)
+uv run record-fixtures                 # both scopes
+uv run verify-fixtures --replay-only   # quick replay check
+uv run pytest -q                       # full suite; writes .replay-access-manifest.json
+uv run prune-fixtures                  # preview orphans (dry-run)
+uv run prune-fixtures --apply          # move orphans to .prune-trash/ (recoverable)
+uv run restore-fixtures --latest       # undo a bad prune
+```
+
+`prune-fixtures --apply` **moves** files to `tests/fixtures/.prune-trash/`, it does not delete them. Use `--permanently-delete` only when you are sure. Restore with `restore-fixtures --latest`.
+
+`prune-fixtures` requires a manifest from a **green** full-suite `uv run pytest -q` (`pytest_passed: true`). Access is logged append-only during the run (`.replay-access-log.jsonl`) so the manifest is complete even if in-memory tracking is reset mid-session.
+
 After prompt, model, or embedder changes: locally run `record-missing`, review fixture diff, run full `uv run pytest` (includes fixture hygiene tests), commit code + fixtures together (net diff should not leave stale JSON).
 
 ## Anti-patterns (never use)

@@ -13,6 +13,12 @@ dependencies = [
     "pydantic>=2.13.4",
 ]
 
+[project.scripts]
+record-fixtures = "agentmem.devtools.fixture_cli:record_main"
+prune-fixtures = "agentmem.devtools.fixture_cli:prune_main"
+verify-fixtures = "agentmem.devtools.fixture_cli:verify_main"
+restore-fixtures = "agentmem.devtools.fixture_cli:restore_main"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

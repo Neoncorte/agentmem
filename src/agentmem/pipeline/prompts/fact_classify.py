@@ -17,6 +17,8 @@ CLASSIFY RULES:
 5. predicate: assign a SCREAMING_SNAKE_CASE label; prefer reuse from tenant vocabulary when semantically equivalent.
 6. Do not invent facts beyond the change items provided.
 7. Endpoints on the change item are fixed from extraction; candidates may list inverted source/target for the same entity pair — merge only when the semantic relationship is the same (including symmetric relations), otherwise insert.
+8. Each candidate includes similarity_score (higher = closer retrieval match). Prefer update/unchanged
+   only when similarity_score is high AND the fact text describes the same relationship.
 """
 
 _OUTPUT_DISCIPLINE = """
@@ -46,6 +48,11 @@ def build_fact_classify_messages(
                 "id": id_mapper.to_prompt_id(candidate.uuid),
                 "fact": candidate.fact,
                 "predicate": candidate.predicate,
+                **(
+                    {"similarity_score": round(candidate.similarity_score, 4)}
+                    if candidate.similarity_score is not None
+                    else {}
+                ),
             }
             for candidate in candidates
         ]
@@ -80,7 +87,6 @@ def build_fact_classify_messages(
     system = (
         "You classify fact changes for deduplication against existing graph facts. "
         "Return insert, update, or unchanged for each change item.\n"
-        f"Prompt version: {FACT_CLASSIFY_PROMPT_VERSION}\n"
         f"{_CLASSIFY_RULES.strip()}\n"
         f"{_OUTPUT_DISCIPLINE.strip()}"
     )

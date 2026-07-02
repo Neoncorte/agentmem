@@ -1,9 +1,6 @@
 import json
 
-from agentmem.config import (
-    FACT_EXTRACT_PROMPT_VERSION,
-    MIN_FACT_LENGTH,
-)
+from agentmem.config import MIN_FACT_LENGTH
 from agentmem.models.extraction import (
     CarryOverEntity,
     CarryOverFact,
@@ -287,17 +284,38 @@ def test_resolve_entity_endpoint_ambiguous_name_returns_none():
     ) is None
 
 
-def _parse_fact_extract_user_payload(user_content: str) -> tuple[list[dict], list[dict]]:
-    target_block, rest = user_content.split(
-        "Target entities for this chunk (endpoints must come from this set):\n",
+def _parse_fact_extract_entity_block(block: str) -> list[dict]:
+    block = block.strip()
+    if block.startswith("("):
+        return []
+    return json.loads(block)
+
+
+def _parse_fact_extract_user_payload(
+        user_content: str,
+) -> tuple[list[dict], list[dict], list[dict]]:
+    _, rest = user_content.split(
+        "Target entities for this chunk (endpoints must come from either list):\n\n",
         maxsplit=1,
     )
-    target_json, rest = rest.split(
+    _, chunk_json = rest.split(
+        "Entities extracted or updated from this chunk:\n",
+        maxsplit=1,
+    )
+    chunk_json, rest = chunk_json.split(
+        "\n\nExisting entities (from prior chunks / carry-over):\n",
+        maxsplit=1,
+    )
+    existing_json, rest = rest.split(
         "\n\nCarry-over facts from the previous chunk (use id only for updates):\n",
         maxsplit=1,
     )
     carry_over_json, _ = rest.split("\n\nChunk text:\n", maxsplit=1)
-    return json.loads(target_json), json.loads(carry_over_json)
+    return (
+        _parse_fact_extract_entity_block(chunk_json),
+        _parse_fact_extract_entity_block(existing_json),
+        _parse_fact_extract_entity_block(carry_over_json),
+    )
 
 
 def test_build_fact_extract_messages_payload():
@@ -318,19 +336,22 @@ def test_build_fact_extract_messages_payload():
         carry_over,
         entity_id_mapper,
         fact_id_mapper,
+        chunk_entity_uuids=frozenset({_ALICE.uuid}),
     )
     assert not warnings
     system_content = messages[0].content
-    assert FACT_EXTRACT_PROMPT_VERSION in system_content
+    assert "Self-loop (source = target) ONLY" in system_content
     assert "directed edge source → target" in system_content
     assert "fact, source, target" in system_content
     assert "entity_type" not in messages[1].content
 
-    target_payload, carry_over_payload = _parse_fact_extract_user_payload(
-        messages[1].content,
+    chunk_payload, existing_payload, carry_over_payload = (
+        _parse_fact_extract_user_payload(messages[1].content)
     )
-    assert target_payload == [
+    assert chunk_payload == [
         {"id": "a1b2c3d4", "name": "Alice", "summary": _ALICE.summary},
+    ]
+    assert existing_payload == [
         {"id": "e5f6g7h8", "name": "Acme Corp", "summary": _ACME.summary},
     ]
     assert carry_over_payload == [
@@ -369,5 +390,34 @@ def test_skips_carry_over_fact_with_missing_endpoint():
         ],
         entity_id_mapper,
         fact_id_mapper,
+        chunk_entity_uuids=frozenset({_ALICE.uuid, _ACME.uuid}),
     )
     assert any("Carry-over fact skipped" in warning for warning in warnings)
+
+
+def test_build_fact_extract_messages_splits_chunk_and_existing_entities():
+    entity_id_mapper = build_entity_id_mapper([_ALICE, _ACME, _COMPANY_X])
+    messages, warnings = build_fact_extract_messages(
+        "CompanyX expanded operations.",
+        [_ALICE, _ACME, _COMPANY_X],
+        [],
+        entity_id_mapper,
+        build_fact_carry_over_id_mapper([]),
+        chunk_entity_uuids=frozenset({_COMPANY_X.uuid}),
+    )
+    assert not warnings
+    chunk_payload, existing_payload, carry_over_payload = (
+        _parse_fact_extract_user_payload(messages[1].content)
+    )
+    assert chunk_payload == [
+        {
+            "id": entity_id_mapper.to_prompt_id(_COMPANY_X.uuid),
+            "name": _COMPANY_X.name,
+            "summary": _COMPANY_X.summary,
+        },
+    ]
+    assert existing_payload == [
+        {"id": "a1b2c3d4", "name": "Alice", "summary": _ALICE.summary},
+        {"id": "e5f6g7h8", "name": "Acme Corp", "summary": _ACME.summary},
+    ]
+    assert carry_over_payload == []

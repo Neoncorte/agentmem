@@ -38,6 +38,7 @@ class EntityClassifyCandidate(BaseModel):
     name: str
     summary: str
     entity_type: str | None = None
+    similarity_score: float | None = None
 
 
 class EntityClassifyLLMItem(BaseModel):
@@ -103,6 +104,7 @@ class FactClassifyCandidate(BaseModel):
     predicate: str
     source_uuid: str
     target_uuid: str
+    similarity_score: float | None = None
 
 
 class FactClassifyLLMItem(BaseModel):

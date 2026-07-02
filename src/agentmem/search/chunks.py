@@ -4,6 +4,7 @@ from agentmem.models.chunk import Chunk
 from agentmem.models.document import Document
 from agentmem.models.search import ChunkHit
 from agentmem.search.citation import format_source_citation
+from agentmem.search.lucene import escape_lucene_query
 from neo4j import AsyncSession
 
 _SNIPPET_STOPWORDS = frozenset({
@@ -111,7 +112,7 @@ async def search_chunks(
         allowed_chunk_uuids: frozenset[str] | None = None,
 ) -> list[ChunkHit]:
     params: dict[str, object] = {
-        "search_query": query,
+        "search_query": escape_lucene_query(query),
         "tenant_id": tenant_id,
         "limit": limit,
     }

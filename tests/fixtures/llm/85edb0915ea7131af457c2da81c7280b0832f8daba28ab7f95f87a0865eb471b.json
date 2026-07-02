@@ -1,0 +1,18 @@
+{
+  "response": {
+    "facts": [
+      {
+        "fact": "Acme Corp Annual Report documents North America Operations.",
+        "id": null,
+        "source": "00000006",
+        "target": "00000005"
+      },
+      {
+        "fact": "Acme Corp operates in North America Operations.",
+        "id": null,
+        "source": "00000004",
+        "target": "00000005"
+      }
+    ]
+  }
+}

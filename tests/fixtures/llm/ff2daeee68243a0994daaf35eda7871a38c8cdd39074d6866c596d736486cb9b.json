@@ -1,0 +1,18 @@
+{
+  "response": {
+    "facts": [
+      {
+        "action": "insert",
+        "fact": "Acme Corp operates in North America Operations.",
+        "id": null,
+        "predicate": "OPERATES_IN"
+      },
+      {
+        "action": "insert",
+        "fact": "Acme Corp Annual Report covers North America Operations.",
+        "id": null,
+        "predicate": "COVERS"
+      }
+    ]
+  }
+}

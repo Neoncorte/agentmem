@@ -60,12 +60,13 @@ async def test_vector_fact_candidates_accepts_inverted_endpoints():
     session = AsyncMock()
     with pytest.MonkeyPatch.context() as monkeypatch:
         monkeypatch.setattr(
-            "agentmem.pipeline.classify_facts.search_facts",
+            "agentmem.pipeline.classify_facts.search_facts_hybrid",
             AsyncMock(return_value=[hit]),
         )
         candidates = await _vector_fact_candidates(
             session,
             "tenant-test",
+            hit.fact,
             [0.1, 0.2],
             source_uuid=source_uuid,
             target_uuid=target_uuid,

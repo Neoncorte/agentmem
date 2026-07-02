@@ -15,6 +15,11 @@ from agentmem.models.extraction import (
 )
 from agentmem.models.fact import Fact
 from agentmem.models.search import FactHit
+from agentmem.pipeline.classify_candidates import (
+    EXACT_MATCH_SIMILARITY_SCORE,
+    classify_candidate_fetch_limit,
+    select_classify_candidates,
+)
 from agentmem.pipeline.normalize import compute_fact_hash
 from agentmem.pipeline.prompts.fact_classify import build_fact_classify_messages
 from agentmem.pipeline.short_id import build_fact_classify_id_mapper
@@ -24,17 +29,22 @@ from agentmem.pipeline.validate_fact_classify import (
     remap_classify_llm_ids,
     validate_fact_classify_batch,
 )
-from agentmem.search.facts import search_facts
+from agentmem.search.facts import search_facts_hybrid
 from neo4j import AsyncSession
 
 
-def _fact_to_classify_candidate(fact: Fact) -> FactClassifyCandidate:
+def _fact_to_classify_candidate(
+        fact: Fact,
+        *,
+        similarity_score: float | None = None,
+) -> FactClassifyCandidate:
     return FactClassifyCandidate(
         uuid=fact.uuid,
         fact=fact.fact,
         predicate=fact.predicate,
         source_uuid=fact.source_entity_uuid,
         target_uuid=fact.target_entity_uuid,
+        similarity_score=similarity_score,
     )
 
 
@@ -45,26 +55,29 @@ def _fact_hit_to_classify_candidate(hit: FactHit) -> FactClassifyCandidate:
         predicate=hit.predicate,
         source_uuid=hit.source_entity.uuid,
         target_uuid=hit.target_entity.uuid,
+        similarity_score=hit.score,
     )
 
 
 async def _vector_fact_candidates(
         session: AsyncSession,
         tenant_id: str,
+        fact_text: str,
         query_embedding: list[float],
         *,
         source_uuid: str,
         target_uuid: str,
         k: int = FACT_CANDIDATE_K,
 ) -> list[FactClassifyCandidate]:
-    hits = await search_facts(
+    hits = await search_facts_hybrid(
         session,
         tenant_id=tenant_id,
+        query=fact_text,
         query_embedding=query_embedding,
-        limit=k * 2,
+        limit=classify_candidate_fetch_limit(k),
     )
     filtered = [
-        _fact_hit_to_classify_candidate(hit)
+        hit
         for hit in hits
         if endpoints_in_same_group(
             hit.source_entity.uuid,
@@ -73,7 +86,12 @@ async def _vector_fact_candidates(
             target_uuid,
         )
     ]
-    return filtered[:k]
+    selected = select_classify_candidates(
+        filtered,
+        score_fn=lambda hit: hit.score,
+        k=k,
+    )
+    return [_fact_hit_to_classify_candidate(hit) for hit in selected]
 
 
 async def retrieve_candidates_for_changes(
@@ -108,7 +126,12 @@ async def retrieve_candidates_for_changes(
                 fact_hash,
             )
         if exact_match is not None:
-            candidates_by_change[index] = [_fact_to_classify_candidate(exact_match)]
+            candidates_by_change[index] = [
+                _fact_to_classify_candidate(
+                    exact_match,
+                    similarity_score=EXACT_MATCH_SIMILARITY_SCORE,
+                ),
+            ]
         else:
             embed_queue.append((index, change.fact.strip()))
 
@@ -119,6 +142,7 @@ async def retrieve_candidates_for_changes(
             candidates_by_change[index] = await _vector_fact_candidates(
                 session,
                 tenant_id,
+                change.fact.strip(),
                 query_embedding,
                 source_uuid=change.source_uuid,
                 target_uuid=change.target_uuid,

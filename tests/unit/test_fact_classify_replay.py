@@ -69,13 +69,14 @@ def empty_graph(monkeypatch):
     async def _no_vector_candidates(
             session,
             tenant_id,
+            fact_text,
             query_embedding,
             *,
             source_uuid,
             target_uuid,
             k=3,
     ):
-        del session, tenant_id, query_embedding, source_uuid, target_uuid, k
+        del session, tenant_id, fact_text, query_embedding, source_uuid, target_uuid, k
         return []
 
     async def _no_predicates(session, tenant_id):
@@ -143,7 +144,9 @@ async def _target_entities(replay_llm, replay_embedder, content_name: str, conte
         changes=extract_result.changes,
         prev_chunk_entities=[],
     )
-    return classify_result.target_entities
+    return classify_result.target_entities, frozenset(
+        item.uuid for item in classify_result.classified
+    )
 
 
 async def test_classify_empty_changes_is_noop():
@@ -172,7 +175,7 @@ async def test_classify_empty_changes_is_noop():
 
 @pytest.mark.replay
 async def test_classify_company_info_json_replay(replay_llm, replay_embedder, empty_graph):
-    target_entities = await _target_entities(
+    target_entities, chunk_entity_uuids = await _target_entities(
         replay_llm,
         replay_embedder,
         "company_info.json",
@@ -185,6 +188,7 @@ async def test_classify_company_info_json_replay(replay_llm, replay_embedder, em
         chunk_text=normalized,
         target_entities=target_entities,
         prev_chunk_facts=[],
+        chunk_entity_uuids=chunk_entity_uuids,
     )
     assert extract_result.changes
 
@@ -206,7 +210,7 @@ async def test_classify_company_info_json_replay(replay_llm, replay_embedder, em
 
 @pytest.mark.replay
 async def test_classify_neoncorte_about_markdown_replay(replay_llm, replay_embedder, empty_graph):
-    target_entities = await _target_entities(
+    target_entities, chunk_entity_uuids = await _target_entities(
         replay_llm,
         replay_embedder,
         "neoncorte_about.md",
@@ -219,6 +223,7 @@ async def test_classify_neoncorte_about_markdown_replay(replay_llm, replay_embed
         chunk_text=normalized,
         target_entities=target_entities,
         prev_chunk_facts=[],
+        chunk_entity_uuids=chunk_entity_uuids,
     )
     assert extract_result.changes
 
@@ -244,24 +249,14 @@ async def test_classify_carry_through_plus_insert_replay(
         empty_graph,
 ):
     chunk_text = await _multi_section_chunk(replay_llm, 0)
-    extract_result = await extract_entities_from_chunk(
-        llm_client=replay_llm,
-        chunk_text=chunk_text,
-        prev_chunk_entities=[],
-    )
-    classify_result = await classify_entities_from_chunk(
-        session=None,
-        llm_client=replay_llm,
-        embedder_client=replay_embedder,
-        tenant_id="tenant-replay-fact-classify-multi-chunk-0",
-        changes=extract_result.changes,
-        prev_chunk_entities=[],
-    )
     fact_extract_result = await extract_facts_from_chunk(
         llm_client=replay_llm,
         chunk_text=chunk_text,
-        target_entities=classify_result.target_entities,
+        target_entities=_MULTI_SECTION_CARRY_OVER,
         prev_chunk_facts=[],
+        chunk_entity_uuids=frozenset(
+            entity.uuid for entity in _MULTI_SECTION_CARRY_OVER
+        ),
     )
     assert fact_extract_result.changes
 
@@ -272,7 +267,7 @@ async def test_classify_carry_through_plus_insert_replay(
         tenant_id="tenant-replay-fact-classify-multi-chunk-0",
         changes=fact_extract_result.changes,
         prev_chunk_facts=[],
-        target_entities=classify_result.target_entities,
+        target_entities=_MULTI_SECTION_CARRY_OVER,
     )
 
     assert len(result.target_facts) == len(fact_extract_result.changes)
@@ -289,6 +284,7 @@ async def test_classify_empty_step5_changes_returns_carry_over(replay_llm, repla
         chunk_text=chunk_text,
         target_entities=_MULTI_SECTION_CARRY_OVER,
         prev_chunk_facts=_MULTI_SECTION_CARRY_OVER_FACTS,
+        chunk_entity_uuids=frozenset(),
     )
     assert fact_extract_result.changes == []
 

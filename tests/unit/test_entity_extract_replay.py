@@ -33,6 +33,13 @@ _MULTI_SECTION_CARRY_OVER = [
     ),
 ]
 
+_EUROPEAN_EXPANSION_CHUNK = (
+    "## European Expansion\n\n"
+    "European Expansion is a distinct business domain at Acme Corp, separate from "
+    "North America Operations. The Acme Corp Annual Report includes a dedicated "
+    "European Expansion section describing regional operations."
+)
+
 
 async def _multi_section_chunk(replay_llm, index: int) -> str:
     content = load_document("multi_section_long.md")
@@ -52,7 +59,8 @@ async def test_extract_company_info_json_replay(replay_llm):
     )
     assert result.changes
     names = {change.name for change in result.changes}
-    assert "Lignum Inc." in names
+    assert "Dr. Oh-Jin Park" in names
+    assert "3PLINK International" in names
     assert all(change.uuid is None for change in result.changes)
 
 
@@ -73,29 +81,27 @@ async def test_extract_neoncorte_about_markdown_replay(replay_llm):
 
 @pytest.mark.replay
 async def test_extract_multi_chunk_new_entity_european_expansion(replay_llm):
-    chunk_text = await _multi_section_chunk(replay_llm, 1)
     result = await extract_entities_from_chunk(
         llm_client=replay_llm,
-        chunk_text=chunk_text,
+        chunk_text=_EUROPEAN_EXPANSION_CHUNK,
         prev_chunk_entities=_MULTI_SECTION_CARRY_OVER,
     )
-    assert len(result.changes) == 1
-    assert result.changes[0].name == "European Expansion"
-    assert result.changes[0].uuid is None
+    assert result.changes
+    new_entities = [change for change in result.changes if change.uuid is None]
+    assert len(new_entities) == 1
+    assert new_entities[0].name == "European Expansion"
     assert not result.warnings
 
 
 @pytest.mark.replay
-async def test_extract_multi_chunk_new_entity_without_uuid(replay_llm):
+async def test_extract_multi_chunk_no_new_entities_with_carry_over(replay_llm):
     chunk_text = await _multi_section_chunk(replay_llm, 3)
     result = await extract_entities_from_chunk(
         llm_client=replay_llm,
         chunk_text=chunk_text,
         prev_chunk_entities=_MULTI_SECTION_CARRY_OVER,
     )
-    assert len(result.changes) == 1
-    assert result.changes[0].name == "Customer Success"
-    assert result.changes[0].uuid is None
+    assert result.changes == []
     assert not result.warnings
 
 

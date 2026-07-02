@@ -4,6 +4,7 @@ from agentmem.clients.protocols import (
 )
 from agentmem.clients.replay import (
     fingerprint_request,
+    fixture_miss_message,
     fixture_mode,
     load_fixture,
     save_fixture,
@@ -60,7 +61,7 @@ class ReplayLLMClient:
             return response_model.model_validate(cached["response"])
 
         if mode == "replay":
-            raise FileNotFoundError(f"Missing LLM replay fixture: llm/{fingerprint}.json")
+            raise FileNotFoundError(fixture_miss_message("llm", fingerprint))
 
         result = await self._live_client.complete_json(
             messages,
@@ -94,7 +95,7 @@ class ReplayLLMClient:
             return str(cached["response"])
 
         if mode == "replay":
-            raise FileNotFoundError(f"Missing LLM replay fixture: llm/{fingerprint}.json")
+            raise FileNotFoundError(fixture_miss_message("llm", fingerprint))
 
         result = await self._live_client.complete_text(
             messages,

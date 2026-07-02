@@ -1,10 +1,7 @@
 import json
 
 from agentmem.clients.protocols import ChatMessage
-from agentmem.config import (
-    ENTITY_CLASSIFY_PROMPT_VERSION,
-    ENTITY_SUMMARY_SOFT_LIMIT_TOKENS,
-)
+from agentmem.config import ENTITY_SUMMARY_SOFT_LIMIT_TOKENS
 from agentmem.models.extraction import (
     EntityClassifyCandidate,
     EntityExtractChange,
@@ -22,6 +19,8 @@ CLASSIFY RULES:
 6. Summary: max ~{ENTITY_SUMMARY_SOFT_LIMIT_TOKENS} tokens.
 7. entity_type: assign a concise type label (required); reuse tenant vocabulary when appropriate.
 8. Do not invent entities beyond the change items provided.
+9. Each candidate includes similarity_score (higher = closer retrieval match). Prefer update/unchanged
+   only when similarity_score is high AND names/semantics clearly refer to the same entity.
 """
 
 _OUTPUT_DISCIPLINE = """
@@ -56,6 +55,11 @@ def build_entity_classify_messages(
                     if candidate.entity_type is not None
                     else {}
                 ),
+                **(
+                    {"similarity_score": round(candidate.similarity_score, 4)}
+                    if candidate.similarity_score is not None
+                    else {}
+                ),
             }
             for candidate in candidates
         ]
@@ -88,7 +92,6 @@ def build_entity_classify_messages(
     system = (
         "You classify entity changes for deduplication against existing graph entities. "
         "Return insert, update, or unchanged for each change item.\n"
-        f"Prompt version: {ENTITY_CLASSIFY_PROMPT_VERSION}\n"
         f"{_CLASSIFY_RULES.strip()}\n"
         f"{_OUTPUT_DISCIPLINE.strip()}"
     )

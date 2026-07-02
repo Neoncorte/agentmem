@@ -1,0 +1,21 @@
+{
+  "response": {
+    "entities": [
+      {
+        "id": null,
+        "name": "Dr. Oh-Jin Park",
+        "summary": "Operates 3PLINK International from Daejeon, South Korea."
+      },
+      {
+        "id": null,
+        "name": "3PLINK International",
+        "summary": "An international company operated by Dr. Oh-Jin Park."
+      },
+      {
+        "id": null,
+        "name": "Daejeon, South Korea",
+        "summary": "Location where Dr. Oh-Jin Park operates 3PLINK International."
+      }
+    ]
+  }
+}

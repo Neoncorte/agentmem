@@ -4,6 +4,7 @@ from agentmem.models.search import (
     EntityHit,
     EntitySummary,
 )
+from agentmem.search.lucene import escape_lucene_query
 from agentmem.search.merge import (
     filter_vector_channel,
     merge_hybrid_hits,
@@ -48,7 +49,7 @@ async def _entity_fts_hits(
         allowed_chunk_uuids: frozenset[str] | None,
 ) -> list[_EntityChannelHit]:
     params: dict[str, object] = {
-        "search_query": query,
+        "search_query": escape_lucene_query(query),
         "tenant_id": tenant_id,
         "limit": limit,
     }

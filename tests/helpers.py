@@ -19,6 +19,11 @@ REFERENCE_TIME = datetime(2025, 6, 1, 12, 0, 0, tzinfo=UTC)
 # Models/dimensions for record/replay fixture fingerprints. Must match committed
 # fixtures and .env.example; CI has no .env and uses these defaults via conftest.
 REPLAY_LLM_MODEL = "xiaomi/mimo-v2.5-pro"
+REPLAY_LLM_MODEL_PROVIDER = {
+    "order": ["xiaomi/fp8"],
+    "allow_fallbacks": True,
+}
+REPLAY_SMALL_LLM_MODEL_PROVIDER = None
 REPLAY_EMBEDDING_MODEL = "qwen/qwen3-embedding-8b"
 REPLAY_EMBEDDING_DIMENSIONS = 4096
 
