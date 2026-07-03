@@ -1,0 +1,11 @@
+{
+  "response": {
+    "entities": [
+      {
+        "id": null,
+        "name": "Acme Corp",
+        "summary": "A company that operates in North America and across multiple regions and product lines."
+      }
+    ]
+  }
+}

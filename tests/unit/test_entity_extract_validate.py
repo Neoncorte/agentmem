@@ -126,6 +126,23 @@ def test_accepts_summary_at_max_length_300():
     assert changes[0].summary == summary
 
 
+def test_validation_binds_search_hint_entity_by_name():
+    carry_over = [
+        CarryOverEntity(
+            uuid="ccc-3333-0000-4000-8000-000000000003",
+            name="NVIDIA Inception",
+            summary="Graph summary from search hint.",
+        ),
+    ]
+    changes, warnings = _validate(
+        [EntityExtractLLMItem(name="NVIDIA Inception", summary="Chunk delta summary.")],
+        carry_over=carry_over,
+    )
+    assert not warnings
+    assert len(changes) == 1
+    assert changes[0].uuid == carry_over[0].uuid
+
+
 def test_rejects_ambiguous_carry_over_name_match():
     carry_over = [
         CarryOverEntity(

@@ -5,7 +5,7 @@
         "action": "insert",
         "fact": "Lignum Inc. is a biomaterials company located in Daejeon, South Korea.",
         "id": null,
-        "predicate": "COMPANY_LOCATION"
+        "predicate": "HEADQUARTERS_LOCATION"
       },
       {
         "action": "insert",
@@ -35,7 +35,7 @@
         "action": "insert",
         "fact": "Dr. Oh-Jin Park is associated with Lignum Inc.",
         "id": null,
-        "predicate": "PERSON_ASSOCIATED_WITH_COMPANY"
+        "predicate": "ASSOCIATED_WITH"
       },
       {
         "action": "insert",
@@ -47,19 +47,19 @@
         "action": "insert",
         "fact": "Dr. Oh-Jin Park operates 3PLINK International as a consulting platform.",
         "id": null,
-        "predicate": "OPERATES_CONSULTING_PLATFORM"
+        "predicate": "OPERATES_BUSINESS"
       },
       {
         "action": "insert",
         "fact": "3PLINK International is a consulting platform for science-based businesses.",
         "id": null,
-        "predicate": "COMPANY_DESCRIPTION"
+        "predicate": "BUSINESS_DESCRIPTION"
       },
       {
         "action": "insert",
         "fact": "Dr. Oh-Jin Park maintains an academic position with the ExpandFibre ecosystem.",
         "id": null,
-        "predicate": "MAINTAINS_ACADEMIC_POSITION"
+        "predicate": "ACADEMIC_POSITION"
       },
       {
         "action": "insert",
@@ -71,13 +71,13 @@
         "action": "insert",
         "fact": "Lignum Inc. has wet-lab infrastructure focused on materials such as polymer characterization and injection molding.",
         "id": null,
-        "predicate": "WET_LAB_INFRASTRUCTURE"
+        "predicate": "INFRASTRUCTURE"
       },
       {
         "action": "insert",
         "fact": "Dr. Oh-Jin Park could broker introductions to biotech clients in his network.",
         "id": null,
-        "predicate": "COULD_BROKER_INTRODUCTIONS"
+        "predicate": "BROKER_INTRODUCTIONS"
       }
     ]
   }

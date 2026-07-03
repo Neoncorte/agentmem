@@ -17,7 +17,7 @@
         "action": "insert",
         "fact": "Neoncorte Bio authored the publication Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI-driven Multiparametric Rational Design.",
         "id": null,
-        "predicate": "AUTHORED_PUBLICATION"
+        "predicate": "AUTHORED"
       },
       {
         "action": "insert",
@@ -35,7 +35,7 @@
         "action": "insert",
         "fact": "Neoncorte Bio's AI platform generates and ranks candidate biomolecules based on user-provided targets and desired functions.",
         "id": null,
-        "predicate": "PLATFORM_CAPABILITY"
+        "predicate": "PLATFORM_FUNCTIONALITY"
       }
     ]
   }

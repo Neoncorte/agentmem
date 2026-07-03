@@ -133,6 +133,7 @@ async def hydrate_fact_hit(
         fact_uuid: str,
         score: float,
         matched_via: list[str],
+        vector_score: float | None = None,
 ) -> FactHit | None:
     return await _hydrate_fact_hit(
         session,
@@ -140,6 +141,7 @@ async def hydrate_fact_hit(
         fact_uuid=fact_uuid,
         score=score,
         matched_via=matched_via,
+        vector_score=vector_score,
     )
 
 
@@ -150,6 +152,7 @@ async def _hydrate_fact_hit(
         fact_uuid: str,
         score: float,
         matched_via: list[str],
+        vector_score: float | None = None,
 ) -> FactHit | None:
     fact_result = await session.run(
         """
@@ -210,6 +213,7 @@ async def _hydrate_fact_hit(
         ),
         score=score,
         matched_via=matched_via,
+        vector_score=vector_score,
         source=citation,
         source_chunk=None,
     )
@@ -251,6 +255,7 @@ async def search_facts_hybrid(
         fts_score_fn=lambda hit: hit.score,
         vector_score_fn=lambda hit: hit.score,
     )
+    vector_scores = {hit.fact_uuid: hit.score for hit in vector_hits}
 
     hits: list[FactHit] = []
     for fact_uuid, score, matched_via in (
@@ -262,6 +267,7 @@ async def search_facts_hybrid(
             fact_uuid=fact_uuid,
             score=score,
             matched_via=matched_via,
+            vector_score=vector_scores.get(fact_uuid),
         )
         if hydrated is not None:
             hits.append(hydrated)
@@ -290,6 +296,7 @@ async def search_facts(
             fact_uuid=channel_hit.fact_uuid,
             score=channel_hit.score,
             matched_via=["vector"],
+            vector_score=channel_hit.score,
         )
         if hydrated is not None:
             hits.append(hydrated)

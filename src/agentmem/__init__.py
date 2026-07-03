@@ -6,10 +6,12 @@ from agentmem.models import (
     NotFoundError,
     TenantIngestBusyError,
 )
+from agentmem.models.domain_vocabulary import DomainVocabulary
 
 __all__ = [
     "AgentMemError",
     "AgentMemValidationError",
+    "DomainVocabulary",
     "KnowledgeBase",
     "NotFoundError",
     "TenantIngestBusyError",

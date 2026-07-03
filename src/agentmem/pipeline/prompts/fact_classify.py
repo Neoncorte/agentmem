@@ -33,10 +33,12 @@ def build_fact_classify_messages(
         changes: list[FactExtractChange],
         candidates_by_change: list[list[FactClassifyCandidate]],
         id_mapper: CarryOverIdMapper,
+        entity_id_mapper: CarryOverIdMapper,
         predicates: list[str],
         *,
         predicate_vocab_capped: bool = False,
         predicate_vocab_total: int = 0,
+        graph_vocab_display_count: int | None = None,
 ) -> list[ChatMessage]:
     if len(changes) != len(candidates_by_change):
         raise ValueError("changes and candidates_by_change must have the same length")
@@ -59,8 +61,8 @@ def build_fact_classify_messages(
         items_payload.append(
             {
                 "fact": change.fact,
-                "source_uuid": change.source_uuid,
-                "target_uuid": change.target_uuid,
+                "source_id": entity_id_mapper.to_prompt_id(change.source_uuid),
+                "target_id": entity_id_mapper.to_prompt_id(change.target_uuid),
                 "candidates": candidate_payload,
             },
         )
@@ -71,9 +73,14 @@ def build_fact_classify_messages(
         else "(none yet for this tenant)"
     )
     if predicate_vocab_capped:
+        display_count = (
+            graph_vocab_display_count
+            if graph_vocab_display_count is not None
+            else len(predicates)
+        )
         vocab_intro = (
             "Known predicates in this tenant "
-            f"(top {len(predicates)} by frequency of {predicate_vocab_total}; "
+            f"(top {display_count} by frequency of {predicate_vocab_total}; "
             "soft vocabulary, prefer reuse when equivalent; "
             "new predicates allowed when none match):\n"
         )

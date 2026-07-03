@@ -4,6 +4,7 @@ from agentmem.clients.protocols import (
 )
 from agentmem.config import ENTITY_CANDIDATE_K
 from agentmem.graph import entities as graph_entities
+from agentmem.models.domain_vocabulary import DomainVocabulary
 from agentmem.models.entity import Entity
 from agentmem.models.extraction import (
     CarryOverEntity,
@@ -19,6 +20,7 @@ from agentmem.pipeline.classify_candidates import (
     classify_candidate_fetch_limit,
     select_classify_candidates,
 )
+from agentmem.pipeline.domain_vocabulary import merge_recommended_vocab
 from agentmem.pipeline.normalize import normalize_entity_name
 from agentmem.pipeline.prompts.entity_classify import build_entity_classify_messages
 from agentmem.pipeline.short_id import (
@@ -48,12 +50,16 @@ def _entity_to_classify_candidate(
 
 
 def _entity_hit_to_classify_candidate(hit: EntityHit) -> EntityClassifyCandidate:
+    if hit.vector_score is None:
+        raise ValueError(
+            f"Entity classify candidate {hit.entity.uuid!r} missing vector_score",
+        )
     return EntityClassifyCandidate(
         uuid=hit.entity.uuid,
         name=hit.entity.canonical_name,
         summary=hit.entity.summary,
         entity_type=hit.entity.entity_type,
-        similarity_score=hit.score,
+        similarity_score=hit.vector_score,
     )
 
 
@@ -73,8 +79,9 @@ async def _vector_entity_candidates(
         limit=classify_candidate_fetch_limit(k),
         allowed_chunk_uuids=None,
     )
+    vector_hits = [hit for hit in hits if hit.vector_score is not None]
     selected = select_classify_candidates(
-        hits,
+        vector_hits,
         score_fn=lambda hit: hit.score,
         k=k,
     )
@@ -203,6 +210,7 @@ async def classify_entities_from_chunk(
         tenant_id: str,
         changes: list[EntityExtractChange],
         prev_chunk_entities: list[CarryOverEntity],
+        domain_vocabulary: DomainVocabulary | None = None,
 ) -> EntityClassifyResult:
     if not changes:
         return EntityClassifyResult(
@@ -230,9 +238,15 @@ async def classify_entities_from_chunk(
         prev_chunk_entities,
         candidates_by_change,
     )
-    entity_types, entity_type_vocab_capped, entity_type_vocab_total = (
+    graph_entity_types, entity_type_vocab_capped, entity_type_vocab_total = (
         await graph_entities.list_entity_types_for_classify_prompt(session, tenant_id)
     )
+    recommended_entity_types = (
+        domain_vocabulary.recommended_entity_types
+        if domain_vocabulary is not None and domain_vocabulary.has_entity_types()
+        else []
+    )
+    entity_types = merge_recommended_vocab(recommended_entity_types, graph_entity_types)
 
     messages = build_entity_classify_messages(
         changes,
@@ -241,6 +255,7 @@ async def classify_entities_from_chunk(
         entity_types,
         entity_type_vocab_capped=entity_type_vocab_capped,
         entity_type_vocab_total=entity_type_vocab_total,
+        graph_vocab_display_count=len(graph_entity_types),
     )
     response = await llm_client.complete_json(messages, EntityClassifyLLMResponse)
     aligned_entities, batch_warnings = _align_classify_response(response.entities, changes)

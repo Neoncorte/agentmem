@@ -16,6 +16,7 @@ from agentmem.models.common import (
     as_utc,
     validate_index_keys,
 )
+from agentmem.models.domain_vocabulary import DomainVocabulary
 from agentmem.models.enums import (
     ContentType,
     SourceType,
@@ -69,6 +70,7 @@ async def run_add_document(
         metadata: dict[str, Any] | None,
         index_keys: list[str] | None,
         reference_time: datetime | None,
+        domain_vocabulary: DomainVocabulary | None = None,
 ) -> IngestReport:
     validate_index_keys(index_keys, tenant_id=tenant_id)
 
@@ -136,26 +138,30 @@ async def run_add_document(
             chunk_uuid = str(uuid.uuid4())
 
             entity_extract_started = time.perf_counter()
-            extract_result = await extract_entities_from_chunk(
-                llm_client=llm_client,
-                chunk_text=draft.content,
-                prev_chunk_entities=prev_chunk_entities,
-            )
-            warnings.extend(extract_result.warnings)
-            logger.info(
-                "Ingest entity extract complete tenant=%s document=%s chunk=%d/%d "
-                "changes=%d warnings=%d step_time_ms=%.0f",
-                tenant_id,
-                document_uuid,
-                draft.index + 1,
-                draft.chunk_total,
-                len(extract_result.changes),
-                len(extract_result.warnings),
-                _elapsed_ms(entity_extract_started),
-            )
-
-            entity_classify_started = time.perf_counter()
             async with graph.session() as session:
+                extract_result = await extract_entities_from_chunk(
+                    session=session,
+                    llm_client=llm_client,
+                    embedder_client=embedder_client,
+                    tenant_id=tenant_id,
+                    chunk_text=draft.content,
+                    prev_chunk_entities=prev_chunk_entities,
+                    domain_vocabulary=domain_vocabulary,
+                )
+                warnings.extend(extract_result.warnings)
+                logger.info(
+                    "Ingest entity extract complete tenant=%s document=%s chunk=%d/%d "
+                    "changes=%d warnings=%d step_time_ms=%.0f",
+                    tenant_id,
+                    document_uuid,
+                    draft.index + 1,
+                    draft.chunk_total,
+                    len(extract_result.changes),
+                    len(extract_result.warnings),
+                    _elapsed_ms(entity_extract_started),
+                )
+
+                entity_classify_started = time.perf_counter()
                 classify_result = await classify_entities_from_chunk(
                     session=session,
                     llm_client=llm_client,
@@ -163,6 +169,7 @@ async def run_add_document(
                     tenant_id=tenant_id,
                     changes=extract_result.changes,
                     prev_chunk_entities=prev_chunk_entities,
+                    domain_vocabulary=domain_vocabulary,
                 )
             warnings.extend(classify_result.warnings)
             logger.info(
@@ -187,6 +194,7 @@ async def run_add_document(
                 chunk_entity_uuids=frozenset(
                     item.uuid for item in classify_result.classified
                 ),
+                domain_vocabulary=domain_vocabulary,
             )
             warnings.extend(fact_extract_result.warnings)
             logger.info(
@@ -211,6 +219,7 @@ async def run_add_document(
                     changes=fact_extract_result.changes,
                     prev_chunk_facts=prev_chunk_facts,
                     target_entities=classify_result.target_entities,
+                    domain_vocabulary=domain_vocabulary,
                 )
             warnings.extend(fact_classify_result.warnings)
             logger.info(

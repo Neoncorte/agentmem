@@ -1,7 +1,16 @@
 """Shared helpers for integration and replay tests."""
 
 import yaml
+from agentmem.clients.protocols import (
+    EmbedderClient,
+    LLMClient,
+)
 from agentmem.graph.driver import GraphSessionFactory
+from agentmem.models.extraction import (
+    CarryOverEntity,
+    EntityExtractResult,
+)
+from agentmem.pipeline.extract_entities import extract_entities_from_chunk
 from datetime import (
     UTC,
     datetime,
@@ -30,6 +39,25 @@ REPLAY_EMBEDDING_DIMENSIONS = 4096
 
 def load_document(name: str) -> str:
     return (DOCUMENTS_DIR / name).read_text(encoding="utf-8")
+
+
+async def extract_entities_replay(
+        *,
+        replay_llm: LLMClient,
+        replay_embedder: EmbedderClient,
+        chunk_text: str,
+        prev_chunk_entities: list[CarryOverEntity] | None = None,
+        session=None,
+        tenant_id: str = "tenant-replay-extract",
+) -> EntityExtractResult:
+    return await extract_entities_from_chunk(
+        session=session,
+        llm_client=replay_llm,
+        embedder_client=replay_embedder,
+        tenant_id=tenant_id,
+        chunk_text=chunk_text,
+        prev_chunk_entities=prev_chunk_entities or [],
+    )
 
 
 def load_expected(name: str) -> dict[str, Any]:

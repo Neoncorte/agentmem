@@ -40,6 +40,7 @@ def _fact_hit(
         target_entity=EntitySummary(uuid=target_uuid, canonical_name=target_name),
         score=0.9,
         matched_via=["vector"],
+        vector_score=0.9,
         source=citation,
     )
 

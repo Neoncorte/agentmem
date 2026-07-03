@@ -151,6 +151,24 @@ def replay_llm():
     return ReplayLLMClient(live, model=model, small_llm_model=small_llm_model)
 
 
+@pytest.fixture(autouse=True)
+def no_entity_extract_hint_for_replay(request, monkeypatch):
+    """Replay unit tests: empty hint search keeps LLM carry-over fixtures stable."""
+    if request.node.get_closest_marker("replay") is None:
+        return
+    if request.node.get_closest_marker("entity_extract_hint") is not None:
+        return
+
+    async def _no_hint(session, *, tenant_id, chunk_text, embedder_client):
+        del session, tenant_id, chunk_text, embedder_client
+        return []
+
+    monkeypatch.setattr(
+        "agentmem.pipeline.extract_entities.search_entity_extract_hint",
+        _no_hint,
+    )
+
+
 @pytest.fixture
 def replay_embedder():
     from agentmem.clients.openai_embedder import OpenAIEmbedderClient

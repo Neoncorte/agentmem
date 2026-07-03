@@ -131,6 +131,8 @@ def _entity_hit_from_channel(
         hit: _EntityChannelHit,
         score: float,
         matched_via: list[str],
+        *,
+        vector_score: float | None = None,
 ) -> EntityHit:
     return EntityHit(
         entity=EntitySummary(
@@ -141,6 +143,7 @@ def _entity_hit_from_channel(
         ),
         score=score,
         matched_via=matched_via,
+        vector_score=vector_score,
     )
 
 
@@ -179,9 +182,15 @@ async def search_entities_hybrid(
         fts_score_fn=lambda hit: hit.score,
         vector_score_fn=lambda hit: hit.score,
     )
+    vector_scores = {hit.uuid: hit.score for hit in vector_hits}
 
     return [
-        _entity_hit_from_channel(hit, score, matched_via)
+        _entity_hit_from_channel(
+            hit,
+            score,
+            matched_via,
+            vector_score=vector_scores.get(hit.uuid),
+        )
         for hit, score, matched_via in merged
     ]
 
@@ -201,6 +210,6 @@ async def search_entities(
         limit=limit,
     )
     return [
-        _entity_hit_from_channel(hit, hit.score, ["vector"])
+        _entity_hit_from_channel(hit, hit.score, ["vector"], vector_score=hit.score)
         for hit in vector_hits
     ]

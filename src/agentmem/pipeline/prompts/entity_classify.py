@@ -39,6 +39,7 @@ def build_entity_classify_messages(
         *,
         entity_type_vocab_capped: bool = False,
         entity_type_vocab_total: int = 0,
+        graph_vocab_display_count: int | None = None,
 ) -> list[ChatMessage]:
     if len(changes) != len(candidates_by_change):
         raise ValueError("changes and candidates_by_change must have the same length")
@@ -77,9 +78,14 @@ def build_entity_classify_messages(
         else "(none yet for this tenant)"
     )
     if entity_type_vocab_capped:
+        display_count = (
+            graph_vocab_display_count
+            if graph_vocab_display_count is not None
+            else len(entity_types)
+        )
         vocab_intro = (
             "Known entity types in this tenant "
-            f"(top {len(entity_types)} by frequency of {entity_type_vocab_total}; "
+            f"(top {display_count} by frequency of {entity_type_vocab_total}; "
             "soft vocabulary, prefer reuse when appropriate; "
             "new types allowed when none match):\n"
         )

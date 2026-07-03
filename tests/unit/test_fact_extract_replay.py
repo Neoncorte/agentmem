@@ -7,10 +7,12 @@ from agentmem.models.extraction import (
 )
 from agentmem.pipeline.chunking import build_chunk_drafts
 from agentmem.pipeline.classify_entities import classify_entities_from_chunk
-from agentmem.pipeline.extract_entities import extract_entities_from_chunk
 from agentmem.pipeline.extract_facts import extract_facts_from_chunk
 from agentmem.pipeline.normalize import normalize_content
-from tests.helpers import load_document
+from tests.helpers import (
+    extract_entities_replay,
+    load_document,
+)
 
 _MULTI_SECTION_CARRY_OVER = [
     CarryOverEntity(
@@ -97,10 +99,11 @@ async def _multi_section_chunk(replay_llm, index: int) -> str:
 async def _target_entities(replay_llm, replay_embedder, content_name: str, content_type: ContentType):
     content = load_document(content_name)
     normalized = normalize_content(content, content_type)
-    extract_result = await extract_entities_from_chunk(
-        llm_client=replay_llm,
+    extract_result = await extract_entities_replay(
+        replay_llm=replay_llm,
+        replay_embedder=replay_embedder,
         chunk_text=normalized,
-        prev_chunk_entities=[],
+        tenant_id=f"tenant-replay-fact-{content_name}",
     )
     classify_result = await classify_entities_from_chunk(
         session=None,

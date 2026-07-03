@@ -41,13 +41,13 @@
         "action": "insert",
         "fact": "Dr. Oh-Jin Park has expertise in enzyme-catalyzed synthesis and chiral lactones.",
         "id": null,
-        "predicate": "EXPERTISE"
+        "predicate": "EXPERTISE_IN"
       },
       {
         "action": "insert",
         "fact": "Dr. Oh-Jin Park's biocatalysis expertise is not currently applied at Lignum Inc.",
         "id": null,
-        "predicate": "EXPERTISE_NOT_APPLIED"
+        "predicate": "EXPERTISE_NOT_APPLIED_AT"
       },
       {
         "action": "insert",
@@ -59,7 +59,7 @@
         "action": "insert",
         "fact": "3PLINK International is a consulting platform for science-based businesses.",
         "id": null,
-        "predicate": "PLATFORM_DESCRIPTION"
+        "predicate": "COMPANY_DESCRIPTION"
       },
       {
         "action": "insert",

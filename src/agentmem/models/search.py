@@ -100,6 +100,7 @@ class EntityHit(BaseModel):
     entity: EntitySummary
     score: float
     matched_via: list[str] = Field(default_factory=list)
+    vector_score: float | None = None
 
 
 class FactHit(BaseModel):
@@ -110,6 +111,7 @@ class FactHit(BaseModel):
     target_entity: EntitySummary
     score: float
     matched_via: list[str] = Field(default_factory=list)
+    vector_score: float | None = None
     source: SourceCitation
     source_chunk: ChunkHit | None = Field(
         default=None,

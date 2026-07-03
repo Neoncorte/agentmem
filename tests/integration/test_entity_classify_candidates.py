@@ -1,10 +1,14 @@
 import pytest
-from agentmem.config import ENTITY_CANDIDATE_K
+from agentmem.config import (
+    ENTITY_CANDIDATE_K,
+    MIN_VECTOR_SCORE,
+)
 from agentmem.models.entity import EntityCreate
 from agentmem.models.enums import (
     ContentType,
     SourceType,
 )
+from agentmem.pipeline.classify_candidates import classify_candidate_fetch_limit
 from agentmem.pipeline.classify_entities import retrieve_entity_candidates
 from agentmem.pipeline.normalize import normalize_entity_name
 from agentmem.search.entities import search_entities_hybrid
@@ -78,6 +82,8 @@ async def test_entity_classify_hybrid_matches_search_entities_scope(
     query = "Lignum biomaterials"
     embedding = (await replay_embedder.embed([query]))[0]
 
+    fetch_limit = classify_candidate_fetch_limit(ENTITY_CANDIDATE_K)
+
     async with neo4j_driver.session() as session:
         candidates = await retrieve_entity_candidates(
             session,
@@ -91,10 +97,17 @@ async def test_entity_classify_hybrid_matches_search_entities_scope(
             tenant_id=tenant_id,
             query=query,
             query_embedding=embedding,
-            limit=ENTITY_CANDIDATE_K,
+            limit=fetch_limit,
             allowed_chunk_uuids=None,
         )
 
-    candidate_uuids = {candidate.uuid for candidate in candidates}
-    search_uuids = {hit.entity.uuid for hit in search_hits}
-    assert search_uuids <= candidate_uuids
+    vector_scores = {
+        hit.entity.uuid: hit.vector_score
+        for hit in search_hits
+        if hit.vector_score is not None
+    }
+    assert candidates
+    for candidate in candidates:
+        assert candidate.uuid in vector_scores
+        assert candidate.similarity_score == vector_scores[candidate.uuid]
+        assert candidate.similarity_score >= MIN_VECTOR_SCORE

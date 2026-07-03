@@ -5,6 +5,7 @@ from agentmem.models.extraction import (
     CarryOverEntity,
     CarryOverFact,
 )
+from agentmem.pipeline.domain_vocabulary import format_predicates_for_extract_hint
 from agentmem.pipeline.short_id import CarryOverIdMapper
 
 _FACT_RULES = """
@@ -31,6 +32,14 @@ _OUTPUT_DISCIPLINE = """
 OUTPUT DISCIPLINE:
 - Per fact item, output fields in order: fact, source, target (id only for carry-over updates).
 - Return ONLY the JSON matching the response schema. No preamble or trailing notes.
+"""
+
+_DOMAIN_PREDICATES_HINT = """
+DOMAIN RELATIONSHIP HINT (soft recommendation, not a whitelist):
+When this chunk explicitly supports directed relationships between entities in the target set
+typical of these relationship types, consider extracting them: {labels}.
+Also extract any other facts that satisfy the FACT RULES above.
+This hint does not override chunk-only extraction, endpoint rules, carry-over policy, or post-validation.
 """
 
 
@@ -69,6 +78,7 @@ def build_fact_extract_messages(
         fact_id_mapper: CarryOverIdMapper,
         *,
         chunk_entity_uuids: frozenset[str],
+        recommended_predicates: list[str] | None = None,
 ) -> tuple[list[ChatMessage], list[str]]:
     warnings: list[str] = []
     chunk_entities, existing_entities = _split_target_entities(
@@ -118,10 +128,17 @@ def build_fact_extract_messages(
         else "(none — first chunk or empty carry-over)"
     )
 
+    rules_block = _FACT_RULES.strip()
+    if recommended_predicates:
+        hint_labels = format_predicates_for_extract_hint(recommended_predicates)
+        rules_block = (
+            f"{rules_block}\n"
+            f"{_DOMAIN_PREDICATES_HINT.format(labels=hint_labels).strip()}"
+        )
     system = (
         "You extract facts from a single text chunk for a structured knowledge graph. "
         "Return only fact changes relative to the carry-over list.\n"
-        f"{_FACT_RULES.strip()}\n"
+        f"{rules_block}\n"
         f"{_OUTPUT_DISCIPLINE.strip()}"
     )
     user = (

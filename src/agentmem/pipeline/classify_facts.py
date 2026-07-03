@@ -4,6 +4,7 @@ from agentmem.clients.protocols import (
 )
 from agentmem.config import FACT_CANDIDATE_K
 from agentmem.graph import facts as graph_facts
+from agentmem.models.domain_vocabulary import DomainVocabulary
 from agentmem.models.extraction import (
     CarryOverEntity,
     CarryOverFact,
@@ -20,9 +21,13 @@ from agentmem.pipeline.classify_candidates import (
     classify_candidate_fetch_limit,
     select_classify_candidates,
 )
+from agentmem.pipeline.domain_vocabulary import merge_recommended_vocab
 from agentmem.pipeline.normalize import compute_fact_hash
 from agentmem.pipeline.prompts.fact_classify import build_fact_classify_messages
-from agentmem.pipeline.short_id import build_fact_classify_id_mapper
+from agentmem.pipeline.short_id import (
+    build_entity_id_mapper,
+    build_fact_classify_id_mapper,
+)
 from agentmem.pipeline.target_fact_set import build_chunk_target_fact_set
 from agentmem.pipeline.validate import endpoints_in_same_group
 from agentmem.pipeline.validate_fact_classify import (
@@ -49,13 +54,15 @@ def _fact_to_classify_candidate(
 
 
 def _fact_hit_to_classify_candidate(hit: FactHit) -> FactClassifyCandidate:
+    if hit.vector_score is None:
+        raise ValueError(f"Fact classify candidate {hit.fact_uuid!r} missing vector_score")
     return FactClassifyCandidate(
         uuid=hit.fact_uuid,
         fact=hit.fact,
         predicate=hit.predicate,
         source_uuid=hit.source_entity.uuid,
         target_uuid=hit.target_entity.uuid,
-        similarity_score=hit.score,
+        similarity_score=hit.vector_score,
     )
 
 
@@ -79,7 +86,8 @@ async def _vector_fact_candidates(
     filtered = [
         hit
         for hit in hits
-        if endpoints_in_same_group(
+        if hit.vector_score is not None
+           and endpoints_in_same_group(
             hit.source_entity.uuid,
             hit.target_entity.uuid,
             source_uuid,
@@ -231,6 +239,7 @@ async def classify_facts_from_chunk(
         changes: list[FactExtractChange],
         prev_chunk_facts: list[CarryOverFact],
         target_entities: list[CarryOverEntity],
+        domain_vocabulary: DomainVocabulary | None = None,
 ) -> FactClassifyResult:
     if not changes:
         return FactClassifyResult(
@@ -254,23 +263,32 @@ async def classify_facts_from_chunk(
         prev_chunk_facts,
         changes,
     )
+    entity_id_mapper = build_entity_id_mapper(target_entities)
     matched_facts = _build_matched_facts(prev_chunk_facts, candidates_by_change)
     known_hashes_in_group = _build_known_hashes_in_group(
         prev_chunk_facts,
         candidates_by_change,
     )
     target_entity_uuids = {entity.uuid for entity in target_entities}
-    predicates, predicate_vocab_capped, predicate_vocab_total = (
+    graph_predicates, predicate_vocab_capped, predicate_vocab_total = (
         await graph_facts.list_predicates_for_classify_prompt(session, tenant_id)
     )
+    recommended_predicates = (
+        domain_vocabulary.recommended_predicates
+        if domain_vocabulary is not None and domain_vocabulary.has_predicates()
+        else []
+    )
+    predicates = merge_recommended_vocab(recommended_predicates, graph_predicates)
 
     messages = build_fact_classify_messages(
         changes,
         candidates_by_change,
         id_mapper,
+        entity_id_mapper,
         predicates,
         predicate_vocab_capped=predicate_vocab_capped,
         predicate_vocab_total=predicate_vocab_total,
+        graph_vocab_display_count=len(graph_predicates),
     )
     response = await llm_client.complete_json(messages, FactClassifyLLMResponse)
     aligned_facts, batch_warnings = _align_classify_response(response.facts, changes)

@@ -55,11 +55,20 @@ OUTPUT DISCIPLINE:
 - Return ONLY the JSON matching the response schema. No preamble or trailing notes.
 """
 
+_DOMAIN_ENTITY_TYPES_HINT = """
+DOMAIN ENTITY TYPE HINT (soft recommendation, not a whitelist):
+When this chunk explicitly names discrete entities typical of these categories, consider extracting them: {labels}.
+Also extract any other discrete entities that satisfy the ENTITY RULES above.
+This hint does not override chunk-only extraction, no world knowledge, carry-over policy, or post-validation.
+"""
+
 
 def build_entity_extract_messages(
         chunk_text: str,
         carry_over: list[CarryOverEntity],
         id_mapper: CarryOverIdMapper,
+        *,
+        recommended_entity_types: list[str] | None = None,
 ) -> list[ChatMessage]:
     carry_over_payload = [
         {
@@ -74,10 +83,16 @@ def build_entity_extract_messages(
         if carry_over_payload
         else "(none — first chunk or empty carry-over)"
     )
+    rules_block = _ENTITY_RULES.strip()
+    if recommended_entity_types:
+        rules_block = (
+            f"{rules_block}\n"
+            f"{_DOMAIN_ENTITY_TYPES_HINT.format(labels=', '.join(recommended_entity_types)).strip()}"
+        )
     system = (
         "You extract entities from a single text chunk for a structured knowledge graph. "
         "Return only entity changes relative to the carry-over list.\n"
-        f"{_ENTITY_RULES.strip()}\n"
+        f"{rules_block}\n"
         f"{_OUTPUT_DISCIPLINE.strip()}"
     )
     user = (

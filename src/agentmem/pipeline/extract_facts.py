@@ -1,4 +1,5 @@
 from agentmem.clients.protocols import LLMClient
+from agentmem.models.domain_vocabulary import DomainVocabulary
 from agentmem.models.extraction import (
     CarryOverEntity,
     CarryOverFact,
@@ -23,9 +24,15 @@ async def extract_facts_from_chunk(
         target_entities: list[CarryOverEntity],
         prev_chunk_facts: list[CarryOverFact],
         chunk_entity_uuids: frozenset[str],
+        domain_vocabulary: DomainVocabulary | None = None,
 ) -> FactExtractResult:
     entity_id_mapper = build_entity_id_mapper(target_entities)
     fact_id_mapper = build_fact_carry_over_id_mapper(prev_chunk_facts)
+    recommended_predicates = (
+        domain_vocabulary.recommended_predicates
+        if domain_vocabulary is not None and domain_vocabulary.has_predicates()
+        else None
+    )
     messages, prompt_warnings = build_fact_extract_messages(
         chunk_text,
         target_entities,
@@ -33,6 +40,7 @@ async def extract_facts_from_chunk(
         entity_id_mapper,
         fact_id_mapper,
         chunk_entity_uuids=chunk_entity_uuids,
+        recommended_predicates=recommended_predicates,
     )
     response = await llm_client.complete_json(
         messages,

@@ -5,9 +5,11 @@ import pytest
 from agentmem.models.enums import ContentType
 from agentmem.models.extraction import CarryOverEntity
 from agentmem.pipeline.chunking import build_chunk_drafts
-from agentmem.pipeline.extract_entities import extract_entities_from_chunk
 from agentmem.pipeline.normalize import normalize_content
-from tests.helpers import load_document
+from tests.helpers import (
+    extract_entities_replay,
+    load_document,
+)
 
 # Carry-over after chunk 0 of multi_section_long.md (integration UUID sequence).
 _MULTI_SECTION_CARRY_OVER = [
@@ -49,13 +51,13 @@ async def _multi_section_chunk(replay_llm, index: int) -> str:
 
 
 @pytest.mark.replay
-async def test_extract_company_info_json_replay(replay_llm):
+async def test_extract_company_info_json_replay(replay_llm, replay_embedder):
     content = load_document("company_info.json")
     normalized = normalize_content(content, ContentType.JSON)
-    result = await extract_entities_from_chunk(
-        llm_client=replay_llm,
+    result = await extract_entities_replay(
+        replay_llm=replay_llm,
+        replay_embedder=replay_embedder,
         chunk_text=normalized,
-        prev_chunk_entities=[],
     )
     assert result.changes
     names = {change.name for change in result.changes}
@@ -65,13 +67,13 @@ async def test_extract_company_info_json_replay(replay_llm):
 
 
 @pytest.mark.replay
-async def test_extract_neoncorte_about_markdown_replay(replay_llm):
+async def test_extract_neoncorte_about_markdown_replay(replay_llm, replay_embedder):
     content = load_document("neoncorte_about.md")
     normalized = normalize_content(content, ContentType.MARKDOWN)
-    result = await extract_entities_from_chunk(
-        llm_client=replay_llm,
+    result = await extract_entities_replay(
+        replay_llm=replay_llm,
+        replay_embedder=replay_embedder,
         chunk_text=normalized,
-        prev_chunk_entities=[],
     )
     assert result.changes
     names = {change.name.lower() for change in result.changes}
@@ -80,9 +82,10 @@ async def test_extract_neoncorte_about_markdown_replay(replay_llm):
 
 
 @pytest.mark.replay
-async def test_extract_multi_chunk_new_entity_european_expansion(replay_llm):
-    result = await extract_entities_from_chunk(
-        llm_client=replay_llm,
+async def test_extract_multi_chunk_new_entity_european_expansion(replay_llm, replay_embedder):
+    result = await extract_entities_replay(
+        replay_llm=replay_llm,
+        replay_embedder=replay_embedder,
         chunk_text=_EUROPEAN_EXPANSION_CHUNK,
         prev_chunk_entities=_MULTI_SECTION_CARRY_OVER,
     )
@@ -94,10 +97,11 @@ async def test_extract_multi_chunk_new_entity_european_expansion(replay_llm):
 
 
 @pytest.mark.replay
-async def test_extract_multi_chunk_no_new_entities_with_carry_over(replay_llm):
+async def test_extract_multi_chunk_no_new_entities_with_carry_over(replay_llm, replay_embedder):
     chunk_text = await _multi_section_chunk(replay_llm, 3)
-    result = await extract_entities_from_chunk(
-        llm_client=replay_llm,
+    result = await extract_entities_replay(
+        replay_llm=replay_llm,
+        replay_embedder=replay_embedder,
         chunk_text=chunk_text,
         prev_chunk_entities=_MULTI_SECTION_CARRY_OVER,
     )

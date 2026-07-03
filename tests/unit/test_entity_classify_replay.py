@@ -4,9 +4,11 @@ from agentmem.models.enums import ContentType
 from agentmem.models.extraction import CarryOverEntity
 from agentmem.pipeline.chunking import build_chunk_drafts
 from agentmem.pipeline.classify_entities import classify_entities_from_chunk
-from agentmem.pipeline.extract_entities import extract_entities_from_chunk
 from agentmem.pipeline.normalize import normalize_content
-from tests.helpers import load_document
+from tests.helpers import (
+    extract_entities_replay,
+    load_document,
+)
 
 # Carry-over after chunk 0 of multi_section_long.md (integration UUID sequence).
 _MULTI_SECTION_CARRY_OVER = [
@@ -102,10 +104,11 @@ async def test_classify_empty_changes_is_noop():
 async def test_classify_company_info_json_replay(replay_llm, replay_embedder, empty_graph):
     content = load_document("company_info.json")
     normalized = normalize_content(content, ContentType.JSON)
-    extract_result = await extract_entities_from_chunk(
-        llm_client=replay_llm,
+    extract_result = await extract_entities_replay(
+        replay_llm=replay_llm,
+        replay_embedder=replay_embedder,
         chunk_text=normalized,
-        prev_chunk_entities=[],
+        tenant_id="tenant-replay-company-info",
     )
     assert extract_result.changes
 
@@ -129,10 +132,11 @@ async def test_classify_company_info_json_replay(replay_llm, replay_embedder, em
 async def test_classify_neoncorte_about_markdown_replay(replay_llm, replay_embedder, empty_graph):
     content = load_document("neoncorte_about.md")
     normalized = normalize_content(content, ContentType.MARKDOWN)
-    extract_result = await extract_entities_from_chunk(
-        llm_client=replay_llm,
+    extract_result = await extract_entities_replay(
+        replay_llm=replay_llm,
+        replay_embedder=replay_embedder,
         chunk_text=normalized,
-        prev_chunk_entities=[],
+        tenant_id="tenant-replay-neoncorte",
     )
     assert extract_result.changes
 
@@ -159,10 +163,12 @@ async def test_classify_carry_through_plus_insert_replay(
         empty_graph,
 ):
     chunk_text = _EUROPEAN_EXPANSION_CHUNK
-    extract_result = await extract_entities_from_chunk(
-        llm_client=replay_llm,
+    extract_result = await extract_entities_replay(
+        replay_llm=replay_llm,
+        replay_embedder=replay_embedder,
         chunk_text=chunk_text,
         prev_chunk_entities=_MULTI_SECTION_CARRY_OVER,
+        tenant_id="tenant-replay-multi-chunk",
     )
     assert extract_result.changes
     assert any(change.name == "European Expansion" for change in extract_result.changes)

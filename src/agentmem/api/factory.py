@@ -7,6 +7,7 @@ from agentmem.clients.protocols import (
 from agentmem.config import DEFAULT_EMBEDDING_DIMENSIONS
 from agentmem.graph.driver import GraphSessionFactory
 from agentmem.graph.schema import apply_schema
+from agentmem.models.domain_vocabulary import DomainVocabulary
 from neo4j import AsyncDriver
 
 
@@ -17,6 +18,7 @@ async def create_knowledge_base(
         embedder_client: EmbedderClient,
         embedding_dimensions: int = DEFAULT_EMBEDDING_DIMENSIONS,
         database: str | None = None,
+        domain_vocabulary: DomainVocabulary | None = None,
 ) -> KnowledgeBase:
     """Apply schema, wire dependencies, and return a ready KnowledgeBase instance."""
     graph = GraphSessionFactory(driver, database=database)
@@ -28,4 +30,5 @@ async def create_knowledge_base(
         llm_client=llm_client,
         embedder_client=embedder_client,
         ingest_lock=TenantIngestLock(),
+        domain_vocabulary=domain_vocabulary,
     )

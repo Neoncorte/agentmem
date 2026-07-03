@@ -1,8 +1,16 @@
-from agentmem.clients.protocols import LLMClient
+from agentmem.clients.protocols import (
+    EmbedderClient,
+    LLMClient,
+)
+from agentmem.models.domain_vocabulary import DomainVocabulary
 from agentmem.models.extraction import (
     CarryOverEntity,
     EntityExtractLLMResponse,
     EntityExtractResult,
+)
+from agentmem.pipeline.entity_extract_hint import (
+    build_entity_extract_carry_over_hint,
+    search_entity_extract_hint,
 )
 from agentmem.pipeline.prompts.entity_extract import build_entity_extract_messages
 from agentmem.pipeline.short_id import build_carry_over_id_mapper
@@ -10,19 +18,40 @@ from agentmem.pipeline.validate_entity_extract import (
     remap_llm_ids,
     validate_entity_extract_batch,
 )
+from neo4j import AsyncSession
 
 
 async def extract_entities_from_chunk(
         *,
+        session: AsyncSession,
         llm_client: LLMClient,
+        embedder_client: EmbedderClient,
+        tenant_id: str,
         chunk_text: str,
         prev_chunk_entities: list[CarryOverEntity],
+        domain_vocabulary: DomainVocabulary | None = None,
 ) -> EntityExtractResult:
-    id_mapper = build_carry_over_id_mapper(prev_chunk_entities)
+    search_hits = await search_entity_extract_hint(
+        session,
+        tenant_id=tenant_id,
+        chunk_text=chunk_text,
+        embedder_client=embedder_client,
+    )
+    carry_over_hint = build_entity_extract_carry_over_hint(
+        prev_chunk_entities,
+        search_hits,
+    )
+    id_mapper = build_carry_over_id_mapper(carry_over_hint)
+    recommended_entity_types = (
+        domain_vocabulary.recommended_entity_types
+        if domain_vocabulary is not None and domain_vocabulary.has_entity_types()
+        else None
+    )
     messages = build_entity_extract_messages(
         chunk_text,
-        prev_chunk_entities,
+        carry_over_hint,
         id_mapper,
+        recommended_entity_types=recommended_entity_types,
     )
     response = await llm_client.complete_json(
         messages,
@@ -32,6 +61,6 @@ async def extract_entities_from_chunk(
     changes, warnings = validate_entity_extract_batch(
         remapped,
         id_mapper=id_mapper,
-        carry_over=prev_chunk_entities,
+        carry_over=carry_over_hint,
     )
     return EntityExtractResult(changes=changes, warnings=warnings)

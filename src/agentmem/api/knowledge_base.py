@@ -30,6 +30,7 @@ from agentmem.models.document import (
     DocumentCreate,
     DocumentUpdate,
 )
+from agentmem.models.domain_vocabulary import DomainVocabulary
 from agentmem.models.entity import (
     Entity,
     EntityCreate,
@@ -66,11 +67,16 @@ class KnowledgeBase:
             llm_client: LLMClient,
             embedder_client: EmbedderClient,
             ingest_lock: TenantIngestLock | None = None,
+            domain_vocabulary: DomainVocabulary | None = None,
     ) -> None:
         self._graph = graph
         self.llm_client = llm_client
         self.embedder_client = embedder_client
         self._ingest_lock = ingest_lock or TenantIngestLock()
+        self._domain_vocabulary = (
+            None if domain_vocabulary is None or domain_vocabulary.is_empty()
+            else domain_vocabulary
+        )
 
     async def create_document(self, tenant_id: str, data: DocumentCreate) -> Document:
         tenant_id = require_tenant_id(tenant_id)
@@ -210,6 +216,7 @@ class KnowledgeBase:
             llm_client=self.llm_client,
             embedder_client=self.embedder_client,
             ingest_lock=self._ingest_lock,
+            domain_vocabulary=self._domain_vocabulary,
             content=content,
             tenant_id=tenant_id,
             content_type=content_type,
