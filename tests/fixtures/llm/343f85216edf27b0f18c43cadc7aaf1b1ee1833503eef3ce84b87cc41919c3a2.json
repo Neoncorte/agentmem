@@ -1,0 +1,48 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "insert",
+        "entity_type": "Company",
+        "id": null,
+        "name": "Neoncorte Bio",
+        "summary": "A company at the intersection of AI and protein/enzyme engineering, using computational biology, bioinformatics, and machine learning to accelerate enzyme design, reducing costs and development timelines."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Program",
+        "id": null,
+        "name": "NVIDIA Inception",
+        "summary": "A global AI program providing access to cutting-edge GPU technologies, expert guidance, and a global AI ecosystem."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Service",
+        "id": null,
+        "name": "Nebius for Startups",
+        "summary": "Provides high-performance compute infrastructure optimized for large-scale AI workloads and technical support for startups."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Publication",
+        "id": null,
+        "name": "Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI-driven Multiparametric Rational Design",
+        "summary": "A July 2024 publication by Neoncorte Bio about enhancing reverse transcriptase function in Taq polymerase using AI-driven multiparametric rational design, available on ResearchGate."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Publication",
+        "id": null,
+        "name": "Rectangular Knot Diagrams Classification with Deep Learning",
+        "summary": "An October 2022 publication about classifying rectangular knot diagrams using deep learning, available on ResearchGate."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Profile",
+        "id": null,
+        "name": "Nikolai Russkikh's ResearchGate profile",
+        "summary": "The ResearchGate research profile of Nikolai Russkikh, linked as the source for all of Neoncorte Bio's publications."
+      }
+    ]
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": null,
+        "id": null,
+        "name": "Lignum Inc.",
+        "summary": "Lignum Inc. is a biomaterials company based in Daejeon, South Korea with approximately 10 employees. The company has raised ~$500K and is building a demo plant. Its SSEIF\u00ae Biofiller technology involves chemical/physical processing of lignin for automotive plastics, with wet-lab infrastructure focused on polymer characterization and injection molding."
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "Dr. Oh-Jin Park",
+        "summary": "Dr. Oh-Jin Park is associated with Lignum Inc. and has an academic position with international collaborations including the ExpandFibre ecosystem. He has a biocatalysis publication history in enzyme-catalyzed synthesis and chiral lactones, though this expertise is not currently applied at Lignum. He also operates 3PLINK International as a consulting platform for science-based businesses."
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "SSEIF\u00ae Biofiller technology",
+        "summary": "SSEIF\u00ae Biofiller technology is Lignum Inc.'s lignin processing technology for automotive plastics. It involves purely chemical/physical processing of lignin rather than protein engineering or biotech R&D."
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "3PLINK International",
+        "summary": "3PLINK International is a consulting platform operated by Dr. Oh-Jin Park for science-based businesses."
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "ExpandFibre ecosystem",
+        "summary": "The ExpandFibre ecosystem is an international collaboration network in which Dr. Oh-Jin Park maintains academic connections."
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "Neoncorte",
+        "summary": "Neoncorte is a company whose technology Dr. Park could potentially identify opportunities for in biorefinery enzyme optimization, suggesting it operates in the biotech/enzyme space."
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "Daejeon",
+        "summary": "Daejeon is the city in South Korea where Lignum Inc. is based."
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "South Korea",
+        "summary": "South Korea is the country where Lignum Inc. is located."
+      }
+    ]
+  }
+}

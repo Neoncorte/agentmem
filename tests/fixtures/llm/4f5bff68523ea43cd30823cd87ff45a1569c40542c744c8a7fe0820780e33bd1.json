@@ -1,0 +1,30 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "unchanged",
+        "id": "00000004",
+        "name": null,
+        "summary": null
+      },
+      {
+        "action": "update",
+        "id": "00000006",
+        "name": "Acme Corp Annual Report",
+        "summary": "The Acme Corp Annual Report includes a dedicated European Expansion section describing regional operations."
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "European Expansion",
+        "summary": "European Expansion is a distinct business domain at Acme Corp, separate from North America Operations."
+      },
+      {
+        "action": "unchanged",
+        "id": "00000005",
+        "name": null,
+        "summary": null
+      }
+    ]
+  }
+}

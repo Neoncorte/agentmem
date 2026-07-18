@@ -1,3 +1,4 @@
+from agentmem.config import MAX_ENTITY_SUMMARY_LENGTH
 from agentmem.models.extraction import (
     CarryOverEntity,
     EntityClassifyCandidate,
@@ -116,18 +117,19 @@ def test_rejects_empty_name():
     assert any("empty name" in warning for warning in warnings)
 
 
-def test_rejects_summary_over_500_chars():
+def test_rejects_summary_over_max_length():
+    over_limit = MAX_ENTITY_SUMMARY_LENGTH + 1
     classified, warnings = _validate([
         EntityClassifyLLMItem(
             action="insert",
             id=None,
             name="Acme Corp",
-            summary="x" * 501,
+            summary="x" * over_limit,
             entity_type=None,
         ),
     ])
     assert not classified
-    assert any("501" in warning for warning in warnings)
+    assert any(str(over_limit) in warning for warning in warnings)
 
 
 def test_rejects_invalid_action():

@@ -1,0 +1,72 @@
+{
+  "response": {
+    "facts": [
+      {
+        "fact": "Lignum Inc. is a biomaterials company in Daejeon, South Korea.",
+        "id": null,
+        "source": "00000004",
+        "target": "0000000b"
+      },
+      {
+        "fact": "Lignum Inc. is located in Daejeon.",
+        "id": null,
+        "source": "00000004",
+        "target": "0000000a"
+      },
+      {
+        "fact": "Lignum Inc. develops the SSEIF\u00ae Biofiller technology for automotive plastics.",
+        "id": null,
+        "source": "00000004",
+        "target": "00000006"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park is associated with Lignum Inc.",
+        "id": null,
+        "source": "00000005",
+        "target": "00000004"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park operates 3PLINK International as a consulting platform for science-based businesses.",
+        "id": null,
+        "source": "00000005",
+        "target": "00000007"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park maintains an academic position with international collaborations including the ExpandFibre ecosystem.",
+        "id": null,
+        "source": "00000005",
+        "target": "00000008"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park could potentially identify opportunities for biorefinery enzyme optimization with Neoncorte.",
+        "id": null,
+        "source": "00000005",
+        "target": "00000009"
+      },
+      {
+        "fact": "The SSEIF\u00ae Biofiller technology involves purely chemical/physical processing of lignin for automotive plastics.",
+        "id": null,
+        "source": "00000006",
+        "target": "00000004"
+      },
+      {
+        "fact": "Lignum Inc. raised approximately $500K and is building a demo plant.",
+        "id": null,
+        "source": "00000004",
+        "target": "00000004"
+      },
+      {
+        "fact": "Lignum Inc. has wet-lab infrastructure for polymer characterization and injection molding.",
+        "id": null,
+        "source": "00000004",
+        "target": "00000004"
+      },
+      {
+        "fact": "Lignum Inc. has approximately 10 employees.",
+        "id": null,
+        "source": "00000004",
+        "target": "00000004"
+      }
+    ]
+  }
+}

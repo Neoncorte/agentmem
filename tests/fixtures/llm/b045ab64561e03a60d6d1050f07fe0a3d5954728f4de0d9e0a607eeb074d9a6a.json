@@ -1,0 +1,20 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "insert",
+        "entity_type": "Corporation",
+        "id": null,
+        "name": "Acme Corp",
+        "summary": "A corporation that operates across multiple regions and product lines, with a documented focus on North America operations."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Regional Operations Segment",
+        "id": null,
+        "name": "North America Operations",
+        "summary": "A regional operational segment of Acme Corp, detailed in its annual report."
+      }
+    ]
+  }
+}

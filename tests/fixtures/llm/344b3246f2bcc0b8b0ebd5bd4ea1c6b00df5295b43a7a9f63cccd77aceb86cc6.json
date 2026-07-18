@@ -1,0 +1,24 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": null,
+        "id": null,
+        "name": "Acme Corp Annual Report",
+        "summary": "An annual report published by Acme Corp, covering the company's operations."
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "North America Operations",
+        "summary": "A section of Acme Corp's annual report focusing on the company's operations in North America."
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "Acme Corp",
+        "summary": "A corporation that operates across multiple regions and product lines, as referenced in its annual report."
+      }
+    ]
+  }
+}

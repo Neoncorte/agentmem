@@ -1,0 +1,126 @@
+{
+  "response": {
+    "facts": [
+      {
+        "fact": "Lignum Inc. is a biomaterials company in Daejeon, South Korea with approximately 10 employees.",
+        "id": null,
+        "source": "00000001",
+        "target": "00000001"
+      },
+      {
+        "fact": "Lignum Inc. raised approximately $500K and is building a demo plant.",
+        "id": null,
+        "source": "00000001",
+        "target": "00000001"
+      },
+      {
+        "fact": "Lignum Inc. develops SSEIF\u00ae Biofiller technology for automotive plastics via chemical/physical lignin processing.",
+        "id": null,
+        "source": "00000001",
+        "target": "00000003"
+      },
+      {
+        "fact": "Lignum Inc. has wet-lab infrastructure focused on polymer characterization and injection molding.",
+        "id": null,
+        "source": "00000001",
+        "target": "00000001"
+      },
+      {
+        "fact": "Lignum Inc. is a capital-constrained company with no evidence of discretionary R&D budget for external ML/AI partnerships.",
+        "id": null,
+        "source": "00000001",
+        "target": "00000001"
+      },
+      {
+        "fact": "Lignum Inc.'s wet-lab infrastructure is materials-focused and not suited for protein validation.",
+        "id": null,
+        "source": "00000001",
+        "target": "00000001"
+      },
+      {
+        "fact": "Lignum Inc. is based in Daejeon, South Korea.",
+        "id": null,
+        "source": "00000001",
+        "target": "00000007"
+      },
+      {
+        "fact": "Daejeon is a city in South Korea.",
+        "id": null,
+        "source": "00000007",
+        "target": "00000008"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park is associated with Lignum Inc.",
+        "id": null,
+        "source": "00000002",
+        "target": "00000001"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park has a biocatalysis publication history in enzyme-catalyzed synthesis and chiral lactones.",
+        "id": null,
+        "source": "00000002",
+        "target": "00000002"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park's biocatalysis expertise is not currently applied at Lignum Inc. and appears to be dormant.",
+        "id": null,
+        "source": "00000002",
+        "target": "00000001"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park operates 3PLINK International as a consulting platform for science-based businesses.",
+        "id": null,
+        "source": "00000002",
+        "target": "00000004"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park maintains an academic position with international collaborations including the ExpandFibre ecosystem.",
+        "id": null,
+        "source": "00000002",
+        "target": "00000005"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park could potentially broker introductions to biotech clients in his network or identify opportunities where Neoncorte's technology applies to biorefinery enzyme optimization.",
+        "id": null,
+        "source": "00000002",
+        "target": "00000006"
+      },
+      {
+        "fact": "SSEIF\u00ae Biofiller technology is Lignum Inc.'s lignin processing technology for automotive plastics involving purely chemical/physical processing rather than protein engineering or biotech R&D.",
+        "id": null,
+        "source": "00000003",
+        "target": "00000001"
+      },
+      {
+        "fact": "3PLINK International is a consulting platform operated by Dr. Oh-Jin Park for science-based businesses.",
+        "id": null,
+        "source": "00000004",
+        "target": "00000002"
+      },
+      {
+        "fact": "ExpandFibre ecosystem is an international collaboration network where Dr. Oh-Jin Park maintains academic connections.",
+        "id": null,
+        "source": "00000005",
+        "target": "00000002"
+      },
+      {
+        "fact": "Neoncorte is a company in the biotech/enzyme space where Dr. Park could potentially identify opportunities for biorefinery enzyme optimization.",
+        "id": null,
+        "source": "00000006",
+        "target": "00000002"
+      },
+      {
+        "fact": "Daejeon is the city where Lignum Inc. is based.",
+        "id": null,
+        "source": "00000007",
+        "target": "00000001"
+      },
+      {
+        "fact": "South Korea is the country where Lignum Inc. is located.",
+        "id": null,
+        "source": "00000008",
+        "target": "00000001"
+      }
+    ]
+  }
+}

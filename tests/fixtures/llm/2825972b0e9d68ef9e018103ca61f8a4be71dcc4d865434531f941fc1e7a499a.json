@@ -1,0 +1,102 @@
+{
+  "response": {
+    "facts": [
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. is a biomaterials company.",
+        "id": null,
+        "predicate": "COMPANY_TYPE"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. is based in Daejeon, South Korea.",
+        "id": null,
+        "predicate": "BASED_IN"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. has approximately 10 employees.",
+        "id": null,
+        "predicate": "EMPLOYEE_COUNT"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. raised approximately $500K and is building a demo plant.",
+        "id": null,
+        "predicate": "FUNDING_STATUS"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. developed the SSEIF\u00ae Biofiller technology for automotive plastics.",
+        "id": null,
+        "predicate": "DEVELOPED_TECHNOLOGY"
+      },
+      {
+        "action": "insert",
+        "fact": "SSEIF\u00ae Biofiller technology is purely chemical/physical processing of lignin.",
+        "id": null,
+        "predicate": "TECHNOLOGY_PROCESS"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc.'s wet-lab infrastructure is suited for polymer characterization and injection molding.",
+        "id": null,
+        "predicate": "INFRASTRUCTURE_CAPABILITY"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. is not a protein engineering or biotech R&D operation.",
+        "id": null,
+        "predicate": "OPERATION_TYPE"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park is associated with Lignum Inc.",
+        "id": null,
+        "predicate": "ASSOCIATED_WITH"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park has a biocatalysis publication history in enzyme-catalyzed synthesis and chiral lactones.",
+        "id": null,
+        "predicate": "PUBLICATION_HISTORY"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park's biocatalysis expertise is not currently applied at Lignum Inc.",
+        "id": null,
+        "predicate": "EXPERTISE_APPLICATION"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park operates 3PLINK International as a consulting platform for science-based businesses.",
+        "id": null,
+        "predicate": "OPERATES"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park maintains an academic position with international collaborations in the ExpandFibre ecosystem.",
+        "id": null,
+        "predicate": "ACADEMIC_POSITION"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park could identify opportunities for biorefinery enzyme optimization with Neoncorte.",
+        "id": null,
+        "predicate": "POTENTIAL_COLLABORATION"
+      },
+      {
+        "action": "insert",
+        "fact": "Daejeon is a city in South Korea.",
+        "id": null,
+        "predicate": "CITY_IN_COUNTRY"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. has no evidence of discretionary R&D budget for external ML/AI partnerships.",
+        "id": null,
+        "predicate": "BUDGET_EVIDENCE"
+      }
+    ]
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "response": {
+    "facts": [
+      {
+        "fact": "Neoncorte Bio is a member of the NVIDIA Inception program.",
+        "id": null,
+        "source": "00000004",
+        "target": "00000005"
+      },
+      {
+        "fact": "Neoncorte Bio uses the Nebius for Startups service.",
+        "id": null,
+        "source": "00000004",
+        "target": "00000006"
+      },
+      {
+        "fact": "Neoncorte Bio published Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI-driven Multiparametric Rational Design.",
+        "id": null,
+        "source": "00000004",
+        "target": "00000007"
+      },
+      {
+        "fact": "Neoncorte Bio published Rectangular Knot Diagrams Classification with Deep Learning.",
+        "id": null,
+        "source": "00000004",
+        "target": "00000008"
+      },
+      {
+        "fact": "All of Neoncorte Bio's publications are linked on Nikolai Russkikh's ResearchGate profile.",
+        "id": null,
+        "source": "00000004",
+        "target": "00000009"
+      },
+      {
+        "fact": "Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI-driven Multiparametric Rational Design is available on Nikolai Russkikh's ResearchGate profile.",
+        "id": null,
+        "source": "00000007",
+        "target": "00000009"
+      },
+      {
+        "fact": "Rectangular Knot Diagrams Classification with Deep Learning is available on Nikolai Russkikh's ResearchGate profile.",
+        "id": null,
+        "source": "00000008",
+        "target": "00000009"
+      }
+    ]
+  }
+}
