@@ -376,7 +376,7 @@ def test_skips_carry_over_fact_with_missing_endpoint():
             target_uuid="00000000-0000-4000-8000-000000000099",
         ),
     ])
-    _, warnings = build_fact_extract_messages(
+    messages, warnings = build_fact_extract_messages(
         "Chunk text.",
         [_ALICE, _ACME],
         [
@@ -392,7 +392,8 @@ def test_skips_carry_over_fact_with_missing_endpoint():
         fact_id_mapper,
         chunk_entity_uuids=frozenset({_ALICE.uuid, _ACME.uuid}),
     )
-    assert any("Carry-over fact skipped" in warning for warning in warnings)
+    assert not warnings
+    assert "Stale fact with dropped endpoint." not in messages[1].content
 
 
 def test_build_fact_extract_messages_splits_chunk_and_existing_entities():

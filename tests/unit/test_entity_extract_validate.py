@@ -1,3 +1,4 @@
+from agentmem.config import MAX_ENTITY_SUMMARY_LENGTH
 from agentmem.models.extraction import (
     CarryOverEntity,
     EntityExtractLLMItem,
@@ -35,20 +36,51 @@ def test_rejects_empty_summary():
     assert any("empty summary" in warning for warning in warnings)
 
 
-def test_rejects_summary_over_300_chars():
+def test_rejects_summary_over_max_length():
+    over_limit = MAX_ENTITY_SUMMARY_LENGTH + 1
     changes, warnings = _validate([
-        EntityExtractLLMItem(name="Acme Corp", summary="x" * 301),
+        EntityExtractLLMItem(name="Acme Corp", summary="x" * over_limit),
     ])
     assert not changes
-    assert any("301" in warning for warning in warnings)
+    assert any(str(over_limit) in warning for warning in warnings)
 
 
-def test_rejects_orphan_carry_over_id():
+def test_rejects_id_without_action_as_invalid_action():
     changes, warnings = _validate([
         EntityExtractLLMItem(name="X", summary="Summary.", id="deadbeef"),
     ])
     assert not changes
-    assert any("unresolved carry-over id" in warning for warning in warnings)
+    assert any("invalid action" in warning for warning in warnings)
+
+
+def test_rejects_unchanged_with_empty_name_field():
+    carry_over = [
+        CarryOverEntity(
+            uuid="a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+            name="Acme Corp",
+            summary="Old summary.",
+        ),
+    ]
+    id_mapper = build_carry_over_id_mapper(carry_over)
+    remapped = remap_llm_ids(
+        [EntityExtractLLMItem(id="a1b2c3d4", action="unchanged", name="")],
+        id_mapper,
+    )
+    changes, warnings = validate_entity_extract_batch(
+        remapped,
+        id_mapper=id_mapper,
+        carry_over=carry_over,
+    )
+    assert not changes
+    assert any("unexpected fields on unchanged" in warning for warning in warnings)
+
+
+def test_rejects_unchanged_without_id_as_orphan_action():
+    changes, warnings = _validate([
+        EntityExtractLLMItem(action="unchanged"),
+    ])
+    assert not changes
+    assert any("orphan action without id" in warning for warning in warnings)
 
 
 def test_rejects_duplicate_normalized_name_in_batch():
@@ -60,7 +92,7 @@ def test_rejects_duplicate_normalized_name_in_batch():
     assert any("duplicate normalized name" in warning for warning in warnings)
 
 
-def test_binds_carry_over_update_by_name_without_id():
+def test_name_without_id_treated_as_insert_not_carry_over_bind():
     carry_over = [
         CarryOverEntity(
             uuid="a1b2c3d4-e5f6-7890-abcd-ef1234567890",
@@ -74,8 +106,8 @@ def test_binds_carry_over_update_by_name_without_id():
     )
     assert not warnings
     assert len(changes) == 1
-    assert changes[0].uuid == carry_over[0].uuid
-    assert changes[0].summary == "Updated summary."
+    assert changes[0].action == "insert"
+    assert changes[0].uuid is None
 
 
 def test_resolves_carry_over_id_from_mapper():
@@ -87,11 +119,18 @@ def test_resolves_carry_over_id_from_mapper():
         ),
     ]
     changes, warnings = _validate(
-        [EntityExtractLLMItem(name="Acme Corp", summary="Updated.", id="a1b2c3d4")],
+        [
+            EntityExtractLLMItem(
+                id="a1b2c3d4",
+                action="update",
+                summary="Updated.",
+            ),
+        ],
         carry_over=carry_over,
     )
     assert not warnings
     assert changes[0].uuid == carry_over[0].uuid
+    assert changes[0].action == "update"
 
 
 def test_accepts_empty_batch_without_warnings():
@@ -118,15 +157,15 @@ def test_accepts_new_entity_without_uuid():
     assert changes[0].uuid is None
 
 
-def test_accepts_summary_at_max_length_300():
-    summary = "x" * 300
+def test_accepts_summary_at_max_length():
+    summary = "x" * MAX_ENTITY_SUMMARY_LENGTH
     changes, warnings = _validate([EntityExtractLLMItem(name="Acme Corp", summary=summary)])
     assert not warnings
     assert len(changes) == 1
     assert changes[0].summary == summary
 
 
-def test_validation_binds_search_hint_entity_by_name():
+def test_unchanged_with_hint_id():
     carry_over = [
         CarryOverEntity(
             uuid="ccc-3333-0000-4000-8000-000000000003",
@@ -134,16 +173,64 @@ def test_validation_binds_search_hint_entity_by_name():
             summary="Graph summary from search hint.",
         ),
     ]
-    changes, warnings = _validate(
-        [EntityExtractLLMItem(name="NVIDIA Inception", summary="Chunk delta summary.")],
+    id_mapper = build_carry_over_id_mapper(carry_over)
+    remapped = remap_llm_ids(
+        [EntityExtractLLMItem(id="ccc", action="unchanged")],
+        id_mapper,
+    )
+    changes, warnings = validate_entity_extract_batch(
+        remapped,
+        id_mapper=id_mapper,
         carry_over=carry_over,
     )
     assert not warnings
     assert len(changes) == 1
     assert changes[0].uuid == carry_over[0].uuid
+    assert changes[0].action == "unchanged"
 
 
-def test_rejects_ambiguous_carry_over_name_match():
+def test_accepts_update_name_without_summary():
+    carry_over = [
+        CarryOverEntity(
+            uuid="a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+            name="ACME",
+            summary="Old summary.",
+        ),
+    ]
+    changes, warnings = _validate(
+        [
+            EntityExtractLLMItem(
+                id="a1b2c3d4",
+                action="update",
+                name="Acme Corporation",
+            ),
+        ],
+        carry_over=carry_over,
+    )
+    assert not warnings
+    assert len(changes) == 1
+    assert changes[0].action == "update"
+    assert changes[0].name == "Acme Corporation"
+    assert changes[0].summary is None
+
+
+def test_rejects_update_without_name_or_summary():
+    carry_over = [
+        CarryOverEntity(
+            uuid="a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+            name="Acme Corp",
+            summary="Old summary.",
+        ),
+    ]
+    changes, warnings = _validate(
+        [EntityExtractLLMItem(id="a1b2c3d4", action="update")],
+        carry_over=carry_over,
+    )
+    assert not changes
+    assert any("update requires name or summary" in warning for warning in warnings)
+
+
+def test_duplicate_normalized_names_in_carry_over_do_not_block_insert():
     carry_over = [
         CarryOverEntity(
             uuid="aaaa1111-0000-4000-8000-000000000001",
@@ -160,5 +247,6 @@ def test_rejects_ambiguous_carry_over_name_match():
         [EntityExtractLLMItem(name="Acme Corp", summary="Updated summary.")],
         carry_over=carry_over,
     )
-    assert not changes
-    assert any("ambiguous carry-over name match" in warning for warning in warnings)
+    assert len(changes) == 1
+    assert changes[0].action == "insert"
+    assert not warnings

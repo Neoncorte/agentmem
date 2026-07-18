@@ -1,0 +1,54 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": null,
+        "id": null,
+        "name": "Lignum Inc.",
+        "summary": "A biomaterials company in Daejeon, South Korea, that processes lignin for automotive plastics using SSEIF\u00ae Biofiller technology. It has approximately 10 employees and has raised about $500K."
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "Dr. Oh-Jin Park",
+        "summary": "Person associated with Lignum Inc. with a biocatalysis publication history including enzyme-catalyzed synthesis and chiral lactones; this expertise is currently dormant at Lignum."
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "SSEIF\u00ae Biofiller technology",
+        "summary": "Lignum Inc.'s chemical/physical processing technology for lignin used in automotive plastics."
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "3PLINK International",
+        "summary": "A consulting platform for science-based businesses operated by Dr. Oh-Jin Park."
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "ExpandFibre ecosystem",
+        "summary": "An international collaboration ecosystem in which Dr. Oh-Jin Park maintains academic ties."
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "Neoncorte",
+        "summary": "A company whose technology could potentially apply to biorefinery enzyme optimization, referenced as a potential networking opportunity through Dr. Park."
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "Daejeon",
+        "summary": "City in South Korea where Lignum Inc. is located."
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "South Korea",
+        "summary": "Country where Lignum Inc. is based."
+      }
+    ]
+  }
+}

@@ -6,10 +6,10 @@ from agentmem.models.extraction import (
     CarryOverFact,
 )
 from agentmem.pipeline.chunking import build_chunk_drafts
-from agentmem.pipeline.classify_entities import classify_entities_from_chunk
 from agentmem.pipeline.extract_facts import extract_facts_from_chunk
 from agentmem.pipeline.normalize import normalize_content
 from tests.helpers import (
+    classify_entities_replay,
     extract_entities_replay,
     load_document,
 )
@@ -105,16 +105,14 @@ async def _target_entities(replay_llm, replay_embedder, content_name: str, conte
         chunk_text=normalized,
         tenant_id=f"tenant-replay-fact-{content_name}",
     )
-    classify_result = await classify_entities_from_chunk(
-        session=None,
-        llm_client=replay_llm,
-        embedder_client=replay_embedder,
+    classify_result = await classify_entities_replay(
+        replay_llm=replay_llm,
+        replay_embedder=replay_embedder,
+        extract_result=extract_result,
         tenant_id=f"tenant-replay-fact-{content_name}",
-        changes=extract_result.changes,
-        prev_chunk_entities=[],
     )
     return classify_result.target_entities, frozenset(
-        item.uuid for item in classify_result.classified
+        entity.uuid for entity in classify_result.target_entities
     )
 
 

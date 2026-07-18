@@ -6,7 +6,7 @@ from agentmem.pipeline.classify_entities import _align_classify_response
 
 
 def test_align_classify_response_no_warnings_when_counts_match():
-    changes = [EntityExtractChange(name="A", summary="s.")]
+    changes = [EntityExtractChange(action="insert", name="A", summary="s.")]
     items = [
         EntityClassifyLLMItem(
             action="insert",
@@ -22,7 +22,7 @@ def test_align_classify_response_no_warnings_when_counts_match():
 
 
 def test_align_classify_response_truncates_surplus():
-    changes = [EntityExtractChange(name="A", summary="s.")]
+    changes = [EntityExtractChange(action="insert", name="A", summary="s.")]
     items = [
         EntityClassifyLLMItem(
             action="insert",
@@ -47,8 +47,8 @@ def test_align_classify_response_truncates_surplus():
 
 def test_align_classify_response_warns_on_missing_items():
     changes = [
-        EntityExtractChange(name="A", summary="s."),
-        EntityExtractChange(name="B", summary="s."),
+        EntityExtractChange(action="insert", name="A", summary="s."),
+        EntityExtractChange(action="insert", name="B", summary="s."),
     ]
     items = [
         EntityClassifyLLMItem(

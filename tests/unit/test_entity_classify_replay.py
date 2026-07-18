@@ -6,6 +6,7 @@ from agentmem.pipeline.chunking import build_chunk_drafts
 from agentmem.pipeline.classify_entities import classify_entities_from_chunk
 from agentmem.pipeline.normalize import normalize_content
 from tests.helpers import (
+    classify_entities_replay,
     extract_entities_replay,
     load_document,
 )
@@ -79,8 +80,8 @@ async def _multi_section_chunk(replay_llm, index: int) -> str:
     return drafts[index].content
 
 
-async def test_classify_empty_changes_is_noop():
-    prev = [
+async def test_classify_empty_insert_changes_is_noop():
+    resolved = [
         CarryOverEntity(
             uuid="00000001-0000-4000-8000-000000000001",
             name="Acme Corp",
@@ -92,10 +93,11 @@ async def test_classify_empty_changes_is_noop():
         llm_client=None,
         embedder_client=None,
         tenant_id="tenant-test",
-        changes=[],
-        prev_chunk_entities=prev,
+        insert_changes=[],
+        resolved_extract=resolved,
+        extract_persist_updates=[],
     )
-    assert result.target_entities == prev
+    assert result.target_entities == resolved
     assert result.classified == []
     assert result.warnings == []
 
@@ -111,17 +113,17 @@ async def test_classify_company_info_json_replay(replay_llm, replay_embedder, em
         tenant_id="tenant-replay-company-info",
     )
     assert extract_result.changes
+    insert_changes = [c for c in extract_result.changes if c.action == "insert"]
+    assert insert_changes
 
-    result = await classify_entities_from_chunk(
-        session=None,
-        llm_client=replay_llm,
-        embedder_client=replay_embedder,
+    result = await classify_entities_replay(
+        replay_llm=replay_llm,
+        replay_embedder=replay_embedder,
+        extract_result=extract_result,
         tenant_id="tenant-replay-company-info",
-        changes=extract_result.changes,
-        prev_chunk_entities=[],
     )
 
-    assert len(result.classified) == len(extract_result.changes)
+    assert len(result.classified) == len(insert_changes)
     assert len(result.target_entities) == len(extract_result.changes)
     assert all(item.action == "insert" for item in result.classified)
     assert "Dr. Oh-Jin Park" in {entity.name for entity in result.target_entities}
@@ -139,17 +141,17 @@ async def test_classify_neoncorte_about_markdown_replay(replay_llm, replay_embed
         tenant_id="tenant-replay-neoncorte",
     )
     assert extract_result.changes
+    insert_changes = [c for c in extract_result.changes if c.action == "insert"]
+    assert insert_changes
 
-    result = await classify_entities_from_chunk(
-        session=None,
-        llm_client=replay_llm,
-        embedder_client=replay_embedder,
+    result = await classify_entities_replay(
+        replay_llm=replay_llm,
+        replay_embedder=replay_embedder,
+        extract_result=extract_result,
         tenant_id="tenant-replay-neoncorte",
-        changes=extract_result.changes,
-        prev_chunk_entities=[],
     )
 
-    assert len(result.classified) == len(extract_result.changes)
+    assert len(result.classified) == len(insert_changes)
     assert len(result.target_entities) == len(extract_result.changes)
     names = {entity.name.lower() for entity in result.target_entities}
     assert any("neoncorte" in name for name in names)
@@ -157,7 +159,38 @@ async def test_classify_neoncorte_about_markdown_replay(replay_llm, replay_embed
 
 
 @pytest.mark.replay
-async def test_classify_carry_through_plus_insert_replay(
+async def test_classify_chunk_scoped_drop_unmentioned_carry_over(
+        replay_llm,
+        replay_embedder,
+        empty_graph,
+):
+    """Chunk 1 of multi_section_long: North America Ops not mentioned → dropped from target set."""
+    chunk_text = await _multi_section_chunk(replay_llm, 1)
+    extract_result = await extract_entities_replay(
+        replay_llm=replay_llm,
+        replay_embedder=replay_embedder,
+        chunk_text=chunk_text,
+        prev_chunk_entities=_MULTI_SECTION_CARRY_OVER,
+        tenant_id="tenant-replay-multi-chunk-drop",
+    )
+
+    result = await classify_entities_replay(
+        replay_llm=replay_llm,
+        replay_embedder=replay_embedder,
+        extract_result=extract_result,
+        tenant_id="tenant-replay-multi-chunk-drop",
+    )
+
+    target_names = {entity.name for entity in result.target_entities}
+    assert "North America Operations" not in target_names
+    assert not any(
+        change.action == "insert" and change.name == "North America Operations"
+        for change in extract_result.changes
+    )
+
+
+@pytest.mark.replay
+async def test_classify_chunk_scoped_unchanged_plus_insert_replay(
         replay_llm,
         replay_embedder,
         empty_graph,
@@ -171,21 +204,19 @@ async def test_classify_carry_through_plus_insert_replay(
         tenant_id="tenant-replay-multi-chunk",
     )
     assert extract_result.changes
-    assert any(change.name == "European Expansion" for change in extract_result.changes)
+    insert_changes = [c for c in extract_result.changes if c.action == "insert"]
+    assert any(change.name == "European Expansion" for change in insert_changes)
 
-    result = await classify_entities_from_chunk(
-        session=None,
-        llm_client=replay_llm,
-        embedder_client=replay_embedder,
+    result = await classify_entities_replay(
+        replay_llm=replay_llm,
+        replay_embedder=replay_embedder,
+        extract_result=extract_result,
         tenant_id="tenant-replay-multi-chunk",
-        changes=extract_result.changes,
-        prev_chunk_entities=_MULTI_SECTION_CARRY_OVER,
     )
 
     target_names = {entity.name for entity in result.target_entities}
     assert "Acme Corp" in target_names
     assert "North America Operations" in target_names
     assert "European Expansion" in target_names
-    assert len(result.target_entities) >= len(_MULTI_SECTION_CARRY_OVER)
     assert any(item.action == "insert" for item in result.classified)
     assert not result.warnings

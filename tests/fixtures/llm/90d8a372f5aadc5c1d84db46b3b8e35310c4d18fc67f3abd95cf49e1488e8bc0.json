@@ -1,0 +1,90 @@
+{
+  "response": {
+    "facts": [
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. is located in Daejeon, South Korea.",
+        "id": null,
+        "predicate": "HEADQUARTERED_IN"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. is based in South Korea.",
+        "id": null,
+        "predicate": "HEADQUARTERED_IN"
+      },
+      {
+        "action": "insert",
+        "fact": "Daejeon is a city in South Korea.",
+        "id": null,
+        "predicate": "LOCATED_IN"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park is associated with Lignum Inc.",
+        "id": null,
+        "predicate": "ASSOCIATED_WITH"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park has expertise in biocatalysis including enzyme-catalyzed synthesis and chiral lactones.",
+        "id": null,
+        "predicate": "EXPERTISE_IN"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park operates 3PLINK International.",
+        "id": null,
+        "predicate": "OPERATES"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park maintains academic ties in the ExpandFibre ecosystem.",
+        "id": null,
+        "predicate": "ACADEMIC_TIES_IN"
+      },
+      {
+        "action": "insert",
+        "fact": "3PLINK International is a consulting platform for science-based businesses.",
+        "id": null,
+        "predicate": "IS_A"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. uses SSEIF\u00ae Biofiller technology.",
+        "id": null,
+        "predicate": "USES_TECHNOLOGY"
+      },
+      {
+        "action": "insert",
+        "fact": "SSEIF\u00ae Biofiller technology is used for chemical/physical processing of lignin for automotive plastics.",
+        "id": null,
+        "predicate": "USED_FOR"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. has approximately 10 employees.",
+        "id": null,
+        "predicate": "EMPLOYEE_COUNT"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. has raised about $500K.",
+        "id": null,
+        "predicate": "FUNDING_AMOUNT"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte's technology could potentially apply to biorefinery enzyme optimization.",
+        "id": null,
+        "predicate": "TECHNOLOGY_APPLICATION"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park could create a networking opportunity with Neoncorte for biorefinery enzyme optimization.",
+        "id": null,
+        "predicate": "NETWORKING_OPPORTUNITY"
+      }
+    ]
+  }
+}

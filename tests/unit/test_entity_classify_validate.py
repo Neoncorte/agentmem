@@ -2,6 +2,7 @@ from agentmem.models.extraction import (
     CarryOverEntity,
     EntityClassifyCandidate,
     EntityClassifyLLMItem,
+    EntityExtractChange,
 )
 from agentmem.pipeline.short_id import build_classify_id_mapper
 from agentmem.pipeline.validate_entity_classify import (
@@ -15,14 +16,12 @@ def _validate(
         *,
         carry_over: list[CarryOverEntity] | None = None,
         candidates: list[EntityClassifyCandidate] | None = None,
-        changes: list | None = None,
+        changes: list[EntityExtractChange] | None = None,
 ):
     carry_over = carry_over or []
-    candidates = candidates or []
-    from agentmem.models.extraction import EntityExtractChange
-
+    candidates = list(candidates or [])
     changes = changes or []
-    id_mapper = build_classify_id_mapper(candidates, carry_over, changes)
+    id_mapper = build_classify_id_mapper(candidates, changes)
     matched: dict[str, CarryOverEntity | EntityClassifyCandidate] = {}
     for entity in carry_over:
         matched[entity.uuid] = entity
@@ -82,8 +81,8 @@ def test_rejects_orphan_id():
 
 def test_accepts_update_with_resolved_id():
     entity_uuid = "00000001-0000-4000-8000-000000000001"
-    carry_over = [
-        CarryOverEntity(uuid=entity_uuid, name="Acme Corp", summary="Old."),
+    candidates = [
+        EntityClassifyCandidate(uuid=entity_uuid, name="Acme Corp", summary="Old."),
     ]
     classified, warnings = _validate(
         [
@@ -95,7 +94,7 @@ def test_accepts_update_with_resolved_id():
                 entity_type="company",
             ),
         ],
-        carry_over=carry_over,
+        candidates=candidates,
     )
     assert not warnings
     assert len(classified) == 1
@@ -147,8 +146,12 @@ def test_rejects_invalid_action():
 
 def test_accepts_unchanged_with_resolved_id():
     entity_uuid = "00000001-0000-4000-8000-000000000001"
-    carry_over = [
-        CarryOverEntity(uuid=entity_uuid, name="Acme Corp", summary="Graph summary."),
+    candidates = [
+        EntityClassifyCandidate(
+            uuid=entity_uuid,
+            name="Acme Corp",
+            summary="Graph summary.",
+        ),
     ]
     classified, warnings = _validate(
         [
@@ -160,7 +163,7 @@ def test_accepts_unchanged_with_resolved_id():
                 entity_type="company",
             ),
         ],
-        carry_over=carry_over,
+        candidates=candidates,
     )
     assert not warnings
     assert len(classified) == 1

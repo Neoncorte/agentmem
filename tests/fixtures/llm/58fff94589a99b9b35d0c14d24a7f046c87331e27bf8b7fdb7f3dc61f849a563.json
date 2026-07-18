@@ -1,0 +1,24 @@
+{
+  "response": {
+    "facts": [
+      {
+        "action": "update",
+        "fact": "Dr. Oh-Jin Park operates 3PLINK International.",
+        "id": "00000010",
+        "predicate": "OPERATES"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park operates from Daejeon.",
+        "id": null,
+        "predicate": "LOCATED_IN"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park is in South Korea.",
+        "id": null,
+        "predicate": "LOCATED_IN"
+      }
+    ]
+  }
+}

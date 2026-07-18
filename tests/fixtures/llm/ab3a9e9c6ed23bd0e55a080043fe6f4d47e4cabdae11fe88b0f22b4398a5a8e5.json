@@ -1,0 +1,13 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "insert",
+        "entity_type": "Corporation",
+        "id": null,
+        "name": "Acme Corp",
+        "summary": "A corporation with operations in North America and multiple product lines."
+      }
+    ]
+  }
+}

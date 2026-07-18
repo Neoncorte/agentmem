@@ -8,6 +8,7 @@ from agentmem.models.domain_vocabulary import DomainVocabulary
 from agentmem.models.entity import Entity
 from agentmem.models.extraction import (
     CarryOverEntity,
+    ClassifiedEntityChange,
     EntityClassifyCandidate,
     EntityClassifyLLMItem,
     EntityClassifyLLMResponse,
@@ -133,7 +134,8 @@ async def retrieve_candidates_for_changes(
     embed_queue: list[tuple[int, str]] = []
 
     for index, change in enumerate(changes):
-        normalized = normalize_entity_name(change.name)
+        name = (change.name or "").strip()
+        normalized = normalize_entity_name(name)
         exact_match = await graph_entities.find_entity_by_normalized_name(
             session,
             tenant_id,
@@ -147,7 +149,7 @@ async def retrieve_candidates_for_changes(
                 ),
             ]
         else:
-            embed_queue.append((index, change.name.strip()))
+            embed_queue.append((index, name))
 
     if embed_queue:
         embeddings = await embedder_client.embed([name for _, name in embed_queue])
@@ -164,16 +166,25 @@ async def retrieve_candidates_for_changes(
 
 
 def _build_matched_entities(
-        prev_chunk_entities: list[CarryOverEntity],
         candidates_by_change: list[list[EntityClassifyCandidate]],
 ) -> dict[str, CarryOverEntity | EntityClassifyCandidate]:
     matched: dict[str, CarryOverEntity | EntityClassifyCandidate] = {}
-    for entity in prev_chunk_entities:
-        matched[entity.uuid] = entity
     for candidates in candidates_by_change:
         for candidate in candidates:
             matched[candidate.uuid] = candidate
     return matched
+
+
+def _merge_classified_for_persist(
+        extract_persist_updates: list[ClassifiedEntityChange],
+        classify_batch: list[ClassifiedEntityChange],
+) -> list[ClassifiedEntityChange]:
+    extract_uuids = {item.uuid for item in extract_persist_updates}
+    deduped_classify = [
+        item for item in classify_batch
+        if item.uuid not in extract_uuids
+    ]
+    return extract_persist_updates + deduped_classify
 
 
 def _align_classify_response(
@@ -208,21 +219,28 @@ async def classify_entities_from_chunk(
         llm_client: LLMClient,
         embedder_client: EmbedderClient,
         tenant_id: str,
-        changes: list[EntityExtractChange],
-        prev_chunk_entities: list[CarryOverEntity],
+        insert_changes: list[EntityExtractChange],
+        resolved_extract: list[CarryOverEntity],
+        extract_persist_updates: list[ClassifiedEntityChange],
         domain_vocabulary: DomainVocabulary | None = None,
 ) -> EntityClassifyResult:
-    if not changes:
+    if not insert_changes:
+        target_entities, target_warnings = build_chunk_target_entity_set(
+            resolved_extract,
+            [],
+            matched_entities={},
+        )
         return EntityClassifyResult(
-            target_entities=list(prev_chunk_entities),
-            classified=[],
+            target_entities=target_entities,
+            classified=extract_persist_updates,
+            warnings=target_warnings,
         )
 
     candidates_by_change = await retrieve_candidates_for_changes(
         session,
         embedder_client,
         tenant_id,
-        changes,
+        insert_changes,
     )
     flat_candidates = [
         candidate
@@ -231,13 +249,9 @@ async def classify_entities_from_chunk(
     ]
     id_mapper = build_classify_id_mapper(
         flat_candidates,
-        prev_chunk_entities,
-        changes,
+        insert_changes,
     )
-    matched_entities = _build_matched_entities(
-        prev_chunk_entities,
-        candidates_by_change,
-    )
+    matched_entities = _build_matched_entities(candidates_by_change)
     graph_entity_types, entity_type_vocab_capped, entity_type_vocab_total = (
         await graph_entities.list_entity_types_for_classify_prompt(session, tenant_id)
     )
@@ -249,7 +263,7 @@ async def classify_entities_from_chunk(
     entity_types = merge_recommended_vocab(recommended_entity_types, graph_entity_types)
 
     messages = build_entity_classify_messages(
-        changes,
+        insert_changes,
         candidates_by_change,
         id_mapper,
         entity_types,
@@ -258,20 +272,26 @@ async def classify_entities_from_chunk(
         graph_vocab_display_count=len(graph_entity_types),
     )
     response = await llm_client.complete_json(messages, EntityClassifyLLMResponse)
-    aligned_entities, batch_warnings = _align_classify_response(response.entities, changes)
+    aligned_entities, batch_warnings = _align_classify_response(
+        response.entities,
+        insert_changes,
+    )
     remapped = remap_classify_llm_ids(aligned_entities, id_mapper)
-    classified, validation_warnings = validate_entity_classify_batch(
+    classify_batch, validation_warnings = validate_entity_classify_batch(
         remapped,
         id_mapper=id_mapper,
         matched_entities=matched_entities,
     )
-    warnings = batch_warnings + validation_warnings
-    target_entities = build_chunk_target_entity_set(
-        prev_chunk_entities,
-        changes,
-        classified,
+    classified = _merge_classified_for_persist(
+        extract_persist_updates,
+        classify_batch,
+    )
+    target_entities, target_warnings = build_chunk_target_entity_set(
+        resolved_extract,
+        classify_batch,
         matched_entities=matched_entities,
     )
+    warnings = batch_warnings + validation_warnings + target_warnings
     return EntityClassifyResult(
         target_entities=target_entities,
         classified=classified,

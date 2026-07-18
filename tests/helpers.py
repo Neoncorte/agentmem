@@ -8,9 +8,12 @@ from agentmem.clients.protocols import (
 from agentmem.graph.driver import GraphSessionFactory
 from agentmem.models.extraction import (
     CarryOverEntity,
+    EntityClassifyResult,
     EntityExtractResult,
 )
+from agentmem.pipeline.classify_entities import classify_entities_from_chunk
 from agentmem.pipeline.extract_entities import extract_entities_from_chunk
+from agentmem.pipeline.target_entity_set import resolve_extract_entities
 from datetime import (
     UTC,
     datetime,
@@ -58,6 +61,33 @@ async def extract_entities_replay(
         chunk_text=chunk_text,
         prev_chunk_entities=prev_chunk_entities or [],
     )
+
+
+async def classify_entities_replay(
+        *,
+        replay_llm: LLMClient,
+        replay_embedder: EmbedderClient,
+        extract_result: EntityExtractResult,
+        session=None,
+        tenant_id: str = "tenant-replay-classify",
+) -> EntityClassifyResult:
+    resolved_extract, extract_persist_updates, resolve_warnings = resolve_extract_entities(
+        extract_result.changes,
+        extract_result.carry_over_hint,
+    )
+    insert_changes = [change for change in extract_result.changes if change.action == "insert"]
+    result = await classify_entities_from_chunk(
+        session=session,
+        llm_client=replay_llm,
+        embedder_client=replay_embedder,
+        tenant_id=tenant_id,
+        insert_changes=insert_changes,
+        resolved_extract=resolved_extract,
+        extract_persist_updates=extract_persist_updates,
+    )
+    if resolve_warnings:
+        result.warnings.extend(resolve_warnings)
+    return result
 
 
 def load_expected(name: str) -> dict[str, Any]:

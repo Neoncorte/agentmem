@@ -112,6 +112,40 @@ async def test_add_document_multi_chunk_carry_through_persist(knowledge_base, te
 
 
 @pytest.mark.integration
+async def test_add_document_chunk_scoped_target_set_drops_unmentioned_entities(
+        knowledge_base,
+        tenant_id,
+        monkeypatch,
+):
+    """After chunk 0, chunk 1 target set must not include entities unmentioned in chunk 1."""
+    target_sets_by_index: list[list[str]] = []
+    original_classify = ingest_module.classify_entities_from_chunk
+
+    async def _recording_classify(**kwargs):
+        result = await original_classify(**kwargs)
+        target_sets_by_index.append([entity.name for entity in result.target_entities])
+        return result
+
+    monkeypatch.setattr(
+        ingest_module,
+        "classify_entities_from_chunk",
+        _recording_classify,
+    )
+
+    await knowledge_base.add_document(
+        load_document("multi_section_long.md"),
+        tenant_id=tenant_id,
+        content_type=ContentType.MARKDOWN,
+        source_type=SourceType.FILE,
+        reference_time=REFERENCE_TIME,
+    )
+
+    assert len(target_sets_by_index) >= 2
+    chunk1_names = set(target_sets_by_index[1])
+    assert "North America Operations" not in chunk1_names
+
+
+@pytest.mark.integration
 async def test_add_document_entity_carry_through_skips_mentions(
         knowledge_base,
         tenant_id,

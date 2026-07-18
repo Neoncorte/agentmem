@@ -1,0 +1,24 @@
+{
+  "response": {
+    "facts": [
+      {
+        "action": "insert",
+        "fact": "The Acme Corp Annual Report contains a section on North America Operations.",
+        "id": null,
+        "predicate": "CONTAINS_SECTION"
+      },
+      {
+        "action": "insert",
+        "fact": "Acme Corp is detailed in the North America Operations section.",
+        "id": null,
+        "predicate": "DETAILED_IN_SECTION"
+      },
+      {
+        "action": "unchanged",
+        "fact": "Acme Corp is referenced in the North America Operations section.",
+        "id": null,
+        "predicate": "REFERENCED_IN_SECTION"
+      }
+    ]
+  }
+}

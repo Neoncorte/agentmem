@@ -240,7 +240,7 @@ async def build_chunk_persist_plan(
         target_facts: list[CarryOverFact],
         embedder_client: EmbedderClient,
 ) -> ChunkPersistOutcome:
-    del target_entities, target_facts
+    del target_facts
     warnings: list[str] = []
 
     existing_entities: dict[str, Entity] = {}
@@ -299,7 +299,7 @@ async def build_chunk_persist_plan(
         prev_chunk_uuid=prev_chunk_uuid,
         entities=entity_writes,
         facts=fact_writes,
-        mention_entity_uuids=mention_entity_uuids_from_classified(classified),
+        mention_entity_uuids=[entity.uuid for entity in target_entities],
     )
     return ChunkPersistOutcome(
         plan=plan,

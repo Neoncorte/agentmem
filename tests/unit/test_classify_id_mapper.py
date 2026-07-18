@@ -2,16 +2,14 @@ import pytest
 
 from agentmem.models.errors import AgentMemValidationError
 from agentmem.models.extraction import (
-    CarryOverEntity,
     EntityClassifyCandidate,
     EntityExtractChange,
 )
 from agentmem.pipeline.short_id import build_classify_id_mapper
 
 
-def test_classify_id_mapper_unions_candidates_carry_over_and_changes():
+def test_classify_id_mapper_registers_candidates_and_change_uuids():
     candidate_uuid = "aaaa1111-0000-4000-8000-000000000001"
-    carry_over_uuid = "bbbb2222-0000-4000-8000-000000000002"
     change_uuid = "cccc3333-0000-4000-8000-000000000003"
 
     mapper = build_classify_id_mapper(
@@ -23,24 +21,31 @@ def test_classify_id_mapper_unions_candidates_carry_over_and_changes():
             ),
         ],
         [
-            CarryOverEntity(
-                uuid=carry_over_uuid,
-                name="Carry Over",
-                summary="Summary.",
-            ),
-        ],
-        [
             EntityExtractChange(
+                action="update",
+                uuid=change_uuid,
                 name="Change",
                 summary="Summary.",
-                uuid=change_uuid,
             ),
         ],
     )
 
     assert mapper.resolve_id("aaaa1111") == candidate_uuid
-    assert mapper.resolve_id("bbbb2222") == carry_over_uuid
     assert mapper.resolve_id("cccc3333") == change_uuid
+
+
+def test_classify_id_mapper_ignores_insert_changes_without_uuid():
+    mapper = build_classify_id_mapper(
+        [],
+        [
+            EntityExtractChange(
+                action="insert",
+                name="New Entity",
+                summary="Summary.",
+            ),
+        ],
+    )
+    assert mapper.id_to_uuid == {}
 
 
 def test_classify_id_mapper_collision_raises():
@@ -58,6 +63,5 @@ def test_classify_id_mapper_collision_raises():
                     summary="s2",
                 ),
             ],
-            [],
             [],
         )

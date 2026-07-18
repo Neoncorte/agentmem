@@ -1,5 +1,6 @@
 from pydantic import (
     BaseModel,
+    ConfigDict,
     Field,
 )
 from typing import Literal
@@ -13,9 +14,12 @@ class CarryOverEntity(BaseModel):
 
 
 class EntityExtractLLMItem(BaseModel):
-    name: str
-    summary: str
+    model_config = ConfigDict(extra="forbid")
+
     id: str | None = None
+    action: Literal["unchanged", "update"] | None = None
+    name: str | None = None
+    summary: str | None = None
 
 
 class EntityExtractLLMResponse(BaseModel):
@@ -23,13 +27,15 @@ class EntityExtractLLMResponse(BaseModel):
 
 
 class EntityExtractChange(BaseModel):
-    name: str
-    summary: str
+    action: Literal["insert", "update", "unchanged"]
     uuid: str | None = None
+    name: str | None = None
+    summary: str | None = None
 
 
 class EntityExtractResult(BaseModel):
     changes: list[EntityExtractChange] = Field(default_factory=list)
+    carry_over_hint: list[CarryOverEntity] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
 
 

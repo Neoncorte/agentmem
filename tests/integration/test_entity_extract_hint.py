@@ -5,7 +5,6 @@ from agentmem.models.enums import (
     SourceType,
 )
 from agentmem.pipeline import ingest as ingest_module
-from agentmem.pipeline.classify_entities import classify_entities_from_chunk
 from agentmem.pipeline.entity_extract_hint import (
     build_entity_extract_carry_over_hint,
     search_entity_extract_hint,
@@ -48,13 +47,13 @@ async def test_entity_extract_hint_search_warm_graph(
 
 
 @pytest.mark.integration
-async def test_classify_receives_prev_chunk_entities_not_search_hint(
+async def test_classify_receives_insert_changes_only_not_carry_over_hint(
         knowledge_base,
         tenant_id,
         monkeypatch,
 ):
     hints: list[list] = []
-    prevs: list[list] = []
+    classify_calls: list[dict] = []
 
     original_hint = build_entity_extract_carry_over_hint
 
@@ -63,14 +62,11 @@ async def test_classify_receives_prev_chunk_entities_not_search_hint(
         hints.append(hint)
         return hint
 
-    original_classify = classify_entities_from_chunk
+    original_classify = ingest_module.classify_entities_from_chunk
 
-    async def _recording_classify(*, prev_chunk_entities, **kwargs):
-        prevs.append(list(prev_chunk_entities))
-        return await original_classify(
-            prev_chunk_entities=prev_chunk_entities,
-            **kwargs,
-        )
+    async def _recording_classify(**kwargs):
+        classify_calls.append(dict(kwargs))
+        return await original_classify(**kwargs)
 
     monkeypatch.setattr(
         "agentmem.pipeline.extract_entities.build_entity_extract_carry_over_hint",
@@ -101,11 +97,15 @@ async def test_classify_receives_prev_chunk_entities_not_search_hint(
     )
 
     doc2_hints = hints[offset:]
-    doc2_prevs = prevs[offset:]
+    doc2_classify_calls = classify_calls[offset:]
     assert doc2_hints
-    assert doc2_prevs
-    assert len(doc2_hints[0]) > len(doc2_prevs[0])
-    assert doc2_prevs[0] == []
+    assert doc2_classify_calls
+    assert len(doc2_hints[0]) > 0
+    assert "prev_chunk_entities" not in doc2_classify_calls[0]
+    assert all(
+        change.action == "insert"
+        for change in doc2_classify_calls[0]["insert_changes"]
+    )
 
 
 @pytest.mark.integration

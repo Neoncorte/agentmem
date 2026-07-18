@@ -1,0 +1,12 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": null,
+        "id": null,
+        "name": "Acme Corp",
+        "summary": "A corporation with operations in North America and multiple product lines."
+      }
+    ]
+  }
+}

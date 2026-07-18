@@ -70,7 +70,6 @@ def build_fact_carry_over_id_mapper(
 
 def build_classify_id_mapper(
         candidates: list[EntityClassifyCandidate],
-        carry_over: list[CarryOverEntity],
         changes: list[EntityExtractChange],
 ) -> CarryOverIdMapper:
     id_to_uuid: dict[str, str] = {}
@@ -89,8 +88,6 @@ def build_classify_id_mapper(
 
     for candidate in candidates:
         _register(candidate.uuid)
-    for entity in carry_over:
-        _register(entity.uuid)
     for change in changes:
         if change.uuid is not None:
             _register(change.uuid)

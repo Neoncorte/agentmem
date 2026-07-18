@@ -40,6 +40,7 @@ from agentmem.pipeline.normalize import (
     normalize_content,
 )
 from agentmem.pipeline.persist_chunk import build_chunk_persist_plan
+from agentmem.pipeline.target_entity_set import resolve_extract_entities
 from datetime import (
     UTC,
     datetime,
@@ -161,14 +162,27 @@ async def run_add_document(
                     _elapsed_ms(entity_extract_started),
                 )
 
+                resolved_extract, extract_persist_updates, resolve_warnings = (
+                    resolve_extract_entities(
+                        extract_result.changes,
+                        extract_result.carry_over_hint,
+                    )
+                )
+                warnings.extend(resolve_warnings)
+                insert_changes = [
+                    change for change in extract_result.changes
+                    if change.action == "insert"
+                ]
+
                 entity_classify_started = time.perf_counter()
                 classify_result = await classify_entities_from_chunk(
                     session=session,
                     llm_client=llm_client,
                     embedder_client=embedder_client,
                     tenant_id=tenant_id,
-                    changes=extract_result.changes,
-                    prev_chunk_entities=prev_chunk_entities,
+                    insert_changes=insert_changes,
+                    resolved_extract=resolved_extract,
+                    extract_persist_updates=extract_persist_updates,
                     domain_vocabulary=domain_vocabulary,
                 )
             warnings.extend(classify_result.warnings)
@@ -192,7 +206,7 @@ async def run_add_document(
                 target_entities=classify_result.target_entities,
                 prev_chunk_facts=prev_chunk_facts,
                 chunk_entity_uuids=frozenset(
-                    item.uuid for item in classify_result.classified
+                    item.uuid for item in classify_result.target_entities
                 ),
                 domain_vocabulary=domain_vocabulary,
             )

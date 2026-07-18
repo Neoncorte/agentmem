@@ -63,4 +63,8 @@ async def extract_entities_from_chunk(
         id_mapper=id_mapper,
         carry_over=carry_over_hint,
     )
-    return EntityExtractResult(changes=changes, warnings=warnings)
+    return EntityExtractResult(
+        changes=changes,
+        carry_over_hint=carry_over_hint,
+        warnings=warnings,
+    )

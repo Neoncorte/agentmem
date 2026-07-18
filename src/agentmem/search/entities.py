@@ -6,6 +6,7 @@ from agentmem.models.search import (
 )
 from agentmem.search.lucene import escape_lucene_query
 from agentmem.search.merge import (
+    cap_list,
     filter_vector_channel,
     merge_hybrid_hits,
 )
@@ -184,15 +185,18 @@ async def search_entities_hybrid(
     )
     vector_scores = {hit.uuid: hit.score for hit in vector_hits}
 
-    return [
-        _entity_hit_from_channel(
-            hit,
-            score,
-            matched_via,
-            vector_score=vector_scores.get(hit.uuid),
-        )
-        for hit, score, matched_via in merged
-    ]
+    return cap_list(
+        [
+            _entity_hit_from_channel(
+                hit,
+                score,
+                matched_via,
+                vector_score=vector_scores.get(hit.uuid),
+            )
+            for hit, score, matched_via in merged
+        ],
+        limit,
+    )
 
 
 async def search_entities(

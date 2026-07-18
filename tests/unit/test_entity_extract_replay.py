@@ -60,10 +60,10 @@ async def test_extract_company_info_json_replay(replay_llm, replay_embedder):
         chunk_text=normalized,
     )
     assert result.changes
-    names = {change.name for change in result.changes}
+    names = {change.name for change in result.changes if change.action == "insert"}
     assert "Dr. Oh-Jin Park" in names
     assert "3PLINK International" in names
-    assert all(change.uuid is None for change in result.changes)
+    assert all(change.action == "insert" for change in result.changes)
 
 
 @pytest.mark.replay
@@ -76,9 +76,9 @@ async def test_extract_neoncorte_about_markdown_replay(replay_llm, replay_embedd
         chunk_text=normalized,
     )
     assert result.changes
-    names = {change.name.lower() for change in result.changes}
+    names = {change.name.lower() for change in result.changes if change.action == "insert"}
     assert any("neoncorte" in name for name in names)
-    assert all(change.uuid is None for change in result.changes)
+    assert all(change.action == "insert" for change in result.changes)
 
 
 @pytest.mark.replay
@@ -90,14 +90,15 @@ async def test_extract_multi_chunk_new_entity_european_expansion(replay_llm, rep
         prev_chunk_entities=_MULTI_SECTION_CARRY_OVER,
     )
     assert result.changes
-    new_entities = [change for change in result.changes if change.uuid is None]
-    assert len(new_entities) == 1
-    assert new_entities[0].name == "European Expansion"
+    inserts = [change for change in result.changes if change.action == "insert"]
+    assert len(inserts) == 1
+    assert inserts[0].name == "European Expansion"
+    assert any(change.action == "unchanged" for change in result.changes)
     assert not result.warnings
 
 
 @pytest.mark.replay
-async def test_extract_multi_chunk_no_new_entities_with_carry_over(replay_llm, replay_embedder):
+async def test_extract_multi_chunk_unchanged_only_no_inserts(replay_llm, replay_embedder):
     chunk_text = await _multi_section_chunk(replay_llm, 3)
     result = await extract_entities_replay(
         replay_llm=replay_llm,
@@ -105,7 +106,9 @@ async def test_extract_multi_chunk_no_new_entities_with_carry_over(replay_llm, r
         chunk_text=chunk_text,
         prev_chunk_entities=_MULTI_SECTION_CARRY_OVER,
     )
-    assert result.changes == []
+    inserts = [change for change in result.changes if change.action == "insert"]
+    assert not inserts
+    assert all(change.action in {"unchanged", "update"} for change in result.changes)
     assert not result.warnings
 
 

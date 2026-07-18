@@ -1,0 +1,84 @@
+{
+  "response": {
+    "facts": [
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. is located in Daejeon, South Korea.",
+        "id": null,
+        "predicate": "LOCATED_IN"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. is located in South Korea.",
+        "id": null,
+        "predicate": "LOCATED_IN"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. uses SSEIF\u00ae Biofiller technology.",
+        "id": null,
+        "predicate": "USES_TECHNOLOGY"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park is associated with Lignum Inc.",
+        "id": null,
+        "predicate": "ASSOCIATED_WITH"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park operates 3PLINK International.",
+        "id": null,
+        "predicate": "OPERATES"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park maintains academic ties in the ExpandFibre ecosystem.",
+        "id": null,
+        "predicate": "MAINTAINS_ACADEMIC_TIES"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park has expertise in biocatalysis including enzyme-catalyzed synthesis and chiral lactones.",
+        "id": null,
+        "predicate": "HAS_EXPERTISE_IN"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. has approximately 10 employees.",
+        "id": null,
+        "predicate": "HAS_EMPLOYEE_COUNT"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. raised about $500K.",
+        "id": null,
+        "predicate": "RAISED_FUNDING"
+      },
+      {
+        "action": "insert",
+        "fact": "3PLINK International is a consulting platform for science-based businesses.",
+        "id": null,
+        "predicate": "IS_CONSULTING_PLATFORM_FOR"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte's technology could potentially apply to biorefinery enzyme optimization.",
+        "id": null,
+        "predicate": "TECHNOLOGY_APPLIES_TO"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park could potentially broker introductions to Neoncorte's technology.",
+        "id": null,
+        "predicate": "COULD_BROKER_INTRODUCTIONS_TO"
+      },
+      {
+        "action": "insert",
+        "fact": "Daejeon is in South Korea.",
+        "id": null,
+        "predicate": "LOCATED_IN"
+      }
+    ]
+  }
+}

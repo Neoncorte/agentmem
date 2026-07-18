@@ -1,4 +1,5 @@
 import json
+import logging
 
 from agentmem.clients.protocols import ChatMessage
 from agentmem.models.extraction import (
@@ -7,6 +8,8 @@ from agentmem.models.extraction import (
 )
 from agentmem.pipeline.domain_vocabulary import format_predicates_for_extract_hint
 from agentmem.pipeline.short_id import CarryOverIdMapper
+
+logger = logging.getLogger(__name__)
 
 _FACT_RULES = """
 FACT RULES:
@@ -22,6 +25,8 @@ FACT RULES:
    If the text relates this entity to another target-set entity (e.g. role at, member of,
    provided by, used by) — even when that second entity is only named elsewhere in the chunk,
    such as a heading or intro — source and target must be the two distinct entities.
+   Do NOT extract a self-loop fact if the information is already captured in the entity's summary —
+   facts should add detail beyond what the summary already states.
 8. For carry-over fact updates, include the carry-over id field.
 9. Do not assign predicates, temporal fields, or evidence quotes.
 10. Each fact is a directed edge source → target. Write the fact sentence first, then set
@@ -98,9 +103,10 @@ def build_fact_extract_messages(
         source_id = entity_id_mapper.uuid_to_id.get(fact.source_uuid)
         target_id = entity_id_mapper.uuid_to_id.get(fact.target_uuid)
         if source_id is None or target_id is None:
-            warnings.append(
-                "Carry-over fact skipped: endpoint not in target entity set "
-                f"({fact.fact!r})",
+            logger.debug(
+                "Carry-over fact excluded from prompt: endpoint entity not in "
+                "current chunk target set (fact=%r)",
+                fact.fact,
             )
             continue
         carry_over_payload.append(
