@@ -28,6 +28,8 @@ from agentmem.models.errors import (
 from agentmem.models.extraction import (
     CarryOverEntity,
     CarryOverFact,
+    ClassifiedEntityChange,
+    ClassifiedFactChange,
 )
 from agentmem.models.ingest import IngestReport
 from agentmem.pipeline.chunking import build_chunk_drafts
@@ -200,54 +202,72 @@ async def run_add_document(
             )
 
             fact_extract_started = time.perf_counter()
-            fact_extract_result = await extract_facts_from_chunk(
-                llm_client=llm_client,
-                chunk_text=draft.content,
-                target_entities=classify_result.target_entities,
-                prev_chunk_facts=prev_chunk_facts,
-                chunk_entity_uuids=frozenset(
-                    item.uuid for item in classify_result.target_entities
-                ),
-                domain_vocabulary=domain_vocabulary,
-            )
-            warnings.extend(fact_extract_result.warnings)
-            logger.info(
-                "Ingest fact extract complete tenant=%s document=%s chunk=%d/%d "
-                "changes=%d warnings=%d step_time_ms=%.0f",
-                tenant_id,
-                document_uuid,
-                draft.index + 1,
-                draft.chunk_total,
-                len(fact_extract_result.changes),
-                len(fact_extract_result.warnings),
-                _elapsed_ms(fact_extract_started),
-            )
-
-            fact_classify_started = time.perf_counter()
-            async with graph.session() as session:
-                fact_classify_result = await classify_facts_from_chunk(
-                    session=session,
+            if not classify_result.target_entities:
+                logger.info(
+                    "Ingest fact branch skipped tenant=%s document=%s chunk=%d/%d "
+                    "empty target entity set",
+                    tenant_id,
+                    document_uuid,
+                    draft.index + 1,
+                    draft.chunk_total,
+                )
+                persist_classified: list[ClassifiedEntityChange] = []
+                persist_target_entities: list[CarryOverEntity] = []
+                classified_facts: list[ClassifiedFactChange] = []
+                target_facts = prev_chunk_facts
+            else:
+                fact_extract_result = await extract_facts_from_chunk(
                     llm_client=llm_client,
-                    embedder_client=embedder_client,
-                    tenant_id=tenant_id,
-                    changes=fact_extract_result.changes,
-                    prev_chunk_facts=prev_chunk_facts,
+                    chunk_text=draft.content,
                     target_entities=classify_result.target_entities,
+                    prev_chunk_facts=prev_chunk_facts,
+                    chunk_entity_uuids=frozenset(
+                        item.uuid for item in classify_result.target_entities
+                    ),
                     domain_vocabulary=domain_vocabulary,
                 )
-            warnings.extend(fact_classify_result.warnings)
-            logger.info(
-                "Ingest fact classify complete tenant=%s document=%s chunk=%d/%d "
-                "classified=%d target_facts=%d warnings=%d step_time_ms=%.0f",
-                tenant_id,
-                document_uuid,
-                draft.index + 1,
-                draft.chunk_total,
-                len(fact_classify_result.classified),
-                len(fact_classify_result.target_facts),
-                len(fact_classify_result.warnings),
-                _elapsed_ms(fact_classify_started),
-            )
+                warnings.extend(fact_extract_result.warnings)
+                logger.info(
+                    "Ingest fact extract complete tenant=%s document=%s chunk=%d/%d "
+                    "changes=%d warnings=%d step_time_ms=%.0f",
+                    tenant_id,
+                    document_uuid,
+                    draft.index + 1,
+                    draft.chunk_total,
+                    len(fact_extract_result.changes),
+                    len(fact_extract_result.warnings),
+                    _elapsed_ms(fact_extract_started),
+                )
+
+                fact_classify_started = time.perf_counter()
+                async with graph.session() as session:
+                    fact_classify_result = await classify_facts_from_chunk(
+                        session=session,
+                        llm_client=llm_client,
+                        embedder_client=embedder_client,
+                        tenant_id=tenant_id,
+                        changes=fact_extract_result.changes,
+                        prev_chunk_facts=prev_chunk_facts,
+                        target_entities=classify_result.target_entities,
+                        domain_vocabulary=domain_vocabulary,
+                    )
+                warnings.extend(fact_classify_result.warnings)
+                logger.info(
+                    "Ingest fact classify complete tenant=%s document=%s chunk=%d/%d "
+                    "classified=%d target_facts=%d warnings=%d step_time_ms=%.0f",
+                    tenant_id,
+                    document_uuid,
+                    draft.index + 1,
+                    draft.chunk_total,
+                    len(fact_classify_result.classified),
+                    len(fact_classify_result.target_facts),
+                    len(fact_classify_result.warnings),
+                    _elapsed_ms(fact_classify_started),
+                )
+                persist_classified = classify_result.classified
+                persist_target_entities = classify_result.target_entities
+                classified_facts = fact_classify_result.classified
+                target_facts = fact_classify_result.target_facts
 
             chunk_persist_started = time.perf_counter()
             async with graph.session() as session:
@@ -269,10 +289,10 @@ async def run_add_document(
                     reference_time=ref_time,
                     metadata=doc_metadata,
                     promoted_metadata=promoted,
-                    classified=classify_result.classified,
-                    target_entities=classify_result.target_entities,
-                    classified_facts=fact_classify_result.classified,
-                    target_facts=fact_classify_result.target_facts,
+                    classified=persist_classified,
+                    target_entities=persist_target_entities,
+                    classified_facts=classified_facts,
+                    target_facts=target_facts,
                     embedder_client=embedder_client,
                 )
 
@@ -289,7 +309,8 @@ async def run_add_document(
             chunks_persisted += 1
             prev_chunk_uuid = chunk_uuid
             prev_chunk_entities = classify_result.target_entities
-            prev_chunk_facts = fact_classify_result.target_facts
+            if classify_result.target_entities:
+                prev_chunk_facts = fact_classify_result.target_facts
 
             entities_created += outcome.entities_created
             entities_merged += outcome.entities_merged

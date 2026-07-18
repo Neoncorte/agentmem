@@ -26,7 +26,7 @@ async def test_search_hybrid_entity_hit_merges_channels_and_materializes_chunk(
     )
 
     results = await knowledge_base.search(
-        "enzyme engineering",
+        "Neoncorte Bio",
         tenant_id=tenant_id,
         search_scope=["entities"],
         limit=5,
@@ -34,7 +34,11 @@ async def test_search_hybrid_entity_hit_merges_channels_and_materializes_chunk(
 
     assert results.entities
     assert any(
-        "Neoncorte" in hit.entity.canonical_name or "fulltext" in hit.matched_via
+        "Neoncorte" in hit.entity.canonical_name
+        for hit in results.entities
+    )
+    assert any(
+        "fulltext" in hit.matched_via or "vector" in hit.matched_via
         for hit in results.entities
     )
     assert results.chunks

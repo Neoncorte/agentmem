@@ -27,6 +27,7 @@ def _entity(
         uuid: str,
         name: str,
         *,
+        qualifier: str = "Qualifier.",
         summary: str = "Summary.",
         entity_type: str | None = None,
         aliases: list[str] | None = None,
@@ -35,6 +36,7 @@ def _entity(
         uuid=uuid,
         tenant_id="tenant-test",
         canonical_name=name,
+        qualifier=qualifier,
         summary=summary,
         entity_type=entity_type,
         aliases=aliases or [],
@@ -70,19 +72,19 @@ def test_mention_entity_uuids_includes_all_classify_batch_actions():
             action="insert",
             uuid="00000001-0000-4000-8000-000000000001",
             name="New Entity",
-            summary="New.",
+            qualifier="New.",
         ),
         ClassifiedEntityChange(
             action="update",
             uuid="00000002-0000-4000-8000-000000000002",
             name="Updated Entity",
-            summary="Updated.",
+            qualifier="Updated.",
         ),
         ClassifiedEntityChange(
             action="unchanged",
             uuid="00000003-0000-4000-8000-000000000003",
             name="Same Entity",
-            summary="Same.",
+            qualifier="Same.",
         ),
     ]
 
@@ -102,21 +104,21 @@ def test_build_entity_writes_insert_update_unchanged_and_counters():
             action="insert",
             uuid="00000001-0000-4000-8000-000000000001",
             name="New Entity",
-            summary="New summary.",
+            qualifier="New qualifier.",
             entity_type="organization",
         ),
         ClassifiedEntityChange(
             action="update",
             uuid=entity_uuid,
             name="Acme Corporation",
-            summary="Updated summary.",
+            qualifier="Updated qualifier.",
             entity_type="company",
         ),
         ClassifiedEntityChange(
             action="unchanged",
             uuid="00000003-0000-4000-8000-000000000003",
             name="Same Entity",
-            summary="Same summary.",
+            qualifier="Same qualifier.",
         ),
     ]
 
@@ -132,14 +134,16 @@ def test_build_entity_writes_insert_update_unchanged_and_counters():
         action="create",
         entity_uuid="00000001-0000-4000-8000-000000000001",
         canonical_name="New Entity",
-        summary="New summary.",
+        qualifier="New qualifier.",
+        summary="",
         entity_type="organization",
         aliases=[],
         name_embedding=None,
     )
     assert writes[1].action == "update"
     assert writes[1].canonical_name == "Acme Corporation"
-    assert writes[1].summary == "Updated summary."
+    assert writes[1].qualifier == "Updated qualifier."
+    assert writes[1].summary == existing.summary
     assert writes[1].aliases == ["Acme Corp"]
 
 
@@ -231,6 +235,7 @@ def test_collect_embedding_batch_unified_indexing():
             action="create",
             entity_uuid="00000001-0000-4000-8000-000000000001",
             canonical_name="New Entity",
+            qualifier="Qualifier.",
             summary="Summary.",
             entity_type=None,
             aliases=[],
@@ -240,6 +245,7 @@ def test_collect_embedding_batch_unified_indexing():
             action="update",
             entity_uuid=entity_uuid,
             canonical_name="Renamed Entity",
+            qualifier="Qualifier.",
             summary="Summary.",
             entity_type=None,
             aliases=[],
@@ -249,6 +255,7 @@ def test_collect_embedding_batch_unified_indexing():
             action="update",
             entity_uuid="00000006-0000-4000-8000-000000000006",
             canonical_name="Same Name",
+            qualifier="Qualifier.",
             summary="Summary.",
             entity_type=None,
             aliases=[],

@@ -1,25 +1,22 @@
 import json
 
 from agentmem.clients.protocols import ChatMessage
-from agentmem.config import ENTITY_SUMMARY_SOFT_LIMIT_TOKENS
 from agentmem.models.extraction import (
     EntityClassifyCandidate,
     EntityExtractChange,
 )
 from agentmem.pipeline.short_id import CarryOverIdMapper
 
-_CLASSIFY_RULES = f"""
+_CLASSIFY_RULES = """
 CLASSIFY RULES:
 1. For each entity change, decide insert | update | unchanged against the candidate list.
 2. insert: no matching existing entity; id MUST be null.
 3. update: merge with an existing entity (graph candidate or carry-over match); set id to that entity's id.
 4. unchanged: duplicate of an existing entity; set id; keep canonical fields from the matched entity
-   (name/summary in output should reflect the consolidated entity after merge).
-5. Consolidate summary from the change and relevant candidates/carry-over context when updating.
-6. Summary: max ~{ENTITY_SUMMARY_SOFT_LIMIT_TOKENS} tokens.
-7. entity_type: assign a concise type label (required); reuse tenant vocabulary when appropriate.
-8. Do not invent entities beyond the change items provided.
-9. Each candidate includes similarity_score (higher = closer retrieval match). Prefer update/unchanged
+   (name/qualifier in output should reflect the consolidated entity after merge).
+5. entity_type: assign a concise type label (required); reuse tenant vocabulary when appropriate.
+6. Do not invent entities beyond the change items provided.
+7. Each candidate includes similarity_score (higher = closer retrieval match). Prefer update/unchanged
    only when similarity_score is high AND names/semantics clearly refer to the same entity.
 """
 
@@ -50,7 +47,7 @@ def build_entity_classify_messages(
             {
                 "id": id_mapper.to_prompt_id(candidate.uuid),
                 "name": candidate.name,
-                "summary": candidate.summary,
+                "qualifier": candidate.qualifier,
                 **(
                     {"entity_type": candidate.entity_type}
                     if candidate.entity_type is not None
@@ -67,7 +64,7 @@ def build_entity_classify_messages(
         items_payload.append(
             {
                 "name": change.name,
-                "summary": change.summary,
+                "qualifier": change.qualifier,
                 "candidates": candidate_payload,
             },
         )

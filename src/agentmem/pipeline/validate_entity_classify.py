@@ -1,6 +1,5 @@
 import uuid
 
-from agentmem.config import MAX_ENTITY_SUMMARY_LENGTH
 from agentmem.models.extraction import (
     CarryOverEntity,
     ClassifiedEntityChange,
@@ -17,7 +16,7 @@ _VALID_ACTIONS = frozenset({"insert", "update", "unchanged"})
 class _RemappedClassifyItem:
     action: str
     name: str
-    summary: str
+    qualifier: str
     entity_type: str | None
     llm_id: str | None
     resolved_uuid: str | None
@@ -34,7 +33,7 @@ def remap_classify_llm_ids(
             _RemappedClassifyItem(
                 action=item.action,
                 name=item.name,
-                summary=item.summary,
+                qualifier=item.qualifier,
                 entity_type=item.entity_type,
                 llm_id=item.id,
                 resolved_uuid=resolved_uuid,
@@ -56,7 +55,7 @@ def validate_entity_classify_batch(
 
     for item in items:
         name = item.name.strip()
-        summary = item.summary.strip()
+        qualifier = item.qualifier.strip()
         display_name = item.name if item.name.strip() else item.name
         action = item.action
 
@@ -70,15 +69,8 @@ def validate_entity_classify_batch(
             warnings.append(f"Entity {display_name!r} rejected: empty name")
             continue
 
-        if not summary:
-            warnings.append(f"Entity {name!r} rejected: empty summary")
-            continue
-
-        if len(summary) > MAX_ENTITY_SUMMARY_LENGTH:
-            warnings.append(
-                f"Entity {name!r} rejected: summary length {len(summary)} "
-                f"exceeds {MAX_ENTITY_SUMMARY_LENGTH}",
-            )
+        if not qualifier:
+            warnings.append(f"Entity {name!r} rejected: empty qualifier")
             continue
 
         if action == "insert":
@@ -92,7 +84,7 @@ def validate_entity_classify_batch(
                     action="insert",
                     uuid=str(uuid.uuid4()),
                     name=name,
-                    summary=summary,
+                    qualifier=qualifier,
                     entity_type=item.entity_type,
                 ),
             )
@@ -109,7 +101,7 @@ def validate_entity_classify_batch(
                 action=action,
                 uuid=item.resolved_uuid,
                 name=name,
-                summary=summary,
+                qualifier=qualifier,
                 entity_type=item.entity_type,
             ),
         )

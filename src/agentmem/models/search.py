@@ -92,6 +92,7 @@ class ChunkHit(BaseModel):
 class EntitySummary(BaseModel):
     uuid: str
     canonical_name: str
+    qualifier: str = ""
     summary: str = ""
     entity_type: str | None = None
 

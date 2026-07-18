@@ -1,10 +1,6 @@
 import json
 
 from agentmem.clients.protocols import ChatMessage
-from agentmem.config import (
-    ENTITY_EXTRACT_PROMPT_VERSION,
-    ENTITY_SUMMARY_SOFT_LIMIT_TOKENS,
-)
 from agentmem.models.extraction import CarryOverEntity
 from agentmem.pipeline.short_id import CarryOverIdMapper
 
@@ -35,21 +31,21 @@ ENTITY RULES:
 6. Extract named objects, places, organizations, and activities when specific enough to
    distinguish them from other items of the same category.
 7. Do NOT extract relationships, actions, roles, or temporal information as entities.
-8. Summary: 1-3 factual sentences; max ~{ENTITY_SUMMARY_SOFT_LIMIT_TOKENS} tokens.
-   Output the complete standalone description of the entity (not a chunk-only delta).
-   For updates, the summary replaces the carry-over summary entirely.
-   State facts directly; avoid filler verbs like "mentioned", "discussed", "noted", "stated".
+8. Qualifier: one brief factual sentence that disambiguates this entity from similarly
+   named or related entities. Do not list services, technologies, industries, capabilities,
+   or related organizations/people inside the qualifier — extract those as separate entities
+   when explicitly mentioned.
 9. Do not use outside or world knowledge — only the current chunk text.
 10. Carry-over block lists entities from the previous chunk target set plus tenant search hints.
     Use it only for entities also mentioned in this chunk.
 11. Output the full chunk-relevant entity set — one item per mentioned entity:
-    - insert: new entity mentioned in this chunk — {{name, summary}} without id;
+    - insert: new entity mentioned in this chunk — {{name, qualifier}} without id;
     - unchanged: carry-over entity mentioned without field changes — {{id, action: "unchanged"}};
-    - update: carry-over entity with changed name and/or summary — {{id, action: "update", ...}}.
+    - update: carry-over entity with changed name and/or qualifier — {{id, action: "update", ...}}.
 12. Do not include carry-over or hint entities that are not mentioned in this chunk.
     An empty list is valid only when the chunk has no extractable entities.
-13. Name and summary must identify the entity without the chunk; if a name is ambiguous
-    on its own, disambiguate in name or summary from chunk meaning, or omit the entity.
+13. Name and qualifier must identify the entity without the chunk; if a name is ambiguous
+    on its own, disambiguate in name or qualifier from chunk meaning, or omit the entity.
 {_ENTITY_EXCLUSIONS.strip()}
 """
 
@@ -78,7 +74,7 @@ def build_entity_extract_messages(
         {
             "id": id_mapper.to_prompt_id(entity.uuid),
             "name": entity.name,
-            "summary": entity.summary,
+            "qualifier": entity.qualifier,
         }
         for entity in carry_over
     ]

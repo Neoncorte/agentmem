@@ -17,6 +17,7 @@ def test_classify_id_mapper_registers_candidates_and_change_uuids():
             EntityClassifyCandidate(
                 uuid=candidate_uuid,
                 name="Candidate",
+                qualifier="Qualifier.",
                 summary="Summary.",
             ),
         ],
@@ -25,7 +26,7 @@ def test_classify_id_mapper_registers_candidates_and_change_uuids():
                 action="update",
                 uuid=change_uuid,
                 name="Change",
-                summary="Summary.",
+                qualifier="Qualifier.",
             ),
         ],
     )
@@ -41,7 +42,7 @@ def test_classify_id_mapper_ignores_insert_changes_without_uuid():
             EntityExtractChange(
                 action="insert",
                 name="New Entity",
-                summary="Summary.",
+                qualifier="Qualifier.",
             ),
         ],
     )
@@ -55,11 +56,13 @@ def test_classify_id_mapper_collision_raises():
                 EntityClassifyCandidate(
                     uuid="aaaa1111-0000-4000-8000-000000000001",
                     name="A",
+                    qualifier="q1",
                     summary="s1",
                 ),
                 EntityClassifyCandidate(
                     uuid="aaaa1111-0000-4000-8000-000000000002",
                     name="B",
+                    qualifier="q2",
                     summary="s2",
                 ),
             ],

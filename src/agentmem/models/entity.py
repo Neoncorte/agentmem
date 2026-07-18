@@ -13,6 +13,7 @@ class Entity(BaseModel):
     uuid: str
     tenant_id: str
     canonical_name: str
+    qualifier: str = ""
     summary: str = ""
     name_embedding: list[float] | None = None
     entity_type: str | None = None
@@ -23,6 +24,7 @@ class Entity(BaseModel):
 
 class EntityCreate(BaseModel):
     canonical_name: str
+    qualifier: str = ""
     summary: str = ""
     name_embedding: list[float] | None = None
     entity_type: str | None = None
@@ -31,6 +33,7 @@ class EntityCreate(BaseModel):
 
 class EntityUpdate(BaseModel):
     canonical_name: str | None = None
+    qualifier: str | None = None
     summary: str | None = None
     name_embedding: list[float] | None = None
     entity_type: str | None = None

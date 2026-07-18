@@ -1,0 +1,13 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "insert",
+        "entity_type": "Division",
+        "id": null,
+        "name": "European Expansion",
+        "qualifier": "A section or topic header in the document discussing expansion into Europe."
+      }
+    ]
+  }
+}

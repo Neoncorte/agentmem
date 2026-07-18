@@ -8,14 +8,14 @@ def test_extract_update_wins_over_classify_update_for_same_uuid():
         action="update",
         uuid=entity_uuid,
         name="Acme Corp",
-        summary="From extract.",
+        qualifier="From extract.",
         entity_type="company",
     )
     classify_update = ClassifiedEntityChange(
         action="update",
         uuid=entity_uuid,
         name="Acme Corp",
-        summary="From classify.",
+        qualifier="From classify.",
         entity_type="company",
     )
     merged = _merge_classified_for_persist(
@@ -31,7 +31,7 @@ def test_classify_insert_kept_when_no_extract_collision():
         action="insert",
         uuid=insert_uuid,
         name="New Entity",
-        summary="New summary.",
+        qualifier="New qualifier.",
         entity_type="organization",
     )
     merged = _merge_classified_for_persist([], [classify_insert])

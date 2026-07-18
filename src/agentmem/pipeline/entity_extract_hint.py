@@ -25,6 +25,7 @@ def build_entity_extract_carry_over_hint(
             CarryOverEntity(
                 uuid=entity_uuid,
                 name=hit.entity.canonical_name,
+                qualifier=hit.entity.qualifier,
                 summary=hit.entity.summary,
                 entity_type=hit.entity.entity_type,
             ),

@@ -17,6 +17,7 @@ class EntityWrite:
     action: str
     entity_uuid: str
     canonical_name: str
+    qualifier: str
     summary: str
     entity_type: str | None
     aliases: list[str]
@@ -152,6 +153,7 @@ async def persist_ingest_plan(tx: AsyncTransaction, plan: IngestPersistPlan) -> 
                     uuid: $uuid,
                     tenant_id: $tenant_id,
                     canonical_name: $canonical_name,
+                    qualifier: $qualifier,
                     summary: $summary,
                     name_embedding: $name_embedding,
                     entity_type: $entity_type,
@@ -164,6 +166,7 @@ async def persist_ingest_plan(tx: AsyncTransaction, plan: IngestPersistPlan) -> 
                     "uuid": entity.entity_uuid,
                     "tenant_id": plan.tenant_id,
                     "canonical_name": entity.canonical_name,
+                    "qualifier": entity.qualifier,
                     "summary": entity.summary,
                     "name_embedding": entity.name_embedding,
                     "entity_type": entity.entity_type,
@@ -176,6 +179,7 @@ async def persist_ingest_plan(tx: AsyncTransaction, plan: IngestPersistPlan) -> 
                 """
                 MATCH (e:Entity {uuid: $uuid, tenant_id: $tenant_id})
                 SET e.canonical_name = $canonical_name,
+                    e.qualifier = $qualifier,
                     e.summary = $summary,
                     e.name_embedding = coalesce($name_embedding, e.name_embedding),
                     e.entity_type = coalesce($entity_type, e.entity_type),
@@ -190,6 +194,7 @@ async def persist_ingest_plan(tx: AsyncTransaction, plan: IngestPersistPlan) -> 
                     "uuid": entity.entity_uuid,
                     "tenant_id": plan.tenant_id,
                     "canonical_name": entity.canonical_name,
+                    "qualifier": entity.qualifier,
                     "summary": entity.summary,
                     "name_embedding": entity.name_embedding,
                     "entity_type": entity.entity_type,

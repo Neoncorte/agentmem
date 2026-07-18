@@ -44,6 +44,7 @@ def _entity_to_classify_candidate(
     return EntityClassifyCandidate(
         uuid=entity.uuid,
         name=entity.canonical_name,
+        qualifier=entity.qualifier,
         summary=entity.summary,
         entity_type=entity.entity_type,
         similarity_score=similarity_score,
@@ -58,6 +59,7 @@ def _entity_hit_to_classify_candidate(hit: EntityHit) -> EntityClassifyCandidate
     return EntityClassifyCandidate(
         uuid=hit.entity.uuid,
         name=hit.entity.canonical_name,
+        qualifier=hit.entity.qualifier,
         summary=hit.entity.summary,
         entity_type=hit.entity.entity_type,
         similarity_score=hit.vector_score,

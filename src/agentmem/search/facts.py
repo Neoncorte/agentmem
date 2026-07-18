@@ -202,12 +202,14 @@ async def _hydrate_fact_hit(
         source_entity=EntitySummary(
             uuid=source_data["uuid"],
             canonical_name=source_data["canonical_name"],
+            qualifier=source_data.get("qualifier") or "",
             summary=source_data.get("summary") or "",
             entity_type=source_data.get("entity_type"),
         ),
         target_entity=EntitySummary(
             uuid=target_data["uuid"],
             canonical_name=target_data["canonical_name"],
+            qualifier=target_data.get("qualifier") or "",
             summary=target_data.get("summary") or "",
             entity_type=target_data.get("entity_type"),
         ),

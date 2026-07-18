@@ -20,16 +20,19 @@ from agentmem.pipeline.validate_fact_extract import (
 _ALICE = CarryOverEntity(
     uuid="a1b2c3d4-e5f6-7890-abcd-ef1234567890",
     name="Alice",
+    qualifier="Employee at Acme Corp.",
     summary="Employee at Acme Corp.",
 )
 _ACME = CarryOverEntity(
     uuid="e5f6g7h8-e5f6-7890-abcd-ef1234567890",
     name="Acme Corp",
+    qualifier="Technology company.",
     summary="Technology company.",
 )
 _COMPANY_X = CarryOverEntity(
     uuid="c0ffee00-0000-4000-8000-000000000001",
     name="CompanyX",
+    qualifier="A company mentioned in the chunk.",
     summary="A company mentioned in the chunk.",
 )
 
@@ -226,11 +229,13 @@ def test_rejects_ambiguous_entity_name():
         CarryOverEntity(
             uuid="aaaa1111-0000-4000-8000-000000000001",
             name="Acme Corp",
+            qualifier="First.",
             summary="First.",
         ),
         CarryOverEntity(
             uuid="bbbb2222-0000-4000-8000-000000000002",
             name="acme corp",
+            qualifier="Second.",
             summary="Second.",
         ),
     ]
@@ -268,11 +273,13 @@ def test_resolve_entity_endpoint_ambiguous_name_returns_none():
         CarryOverEntity(
             uuid="aaaa1111-0000-4000-8000-000000000001",
             name="Acme Corp",
+            qualifier="First.",
             summary="First.",
         ),
         CarryOverEntity(
             uuid="bbbb2222-0000-4000-8000-000000000002",
             name="acme corp",
+            qualifier="Second.",
             summary="Second.",
         ),
     ]
@@ -343,16 +350,16 @@ def test_build_fact_extract_messages_payload():
     assert "Self-loop (source = target) ONLY" in system_content
     assert "directed edge source → target" in system_content
     assert "fact, source, target" in system_content
-    assert "entity_type" not in messages[1].content
+    assert "entity's qualifier" in system_content
 
     chunk_payload, existing_payload, carry_over_payload = (
         _parse_fact_extract_user_payload(messages[1].content)
     )
     assert chunk_payload == [
-        {"id": "a1b2c3d4", "name": "Alice", "summary": _ALICE.summary},
+        {"id": "a1b2c3d4", "name": "Alice", "qualifier": _ALICE.qualifier},
     ]
     assert existing_payload == [
-        {"id": "e5f6g7h8", "name": "Acme Corp", "summary": _ACME.summary},
+        {"id": "e5f6g7h8", "name": "Acme Corp", "qualifier": _ACME.qualifier},
     ]
     assert carry_over_payload == [
         {
@@ -363,6 +370,22 @@ def test_build_fact_extract_messages_payload():
         },
     ]
     assert "Alice joined Acme Corp this year." in messages[1].content
+
+
+def test_build_fact_extract_messages_entity_payload_omits_summary():
+    entity_id_mapper = build_entity_id_mapper([_ALICE])
+    messages, warnings = build_fact_extract_messages(
+        "Alice joined Acme Corp this year.",
+        [_ALICE],
+        [],
+        entity_id_mapper,
+        build_fact_carry_over_id_mapper([]),
+        chunk_entity_uuids=frozenset({_ALICE.uuid}),
+    )
+    assert not warnings
+    user_content = messages[1].content
+    assert '"summary"' not in user_content.split("Chunk text:")[0]
+    assert f'"qualifier": "{_ALICE.qualifier}"' in user_content
 
 
 def test_skips_carry_over_fact_with_missing_endpoint():
@@ -414,11 +437,11 @@ def test_build_fact_extract_messages_splits_chunk_and_existing_entities():
         {
             "id": entity_id_mapper.to_prompt_id(_COMPANY_X.uuid),
             "name": _COMPANY_X.name,
-            "summary": _COMPANY_X.summary,
+            "qualifier": _COMPANY_X.qualifier,
         },
     ]
     assert existing_payload == [
-        {"id": "a1b2c3d4", "name": "Alice", "summary": _ALICE.summary},
-        {"id": "e5f6g7h8", "name": "Acme Corp", "summary": _ACME.summary},
+        {"id": "a1b2c3d4", "name": "Alice", "qualifier": _ALICE.qualifier},
+        {"id": "e5f6g7h8", "name": "Acme Corp", "qualifier": _ACME.qualifier},
     ]
     assert carry_over_payload == []

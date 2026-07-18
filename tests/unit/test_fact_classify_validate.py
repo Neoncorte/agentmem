@@ -16,16 +16,19 @@ from agentmem.pipeline.validate_fact_classify import (
 _ALICE = CarryOverEntity(
     uuid="a1b2c3d4-e5f6-7890-abcd-ef1234567890",
     name="Alice",
+    qualifier="Employee at Acme Corp.",
     summary="Employee at Acme Corp.",
 )
 _ACME = CarryOverEntity(
     uuid="e5f6g7h8-e5f6-7890-abcd-ef1234567890",
     name="Acme Corp",
+    qualifier="Technology company.",
     summary="Technology company.",
 )
 _BOB = CarryOverEntity(
     uuid="b0bb0000-0000-4000-8000-000000000001",
     name="Bob",
+    qualifier="Another employee.",
     summary="Another employee.",
 )
 

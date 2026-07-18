@@ -1,0 +1,60 @@
+{
+  "response": {
+    "facts": [
+      {
+        "fact": "Lignum Inc. is a biomaterials company.",
+        "id": null,
+        "source": "00000001",
+        "target": "00000001"
+      },
+      {
+        "fact": "Lignum Inc. is located in Daejeon, South Korea.",
+        "id": null,
+        "source": "00000001",
+        "target": "00000002"
+      },
+      {
+        "fact": "Lignum Inc. is located in South Korea.",
+        "id": null,
+        "source": "00000001",
+        "target": "00000003"
+      },
+      {
+        "fact": "Lignum Inc.'s SSEIF\u00ae Biofiller technology is for chemical/physical processing of lignin for automotive plastics.",
+        "id": null,
+        "source": "00000001",
+        "target": "00000004"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park is associated with Lignum Inc.",
+        "id": null,
+        "source": "00000005",
+        "target": "00000001"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park operates 3PLINK International as a consulting platform.",
+        "id": null,
+        "source": "00000005",
+        "target": "00000006"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park maintains an academic position with the ExpandFibre ecosystem.",
+        "id": null,
+        "source": "00000005",
+        "target": "00000007"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park's biocatalysis expertise is not currently applied at Lignum Inc.",
+        "id": null,
+        "source": "00000005",
+        "target": "00000001"
+      },
+      {
+        "fact": "Daejeon is a city in South Korea.",
+        "id": null,
+        "source": "00000002",
+        "target": "00000003"
+      }
+    ]
+  }
+}

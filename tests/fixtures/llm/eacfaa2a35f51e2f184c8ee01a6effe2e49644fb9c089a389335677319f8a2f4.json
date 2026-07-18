@@ -1,0 +1,12 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": null,
+        "id": null,
+        "name": "Acme Corp",
+        "qualifier": "A company that operates across multiple regions and product lines."
+      }
+    ]
+  }
+}

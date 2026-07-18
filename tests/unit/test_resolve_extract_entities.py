@@ -6,8 +6,13 @@ from agentmem.models.extraction import (
 from agentmem.pipeline.target_entity_set import resolve_extract_entities
 
 
-def _hint(uuid: str, name: str = "Acme Corp", summary: str = "Summary.") -> CarryOverEntity:
-    return CarryOverEntity(uuid=uuid, name=name, summary=summary)
+def _hint(
+        uuid: str,
+        name: str = "Acme Corp",
+        qualifier: str = "Qualifier.",
+        summary: str = "Summary.",
+) -> CarryOverEntity:
+    return CarryOverEntity(uuid=uuid, name=name, qualifier=qualifier, summary=summary)
 
 
 def test_unchanged_returns_hint_as_is():
@@ -21,27 +26,32 @@ def test_unchanged_returns_hint_as_is():
     assert warnings == []
 
 
-def test_update_merges_fields_and_emits_persist_update():
-    hint = _hint("00000001-0000-4000-8000-000000000001", summary="Old summary.")
+def test_update_merges_qualifier_and_preserves_summary_from_hint():
+    hint = _hint(
+        "00000001-0000-4000-8000-000000000001",
+        qualifier="Old qualifier.",
+        summary="Old summary.",
+    )
     resolved, persist_updates, warnings = resolve_extract_entities(
         [
             EntityExtractChange(
                 action="update",
                 uuid=hint.uuid,
-                summary="New summary.",
+                qualifier="New qualifier.",
             ),
         ],
         [hint],
     )
     assert len(resolved) == 1
-    assert resolved[0].summary == "New summary."
+    assert resolved[0].qualifier == "New qualifier."
+    assert resolved[0].summary == "Old summary."
     assert resolved[0].name == hint.name
     assert len(persist_updates) == 1
     assert persist_updates[0] == ClassifiedEntityChange(
         action="update",
         uuid=hint.uuid,
         name=hint.name,
-        summary="New summary.",
+        qualifier="New qualifier.",
         entity_type=hint.entity_type,
     )
     assert warnings == []
@@ -61,8 +71,13 @@ def test_missing_hint_uuid_emits_warning_and_skips():
     assert "not found in hint" in warnings[0]
 
 
-def test_update_name_only_preserves_summary_from_hint():
-    hint = _hint("00000001-0000-4000-8000-000000000001", name="ACME", summary="Old summary.")
+def test_update_name_only_preserves_qualifier_and_summary_from_hint():
+    hint = _hint(
+        "00000001-0000-4000-8000-000000000001",
+        name="ACME",
+        qualifier="Old qualifier.",
+        summary="Old summary.",
+    )
     resolved, persist_updates, warnings = resolve_extract_entities(
         [
             EntityExtractChange(
@@ -76,9 +91,10 @@ def test_update_name_only_preserves_summary_from_hint():
     assert warnings == []
     assert len(resolved) == 1
     assert resolved[0].name == "Acme Corporation"
+    assert resolved[0].qualifier == "Old qualifier."
     assert resolved[0].summary == "Old summary."
     assert persist_updates[0].name == "Acme Corporation"
-    assert persist_updates[0].summary == "Old summary."
+    assert persist_updates[0].qualifier == "Old qualifier."
 
 
 def test_insert_changes_are_ignored():
@@ -88,7 +104,7 @@ def test_insert_changes_are_ignored():
             EntityExtractChange(
                 action="insert",
                 name="New Entity",
-                summary="New summary.",
+                qualifier="New qualifier.",
             ),
         ],
         [hint],

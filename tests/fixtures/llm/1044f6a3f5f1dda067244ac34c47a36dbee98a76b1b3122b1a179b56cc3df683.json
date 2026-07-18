@@ -1,0 +1,18 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "unchanged",
+        "id": "00000005",
+        "name": null,
+        "qualifier": null
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "European Expansion",
+        "qualifier": "A domain or section referenced in the document about Acme Corp's operations."
+      }
+    ]
+  }
+}

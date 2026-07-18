@@ -4,6 +4,8 @@ from agentmem.models.enums import (
     ContentType,
     SourceType,
 )
+from agentmem.models.extraction import EntityExtractResult
+from agentmem.pipeline import ingest as ingest_module
 from tests.helpers import (
     REFERENCE_TIME,
     count_nodes,
@@ -56,6 +58,18 @@ async def test_add_document_ingests_json_happy_path(knowledge_base, tenant_id):
     assert await count_relationships(knowledge_base._graph, tenant_id, "RELATES_TO") >= 1
     assert await count_relationships(knowledge_base._graph, tenant_id, "MENTIONS") >= 1
 
+    async with knowledge_base._graph.session() as session:
+        result = await session.run(
+            """
+            MATCH (e:Entity {tenant_id: $tenant_id})
+            RETURN e.qualifier AS qualifier
+            """,
+            tenant_id=tenant_id,
+        )
+        qualifiers = [record["qualifier"] for record in await result.data()]
+    assert qualifiers
+    assert all(str(qualifier).strip() for qualifier in qualifiers)
+
     for spec in expected["facts"]:
         matches = [
             fact
@@ -95,3 +109,34 @@ async def test_add_document_ingests_markdown_happy_path(knowledge_base, tenant_i
     chunks = await knowledge_base.list_chunks_for_document(tenant_id, report.document_uuid)
     assert len(chunks) == 1
     assert "Neoncorte Bio" in chunks[0].content
+
+
+@pytest.mark.integration
+async def test_add_document_empty_target_entity_set_skips_fact_branch(
+        knowledge_base,
+        tenant_id,
+        monkeypatch,
+):
+    async def _empty_extract(**kwargs):
+        del kwargs
+        return EntityExtractResult(changes=[], carry_over_hint=[], warnings=[])
+
+    monkeypatch.setattr(
+        ingest_module,
+        "extract_entities_from_chunk",
+        _empty_extract,
+    )
+
+    report = await knowledge_base.add_document(
+        load_document("neoncorte_about.md"),
+        tenant_id=tenant_id,
+        content_type=ContentType.MARKDOWN,
+        source_type=SourceType.FILE,
+        reference_time=REFERENCE_TIME,
+    )
+
+    assert report.document_uuid
+    assert report.entities_created == 0
+    assert report.facts_created == 0
+    assert report.facts_merged == 0
+    assert await count_relationships(knowledge_base._graph, tenant_id, "RELATES_TO") == 0

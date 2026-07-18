@@ -1,39 +1,24 @@
+import json
+
 import pytest
 
 from agentmem.models.enums import ContentType
-from agentmem.models.extraction import CarryOverEntity
+from agentmem.models.extraction import (
+    CarryOverEntity,
+    EntityClassifyCandidate,
+    EntityExtractChange,
+)
 from agentmem.pipeline.chunking import build_chunk_drafts
 from agentmem.pipeline.classify_entities import classify_entities_from_chunk
 from agentmem.pipeline.normalize import normalize_content
+from agentmem.pipeline.prompts.entity_classify import build_entity_classify_messages
+from agentmem.pipeline.short_id import build_classify_id_mapper
 from tests.helpers import (
+    MULTI_SECTION_CARRY_OVER_ENTITIES,
     classify_entities_replay,
     extract_entities_replay,
     load_document,
 )
-
-# Carry-over after chunk 0 of multi_section_long.md (integration UUID sequence).
-_MULTI_SECTION_CARRY_OVER = [
-    CarryOverEntity(
-        uuid="00000004-0000-4000-8000-000000000004",
-        name="Acme Corp",
-        summary=(
-            "Acme Corp operates in multiple regions and product lines, "
-            "including North America."
-        ),
-    ),
-    CarryOverEntity(
-        uuid="00000005-0000-4000-8000-000000000005",
-        name="North America Operations",
-        summary="North America Operations is a region covered in the Acme Corp annual report.",
-    ),
-    CarryOverEntity(
-        uuid="00000006-0000-4000-8000-000000000006",
-        name="Acme Corp Annual Report",
-        summary=(
-            "The Acme Corp Annual Report documents operations in regions like North America."
-        ),
-    ),
-]
 
 _EUROPEAN_EXPANSION_CHUNK = (
     "## European Expansion\n\n"
@@ -85,6 +70,7 @@ async def test_classify_empty_insert_changes_is_noop():
         CarryOverEntity(
             uuid="00000001-0000-4000-8000-000000000001",
             name="Acme Corp",
+            qualifier="Qualifier.",
             summary="Summary.",
         ),
     ]
@@ -100,6 +86,35 @@ async def test_classify_empty_insert_changes_is_noop():
     assert result.target_entities == resolved
     assert result.classified == []
     assert result.warnings == []
+
+
+def test_entity_classify_prompt_omits_summary_from_candidates():
+    changes = [
+        EntityExtractChange(action="insert", name="Acme Corp", qualifier="New company."),
+    ]
+    candidates = [
+        EntityClassifyCandidate(
+            uuid="00000001-0000-4000-8000-000000000001",
+            name="Acme Corp",
+            qualifier="Existing company.",
+            summary="In-memory summary must not leak to prompt.",
+        ),
+    ]
+    id_mapper = build_classify_id_mapper(candidates, changes)
+    messages = build_entity_classify_messages(
+        changes,
+        [candidates],
+        id_mapper,
+        entity_types=[],
+    )
+    payload = json.loads(
+        messages[1].content.split("Entity changes to classify:\n", maxsplit=1)[1].split("\n\n", maxsplit=1)[0],
+    )
+    assert payload[0]["qualifier"] == "New company."
+    assert payload[0]["candidates"][0]["qualifier"] == "Existing company."
+    assert "summary" not in payload[0]
+    assert "summary" not in payload[0]["candidates"][0]
+    assert "In-memory summary must not leak to prompt." not in messages[1].content
 
 
 @pytest.mark.replay
@@ -127,6 +142,7 @@ async def test_classify_company_info_json_replay(replay_llm, replay_embedder, em
     assert len(result.target_entities) == len(extract_result.changes)
     assert all(item.action == "insert" for item in result.classified)
     assert "Dr. Oh-Jin Park" in {entity.name for entity in result.target_entities}
+    assert all(entity.qualifier for entity in result.target_entities)
     assert not result.warnings
 
 
@@ -170,7 +186,7 @@ async def test_classify_chunk_scoped_drop_unmentioned_carry_over(
         replay_llm=replay_llm,
         replay_embedder=replay_embedder,
         chunk_text=chunk_text,
-        prev_chunk_entities=_MULTI_SECTION_CARRY_OVER,
+        prev_chunk_entities=MULTI_SECTION_CARRY_OVER_ENTITIES,
         tenant_id="tenant-replay-multi-chunk-drop",
     )
 
@@ -200,7 +216,7 @@ async def test_classify_chunk_scoped_unchanged_plus_insert_replay(
         replay_llm=replay_llm,
         replay_embedder=replay_embedder,
         chunk_text=chunk_text,
-        prev_chunk_entities=_MULTI_SECTION_CARRY_OVER,
+        prev_chunk_entities=MULTI_SECTION_CARRY_OVER_ENTITIES,
         tenant_id="tenant-replay-multi-chunk",
     )
     assert extract_result.changes

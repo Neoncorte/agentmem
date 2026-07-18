@@ -11,33 +11,13 @@ from agentmem.pipeline.classify_facts import classify_facts_from_chunk
 from agentmem.pipeline.extract_facts import extract_facts_from_chunk
 from agentmem.pipeline.normalize import normalize_content
 from tests.helpers import (
+    MULTI_SECTION_CARRY_OVER_ENTITIES,
     classify_entities_replay,
     extract_entities_replay,
     load_document,
 )
 
-_MULTI_SECTION_CARRY_OVER = [
-    CarryOverEntity(
-        uuid="00000004-0000-4000-8000-000000000004",
-        name="Acme Corp",
-        summary=(
-            "Acme Corp operates in multiple regions and product lines, "
-            "including North America."
-        ),
-    ),
-    CarryOverEntity(
-        uuid="00000005-0000-4000-8000-000000000005",
-        name="North America Operations",
-        summary="North America Operations is a region covered in the Acme Corp annual report.",
-    ),
-    CarryOverEntity(
-        uuid="00000006-0000-4000-8000-000000000006",
-        name="Acme Corp Annual Report",
-        summary=(
-            "The Acme Corp Annual Report documents operations in regions like North America."
-        ),
-    ),
-]
+_MULTI_SECTION_CARRY_OVER = MULTI_SECTION_CARRY_OVER_ENTITIES
 
 _MULTI_SECTION_CARRY_OVER_FACTS = [
     CarryOverFact(

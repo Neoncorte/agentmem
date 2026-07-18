@@ -6,13 +6,13 @@ from agentmem.pipeline.classify_entities import _align_classify_response
 
 
 def test_align_classify_response_no_warnings_when_counts_match():
-    changes = [EntityExtractChange(action="insert", name="A", summary="s.")]
+    changes = [EntityExtractChange(action="insert", name="A", qualifier="s.")]
     items = [
         EntityClassifyLLMItem(
             action="insert",
             id=None,
             name="A",
-            summary="s.",
+            qualifier="s.",
             entity_type=None,
         ),
     ]
@@ -22,20 +22,20 @@ def test_align_classify_response_no_warnings_when_counts_match():
 
 
 def test_align_classify_response_truncates_surplus():
-    changes = [EntityExtractChange(action="insert", name="A", summary="s.")]
+    changes = [EntityExtractChange(action="insert", name="A", qualifier="s.")]
     items = [
         EntityClassifyLLMItem(
             action="insert",
             id=None,
             name="A",
-            summary="s.",
+            qualifier="s.",
             entity_type=None,
         ),
         EntityClassifyLLMItem(
             action="insert",
             id=None,
             name="B",
-            summary="s.",
+            qualifier="s.",
             entity_type=None,
         ),
     ]
@@ -47,15 +47,15 @@ def test_align_classify_response_truncates_surplus():
 
 def test_align_classify_response_warns_on_missing_items():
     changes = [
-        EntityExtractChange(action="insert", name="A", summary="s."),
-        EntityExtractChange(action="insert", name="B", summary="s."),
+        EntityExtractChange(action="insert", name="A", qualifier="s."),
+        EntityExtractChange(action="insert", name="B", qualifier="s."),
     ]
     items = [
         EntityClassifyLLMItem(
             action="insert",
             id=None,
             name="A",
-            summary="s.",
+            qualifier="s.",
             entity_type=None,
         ),
     ]

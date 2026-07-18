@@ -1,4 +1,3 @@
-from agentmem.config import MAX_ENTITY_SUMMARY_LENGTH
 from agentmem.models.extraction import (
     CarryOverEntity,
     EntityClassifyCandidate,
@@ -42,7 +41,7 @@ def test_accepts_insert_without_id():
             action="insert",
             id=None,
             name="New Entity",
-            summary="Summary.",
+            qualifier="Summary.",
             entity_type="organization",
         ),
     ])
@@ -58,7 +57,7 @@ def test_rejects_insert_with_id():
             action="insert",
             id="00000001",
             name="New Entity",
-            summary="Summary.",
+            qualifier="Summary.",
             entity_type=None,
         ),
     ])
@@ -72,7 +71,7 @@ def test_rejects_orphan_id():
             action="update",
             id="deadbeef",
             name="Acme Corp",
-            summary="Summary.",
+            qualifier="Summary.",
             entity_type=None,
         ),
     ])
@@ -83,7 +82,12 @@ def test_rejects_orphan_id():
 def test_accepts_update_with_resolved_id():
     entity_uuid = "00000001-0000-4000-8000-000000000001"
     candidates = [
-        EntityClassifyCandidate(uuid=entity_uuid, name="Acme Corp", summary="Old."),
+        EntityClassifyCandidate(
+            uuid=entity_uuid,
+            name="Acme Corp",
+            qualifier="Old.",
+            summary="In-memory summary.",
+        ),
     ]
     classified, warnings = _validate(
         [
@@ -91,7 +95,7 @@ def test_accepts_update_with_resolved_id():
                 action="update",
                 id="00000001",
                 name="Acme Corp",
-                summary="Updated.",
+                qualifier="Updated.",
                 entity_type="company",
             ),
         ],
@@ -109,27 +113,12 @@ def test_rejects_empty_name():
             action="insert",
             id=None,
             name="  ",
-            summary="Summary.",
+            qualifier="Summary.",
             entity_type=None,
         ),
     ])
     assert not classified
     assert any("empty name" in warning for warning in warnings)
-
-
-def test_rejects_summary_over_max_length():
-    over_limit = MAX_ENTITY_SUMMARY_LENGTH + 1
-    classified, warnings = _validate([
-        EntityClassifyLLMItem(
-            action="insert",
-            id=None,
-            name="Acme Corp",
-            summary="x" * over_limit,
-            entity_type=None,
-        ),
-    ])
-    assert not classified
-    assert any(str(over_limit) in warning for warning in warnings)
 
 
 def test_rejects_invalid_action():
@@ -138,7 +127,7 @@ def test_rejects_invalid_action():
             action="merge",
             id=None,
             name="Acme Corp",
-            summary="Summary.",
+            qualifier="Summary.",
             entity_type=None,
         ),
     ])
@@ -152,6 +141,7 @@ def test_accepts_unchanged_with_resolved_id():
         EntityClassifyCandidate(
             uuid=entity_uuid,
             name="Acme Corp",
+            qualifier="Graph qualifier.",
             summary="Graph summary.",
         ),
     ]
@@ -161,7 +151,7 @@ def test_accepts_unchanged_with_resolved_id():
                 action="unchanged",
                 id="00000001",
                 name="Acme Corp",
-                summary="Extract summary.",
+                qualifier="Extract qualifier.",
                 entity_type="company",
             ),
         ],
@@ -173,15 +163,15 @@ def test_accepts_unchanged_with_resolved_id():
     assert classified[0].action == "unchanged"
 
 
-def test_rejects_empty_summary():
+def test_rejects_empty_qualifier():
     classified, warnings = _validate([
         EntityClassifyLLMItem(
             action="insert",
             id=None,
             name="Acme Corp",
-            summary="   ",
+            qualifier="   ",
             entity_type=None,
         ),
     ])
     assert not classified
-    assert any("empty summary" in warning for warning in warnings)
+    assert any("empty qualifier" in warning for warning in warnings)

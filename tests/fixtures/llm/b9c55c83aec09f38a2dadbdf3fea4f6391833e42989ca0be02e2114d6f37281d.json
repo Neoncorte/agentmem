@@ -1,0 +1,48 @@
+{
+  "response": {
+    "facts": [
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. is located in Daejeon, South Korea.",
+        "id": null,
+        "predicate": "LOCATED_IN"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. is based in South Korea.",
+        "id": null,
+        "predicate": "BASED_IN"
+      },
+      {
+        "action": "insert",
+        "fact": "Lignum Inc. uses SSEIF\u00ae Biofiller technology for chemical/physical processing of lignin for automotive plastics.",
+        "id": null,
+        "predicate": "USES_TECHNOLOGY"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park has a background in biocatalysis, including enzyme-catalyzed synthesis and chiral lactones.",
+        "id": null,
+        "predicate": "HAS_BACKGROUND_IN"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park operates 3PLINK International as a consulting platform for science-based businesses.",
+        "id": null,
+        "predicate": "OPERATES"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park maintains an academic position with the ExpandFibre ecosystem.",
+        "id": null,
+        "predicate": "HAS_ACADEMIC_POSITION"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte's technology could potentially apply to biorefinery enzyme optimization, an opportunity Dr. Oh-Jin Park might identify.",
+        "id": null,
+        "predicate": "POTENTIAL_APPLICATION"
+      }
+    ]
+  }
+}

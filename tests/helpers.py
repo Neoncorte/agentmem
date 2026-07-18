@@ -39,6 +39,33 @@ REPLAY_SMALL_LLM_MODEL_PROVIDER = None
 REPLAY_EMBEDDING_MODEL = "qwen/qwen3-embedding-8b"
 REPLAY_EMBEDDING_DIMENSIONS = 4096
 
+# Carry-over after chunk 0 of multi_section_long.md (integration UUID sequence).
+MULTI_SECTION_CARRY_OVER_ENTITIES = [
+    CarryOverEntity(
+        uuid="00000004-0000-4000-8000-000000000004",
+        name="Acme Corp",
+        qualifier="Global company operating in multiple regions and product lines.",
+        summary=(
+            "Acme Corp operates in multiple regions and product lines, "
+            "including North America."
+        ),
+    ),
+    CarryOverEntity(
+        uuid="00000005-0000-4000-8000-000000000005",
+        name="North America Operations",
+        qualifier="Regional operations unit covering North America.",
+        summary="North America Operations is a region covered in the Acme Corp annual report.",
+    ),
+    CarryOverEntity(
+        uuid="00000006-0000-4000-8000-000000000006",
+        name="Acme Corp Annual Report",
+        qualifier="Annual report documenting Acme Corp regional operations.",
+        summary=(
+            "The Acme Corp Annual Report documents operations in regions like North America."
+        ),
+    ),
+]
+
 
 def load_document(name: str) -> str:
     return (DOCUMENTS_DIR / name).read_text(encoding="utf-8")

@@ -1,4 +1,3 @@
-from agentmem.config import MAX_ENTITY_SUMMARY_LENGTH
 from agentmem.models.extraction import (
     CarryOverEntity,
     EntityExtractChange,
@@ -15,7 +14,7 @@ class _RemappedEntityExtractItem:
     llm_id: str | None
     action: Literal["insert", "update", "unchanged"] | None
     name: str | None
-    summary: str | None
+    qualifier: str | None
     carry_over_uuid: str | None
 
 
@@ -43,7 +42,7 @@ def remap_llm_ids(
                 llm_id=item.id,
                 action=_resolve_action(item),
                 name=item.name,
-                summary=item.summary,
+                qualifier=item.qualifier,
                 carry_over_uuid=carry_over_uuid,
             ),
         )
@@ -84,18 +83,12 @@ def validate_entity_extract_batch(
                 continue
 
             name = _strip_optional(item.name)
-            summary = _strip_optional(item.summary)
+            qualifier = _strip_optional(item.qualifier)
             if not name:
                 warnings.append("Entity rejected: empty name")
                 continue
-            if not summary:
-                warnings.append(f"Entity {name!r} rejected: empty summary")
-                continue
-            if len(summary) > MAX_ENTITY_SUMMARY_LENGTH:
-                warnings.append(
-                    f"Entity {name!r} rejected: summary length {len(summary)} "
-                    f"exceeds {MAX_ENTITY_SUMMARY_LENGTH}",
-                )
+            if not qualifier:
+                warnings.append(f"Entity {name!r} rejected: empty qualifier")
                 continue
 
             normalized = normalize_entity_name(name)
@@ -106,7 +99,7 @@ def validate_entity_extract_batch(
                 continue
             seen_insert_names.add(normalized)
             changes.append(
-                EntityExtractChange(action="insert", name=name, summary=summary),
+                EntityExtractChange(action="insert", name=name, qualifier=qualifier),
             )
             continue
 
@@ -128,7 +121,7 @@ def validate_entity_extract_batch(
                     f"(carry-over id {item.llm_id!r})",
                 )
                 continue
-            if item.summary is not None:
+            if item.qualifier is not None:
                 warnings.append(
                     f"Entity rejected: unexpected fields on unchanged "
                     f"(carry-over id {item.llm_id!r})",
@@ -148,18 +141,11 @@ def validate_entity_extract_batch(
             continue
 
         name = _strip_optional(item.name)
-        summary = _strip_optional(item.summary)
-        if name is None and summary is None:
+        qualifier = _strip_optional(item.qualifier)
+        if name is None and qualifier is None:
             warnings.append(
-                f"Entity rejected: update requires name or summary "
+                f"Entity rejected: update requires name or qualifier "
                 f"(carry-over id {item.llm_id!r})",
-            )
-            continue
-        if summary is not None and len(summary) > MAX_ENTITY_SUMMARY_LENGTH:
-            display = name or item.llm_id or "?"
-            warnings.append(
-                f"Entity {display!r} rejected: summary length {len(summary)} "
-                f"exceeds {MAX_ENTITY_SUMMARY_LENGTH}",
             )
             continue
 
@@ -175,7 +161,7 @@ def validate_entity_extract_batch(
                 action="update",
                 uuid=uuid,
                 name=name,
-                summary=summary,
+                qualifier=qualifier,
             ),
         )
 

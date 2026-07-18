@@ -18,6 +18,7 @@ from neo4j import AsyncSession
 class _EntityChannelHit:
     uuid: str
     canonical_name: str
+    qualifier: str
     summary: str
     entity_type: str | None
     score: float
@@ -77,6 +78,7 @@ async def _entity_fts_hits(
             _EntityChannelHit(
                 uuid=data["uuid"],
                 canonical_name=data["canonical_name"],
+                qualifier=data.get("qualifier") or "",
                 summary=data.get("summary") or "",
                 entity_type=data.get("entity_type"),
                 score=float(record["score"]),
@@ -120,6 +122,7 @@ async def _entity_vector_hits(
             _EntityChannelHit(
                 uuid=data["uuid"],
                 canonical_name=data["canonical_name"],
+                qualifier=data.get("qualifier") or "",
                 summary=data.get("summary") or "",
                 entity_type=data.get("entity_type"),
                 score=float(record["score"]),
@@ -139,6 +142,7 @@ def _entity_hit_from_channel(
         entity=EntitySummary(
             uuid=hit.uuid,
             canonical_name=hit.canonical_name,
+            qualifier=hit.qualifier,
             summary=hit.summary,
             entity_type=hit.entity_type,
         ),

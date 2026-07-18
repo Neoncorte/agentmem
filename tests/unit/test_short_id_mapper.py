@@ -17,6 +17,7 @@ def test_carry_over_id_mapper_resolve():
         CarryOverEntity(
             uuid="a1b2c3d4-e5f6-7890-abcd-ef1234567890",
             name="Acme Corp",
+            qualifier="Technology company.",
             summary="Old summary.",
         ),
     ]
@@ -28,8 +29,8 @@ def test_carry_over_id_mapper_resolve():
 
 def test_carry_over_id_mapper_collision_raises():
     entities = [
-        CarryOverEntity(uuid="aaaa1111-0000-4000-8000-000000000001", name="A", summary="s1"),
-        CarryOverEntity(uuid="aaaa1111-0000-4000-8000-000000000002", name="B", summary="s2"),
+        CarryOverEntity(uuid="aaaa1111-0000-4000-8000-000000000001", name="A", qualifier="q1", summary="s1"),
+        CarryOverEntity(uuid="aaaa1111-0000-4000-8000-000000000002", name="B", qualifier="q2", summary="s2"),
     ]
     with pytest.raises(AgentMemValidationError, match="collision"):
         build_carry_over_id_mapper(entities)

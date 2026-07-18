@@ -11,6 +11,7 @@ async def test_search_entities_hybrid_respects_limit_after_rrf_merge(monkeypatch
         _EntityChannelHit(
             uuid=f"fts-{index:02d}",
             canonical_name=f"FTS {index}",
+            qualifier="",
             summary="",
             entity_type=None,
             score=10.0 - index,
@@ -21,6 +22,7 @@ async def test_search_entities_hybrid_respects_limit_after_rrf_merge(monkeypatch
         _EntityChannelHit(
             uuid=f"vec-{index:02d}",
             canonical_name=f"Vector {index}",
+            qualifier="",
             summary="",
             entity_type=None,
             score=10.0 - index,

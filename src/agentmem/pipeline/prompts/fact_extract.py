@@ -25,8 +25,8 @@ FACT RULES:
    If the text relates this entity to another target-set entity (e.g. role at, member of,
    provided by, used by) — even when that second entity is only named elsewhere in the chunk,
    such as a heading or intro — source and target must be the two distinct entities.
-   Do NOT extract a self-loop fact if the information is already captured in the entity's summary —
-   facts should add detail beyond what the summary already states.
+   Do NOT extract a self-loop fact if the information is already captured in the entity's qualifier —
+   facts should add detail beyond what the qualifier already states.
 8. For carry-over fact updates, include the carry-over id field.
 9. Do not assign predicates, temporal fields, or evidence quotes.
 10. Each fact is a directed edge source → target. Write the fact sentence first, then set
@@ -55,7 +55,7 @@ def _entity_prompt_item(
     item: dict[str, str] = {
         "id": entity_id_mapper.to_prompt_id(entity.uuid),
         "name": entity.name,
-        "summary": entity.summary,
+        "qualifier": entity.qualifier,
     }
     if entity.entity_type is not None:
         item["entity_type"] = entity.entity_type

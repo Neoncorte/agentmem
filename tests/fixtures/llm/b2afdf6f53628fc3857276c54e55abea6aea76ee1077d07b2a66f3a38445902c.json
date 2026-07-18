@@ -1,0 +1,18 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": null,
+        "id": null,
+        "name": "Acme Corp",
+        "qualifier": "A company referenced in the annual report for North America operations."
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "North America Operations",
+        "qualifier": "A section or division of Acme Corp's annual report focusing on its operations in North America."
+      }
+    ]
+  }
+}

@@ -17,6 +17,7 @@ def test_entity_id_mapper_alias():
         CarryOverEntity(
             uuid="a1b2c3d4-e5f6-7890-abcd-ef1234567890",
             name="Acme Corp",
+            qualifier="Technology company.",
             summary="Summary.",
         ),
     ]
@@ -46,11 +47,13 @@ def test_entity_id_mapper_collision_raises():
         CarryOverEntity(
             uuid="aaaa1111-0000-4000-8000-000000000001",
             name="A",
+            qualifier="First.",
             summary="First.",
         ),
         CarryOverEntity(
             uuid="aaaa1111-0000-4000-8000-000000000002",
             name="B",
+            qualifier="Second.",
             summary="Second.",
         ),
     ]

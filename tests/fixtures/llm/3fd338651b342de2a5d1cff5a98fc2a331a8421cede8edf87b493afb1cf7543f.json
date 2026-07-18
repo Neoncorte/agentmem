@@ -1,0 +1,54 @@
+{
+  "response": {
+    "facts": [
+      {
+        "fact": "Lignum Inc. is a biomaterials company in Daejeon, South Korea.",
+        "id": null,
+        "source": "00000003",
+        "target": "00000004"
+      },
+      {
+        "fact": "Lignum Inc. is located in South Korea.",
+        "id": null,
+        "source": "00000003",
+        "target": "00000005"
+      },
+      {
+        "fact": "Lignum Inc. employs SSEIF\u00ae Biofiller technology for chemical/physical processing of lignin for automotive plastics.",
+        "id": null,
+        "source": "00000003",
+        "target": "00000006"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park is the founder or principal of Lignum Inc.",
+        "id": null,
+        "source": "00000007",
+        "target": "00000003"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park has a background in biocatalysis, including enzyme-catalyzed synthesis and chiral lactones.",
+        "id": null,
+        "source": "00000007",
+        "target": "00000003"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park operates 3PLINK International as a consulting platform for science-based businesses.",
+        "id": null,
+        "source": "00000007",
+        "target": "00000008"
+      },
+      {
+        "fact": "Dr. Oh-Jin Park maintains an academic position with international collaborations in the ExpandFibre ecosystem.",
+        "id": null,
+        "source": "00000007",
+        "target": "00000009"
+      },
+      {
+        "fact": "Neoncorte's technology could potentially apply to biorefinery enzyme optimization.",
+        "id": null,
+        "source": "0000000a",
+        "target": "00000003"
+      }
+    ]
+  }
+}

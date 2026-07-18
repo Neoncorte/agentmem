@@ -54,7 +54,7 @@ def build_entity_writes_for_classified(
 
     for item in classified:
         raw_name = item.name.strip()
-        summary = item.summary.strip()
+        qualifier = item.qualifier.strip()
 
         if item.action == "insert":
             entity_writes.append(
@@ -62,7 +62,8 @@ def build_entity_writes_for_classified(
                     action="create",
                     entity_uuid=item.uuid,
                     canonical_name=raw_name,
-                    summary=summary,
+                    qualifier=qualifier,
+                    summary="",
                     entity_type=item.entity_type,
                     aliases=[],
                     name_embedding=None,
@@ -92,7 +93,8 @@ def build_entity_writes_for_classified(
                 action="update",
                 entity_uuid=existing.uuid,
                 canonical_name=canonical_name,
-                summary=summary,
+                qualifier=qualifier,
+                summary=existing.summary,
                 entity_type=item.entity_type,
                 aliases=new_aliases,
                 name_embedding=None,

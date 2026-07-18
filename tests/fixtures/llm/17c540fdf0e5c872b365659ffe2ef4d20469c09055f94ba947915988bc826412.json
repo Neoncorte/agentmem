@@ -1,0 +1,20 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "insert",
+        "entity_type": "Company",
+        "id": null,
+        "name": "Acme Corp",
+        "qualifier": "A company referenced in the annual report for North America operations."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Division",
+        "id": null,
+        "name": "North America Operations",
+        "qualifier": "A section or division of Acme Corp's annual report focusing on its operations in North America."
+      }
+    ]
+  }
+}

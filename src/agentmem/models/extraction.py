@@ -9,6 +9,7 @@ from typing import Literal
 class CarryOverEntity(BaseModel):
     uuid: str
     name: str
+    qualifier: str
     summary: str
     entity_type: str | None = None
 
@@ -19,7 +20,7 @@ class EntityExtractLLMItem(BaseModel):
     id: str | None = None
     action: Literal["unchanged", "update"] | None = None
     name: str | None = None
-    summary: str | None = None
+    qualifier: str | None = None
 
 
 class EntityExtractLLMResponse(BaseModel):
@@ -30,7 +31,7 @@ class EntityExtractChange(BaseModel):
     action: Literal["insert", "update", "unchanged"]
     uuid: str | None = None
     name: str | None = None
-    summary: str | None = None
+    qualifier: str | None = None
 
 
 class EntityExtractResult(BaseModel):
@@ -42,6 +43,7 @@ class EntityExtractResult(BaseModel):
 class EntityClassifyCandidate(BaseModel):
     uuid: str
     name: str
+    qualifier: str
     summary: str
     entity_type: str | None = None
     similarity_score: float | None = None
@@ -51,7 +53,7 @@ class EntityClassifyLLMItem(BaseModel):
     action: Literal["insert", "update", "unchanged"]
     id: str | None = None
     name: str
-    summary: str
+    qualifier: str
     entity_type: str | None = None
 
 
@@ -63,7 +65,7 @@ class ClassifiedEntityChange(BaseModel):
     action: Literal["insert", "update", "unchanged"]
     uuid: str
     name: str
-    summary: str
+    qualifier: str
     entity_type: str | None = None
 
 

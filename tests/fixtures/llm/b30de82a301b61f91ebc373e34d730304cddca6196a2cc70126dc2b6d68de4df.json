@@ -1,0 +1,30 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": null,
+        "id": null,
+        "name": "European Expansion",
+        "qualifier": "A distinct business domain at Acme Corp, separate from North America Operations."
+      },
+      {
+        "action": "unchanged",
+        "id": "00000004",
+        "name": null,
+        "qualifier": null
+      },
+      {
+        "action": "unchanged",
+        "id": "00000005",
+        "name": null,
+        "qualifier": null
+      },
+      {
+        "action": "unchanged",
+        "id": "00000006",
+        "name": null,
+        "qualifier": null
+      }
+    ]
+  }
+}

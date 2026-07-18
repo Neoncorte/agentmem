@@ -1,0 +1,18 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "unchanged",
+        "id": "00000004",
+        "name": null,
+        "qualifier": null
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "European Expansion",
+        "qualifier": "A section or topic header in the document discussing expansion into Europe."
+      }
+    ]
+  }
+}

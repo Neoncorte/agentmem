@@ -15,8 +15,8 @@ def test_fact_classify_prompt_uses_short_entity_ids_not_uuids():
     from agentmem.models.extraction import CarryOverEntity
 
     target_entities = [
-        CarryOverEntity(uuid=_ALICE, name="Nikolay Russkikh", summary="CEO"),
-        CarryOverEntity(uuid=_NEONCORTE, name="Neoncorte Bio", summary="Biotech"),
+        CarryOverEntity(uuid=_ALICE, name="Nikolay Russkikh", qualifier="CEO", summary="CEO"),
+        CarryOverEntity(uuid=_NEONCORTE, name="Neoncorte Bio", qualifier="Biotech", summary="Biotech"),
     ]
     entity_id_mapper = build_entity_id_mapper(target_entities)
     changes = [
