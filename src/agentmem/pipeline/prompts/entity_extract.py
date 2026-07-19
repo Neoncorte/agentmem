@@ -8,6 +8,9 @@ from agentmem.pipeline.short_id import CarryOverIdMapper
 
 _PREV_CHUNK_ENTITIES_SECTION_TITLE = "Entities extracted from the previous chunk:"
 _GRAPH_SIMILAR_ENTITIES_SECTION_TITLE = "Similar entities found in the graph:"
+_SECTION_PATH_SECTION_TITLE = (
+    "Section path (background only — do NOT extract entities from this line):"
+)
 
 _ENTITY_EXCLUSIONS = """
 NEVER extract entities that are:
@@ -49,6 +52,16 @@ Good output: unchanged e1 (mentioned again with no name/qualifier change); inser
 Do NOT: insert a new {"name": "Acme Corp"} when e1 is in the reference list and Acme Corp appears in
 this chunk — use unchanged e1 instead.
 </EXAMPLE>
+
+<EXAMPLE>
+Section path (background): About Us > Our Team
+Chunk text: "We combine AI and domain expertise. Our team builds production-grade platforms."
+Reference list (previous chunk): e1 Acme Corp
+Good output: unchanged e1 — deictic "We" / "Our team" refers to Acme Corp given the reference list and
+section context.
+Do NOT: insert {"name": "Acme Corp team"}, {"name": "Our team"}, or any bare "team" entity — emit
+unchanged e1 instead.
+</EXAMPLE>
 """
 
 _ENTITY_RULES = f"""
@@ -67,17 +80,30 @@ ENTITY RULES:
    to supply it.
 9. Qualifier: one brief factual sentence that disambiguates this entity from similarly
    named or related entities.
-10. Do not use outside or world knowledge — only the current chunk text.
-11. Two optional reference lists may appear below — entities from the previous chunk, and
-    similar entities found in the graph. Use an entry only when that entity is also mentioned
-    in the current chunk text.
-12. Output the full chunk-relevant entity set — one item per mentioned entity:
+10. Do not use outside or world knowledge. Ground new inserts in the current chunk text; the section
+    path and reference lists may disambiguate deictic references within the chunk (rules 12–13).
+11. An optional section path line may appear for disambiguation only — do not extract
+    entities from it unless the same name also appears in the current chunk text.
+12. Two optional reference lists may appear below — entities from the previous chunk, and
+    similar entities found in the graph. Use an entry when that entity is mentioned in the current
+    chunk text, OR when the chunk uses a deictic or generic organizational reference (e.g. we, our,
+    us, our team, our platform, our company, the company in organizational voice) that clearly
+    refers to that list entry and no other discrete referent — treat the deictic reference as a
+    mention for carry-over purposes.
+13. When a section path line is present, use it only to decide which reference-list organization
+    or page subject a deictic reference points to — not to insert entities that appear only in
+    the path.
+14. Output the full chunk-relevant entity set — one item per mentioned entity:
     - insert: new entity mentioned in this chunk — {{name, qualifier}} without id;
     - unchanged: carry-over entity mentioned without field changes — {{id, action: "unchanged"}};
     - update: carry-over entity with changed name and/or qualifier — {{id, action: "update", ...}}.
-13. Do not include reference-list entities that are not mentioned in the current chunk.
-    An empty list is valid only when the chunk has no extractable entities.
-14. Name and qualifier must identify the entity without the chunk; if a name is ambiguous
+15. Do not include reference-list entities that are not mentioned in the current chunk (including
+    via deictic reference per rule 12). An empty list is valid only when the chunk has no
+    extractable entities.
+16. When a deictic org reference maps to a reference-list entry, emit unchanged (or update) on that
+    entry — do NOT insert a new entity whose name is a generic compound of the org plus a role or
+    descriptor word ("Acme Corp team", "Acme platform", "company team").
+17. Name and qualifier must identify the entity without the chunk; if a name is ambiguous
     on its own, disambiguate in name or qualifier from chunk meaning, or omit the entity.
 
 {_ENTITY_EXCLUSIONS.strip()}
@@ -112,6 +138,12 @@ _USER_PIPELINE_INTRO = (
 )
 
 
+def format_section_path_block(section_path: str | None) -> str:
+    if not section_path:
+        return ""
+    return f"{_SECTION_PATH_SECTION_TITLE}\n{section_path}\n\n"
+
+
 def build_entity_extract_messages(
         chunk_text: str,
         prev_chunk_entities: list[CarryOverEntity],
@@ -119,6 +151,7 @@ def build_entity_extract_messages(
         id_mapper: CarryOverIdMapper,
         *,
         recommended_entity_types: list[str] | None = None,
+        section_path: str | None = None,
 ) -> list[ChatMessage]:
     reference_sections = (
             format_entity_list_section(
@@ -146,6 +179,7 @@ def build_entity_extract_messages(
     )
     user = (
         f"{_USER_PIPELINE_INTRO}\n\n"
+        f"{format_section_path_block(section_path)}"
         f"{reference_sections}"
         f"{format_current_chunk_text_block(chunk_text)}\n\n"
         "Return structured entities mentioned in this chunk only."

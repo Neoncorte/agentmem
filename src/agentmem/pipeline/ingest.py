@@ -150,6 +150,7 @@ async def run_add_document(
                     chunk_text=draft.content,
                     prev_chunk_entities=prev_chunk_entities,
                     domain_vocabulary=domain_vocabulary,
+                    section_path=draft.section_path,
                 )
                 warnings.extend(extract_result.warnings)
                 logger.info(

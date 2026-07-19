@@ -1,0 +1,66 @@
+from agentmem.pipeline.chunking import (
+    compute_section_breadcrumbs,
+    format_section_breadcrumb,
+)
+from agentmem.pipeline.prompts.entity_extract import (
+    build_entity_extract_messages,
+    format_section_path_block,
+)
+from agentmem.pipeline.short_id import build_carry_over_id_mapper
+
+
+def test_format_section_breadcrumb_joins_titles():
+    stack = [(1, "About"), (2, "Team"), (3, "Leadership")]
+    assert format_section_breadcrumb(stack) == "About > Team > Leadership"
+
+
+def test_compute_section_breadcrumbs_uses_first_heading_in_chunk():
+    text = (
+        "# Company\n\n"
+        "Intro.\n\n"
+        "## Team\n\n"
+        "Our team section.\n\n"
+        "## Publications\n\n"
+        "Paper one.\n\n"
+        "## Contact\n\n"
+        "Email us."
+    )
+    chunks = [
+        "# Company\n\nIntro.",
+        "## Team\n\nOur team section.",
+        "## Publications\n\nPaper one.\n\n## Contact\n\nEmail us.",
+    ]
+    assert compute_section_breadcrumbs(text, chunks) == [
+        "Company",
+        "Company > Team",
+        "Company > Publications",
+    ]
+
+
+def test_format_section_path_block_omits_when_empty():
+    assert format_section_path_block(None) == ""
+    assert format_section_path_block("") == ""
+
+
+def test_entity_extract_system_includes_deictic_carry_over_rules():
+    messages = build_entity_extract_messages(
+        "Our team ships weekly.",
+        prev_chunk_entities=[],
+        graph_similar_entities=[],
+        id_mapper=build_carry_over_id_mapper([]),
+    )
+    system = messages[0].content
+    assert "deictic or generic organizational reference" in system
+    assert "unchanged e1 — deictic" in system
+    assert "Acme Corp team" in system
+
+    messages = build_entity_extract_messages(
+        "We expanded our platform.",
+        prev_chunk_entities=[],
+        graph_similar_entities=[],
+        id_mapper=build_carry_over_id_mapper([]),
+        section_path="About > Platform",
+    )
+    user = messages[1].content
+    assert user.index("Section path (background only") < user.index("Current chunk text:")
+    assert "About > Platform" in user

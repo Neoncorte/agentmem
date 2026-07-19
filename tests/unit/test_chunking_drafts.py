@@ -22,7 +22,14 @@ class MockLLMClient:
 async def test_single_chunk_draft_defaults():
     llm = MockLLMClient()
     drafts = await build_chunk_drafts("# Title\n\nShort body.", llm_client=llm)
-    assert drafts == [ChunkDraft(index=0, chunk_total=1, content="# Title\n\nShort body.")]
+    assert drafts == [
+        ChunkDraft(
+            index=0,
+            chunk_total=1,
+            content="# Title\n\nShort body.",
+            section_path="Title",
+        ),
+    ]
 
 
 @pytest.mark.asyncio

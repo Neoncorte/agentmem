@@ -18,6 +18,7 @@ _H1_RE = re.compile(r"^# .+", re.MULTILINE)
 _H2_RE = re.compile(r"^## .+", re.MULTILINE)
 _H3_RE = re.compile(r"^### .+", re.MULTILINE)
 _HEADER_LINE_RE = re.compile(r"^#{1,6} ")
+_HEADING_LINE_RE = re.compile(r"^(#{1,6})\s+(.+)$")
 
 _SPLIT_LEVELS: list[tuple[re.Pattern[str], int]] = [
     (_H1_RE, CHUNK_H1_SPLIT_THRESHOLD),
@@ -31,6 +32,7 @@ class ChunkDraft:
     index: int
     chunk_total: int
     content: str
+    section_path: str | None = None
 
 
 def _token_count(text: str) -> int:
@@ -146,10 +148,75 @@ async def chunk_markdown(normalized_text: str, *, llm_client: LLMClient) -> list
     return [chunk for chunk in final if chunk.strip()]
 
 
+def _apply_heading_line(stack: list[tuple[int, str]], line: str) -> None:
+    match = _HEADING_LINE_RE.match(line.strip())
+    if not match:
+        return
+    level = len(match.group(1))
+    title = match.group(2).strip()
+    while stack and stack[-1][0] >= level:
+        stack.pop()
+    stack.append((level, title))
+
+
+def _scan_headers(text: str, stack: list[tuple[int, str]]) -> None:
+    for line in text.splitlines():
+        _apply_heading_line(stack, line)
+
+
+def format_section_breadcrumb(stack: list[tuple[int, str]]) -> str | None:
+    if not stack:
+        return None
+    return " > ".join(title for _, title in stack)
+
+
+def _first_heading_breadcrumb(
+        stack_at_chunk_start: list[tuple[int, str]],
+        chunk: str,
+) -> list[tuple[int, str]]:
+    for line in chunk.splitlines():
+        if _HEADING_LINE_RE.match(line.strip()):
+            chunk_stack = list(stack_at_chunk_start)
+            _apply_heading_line(chunk_stack, line)
+            return chunk_stack
+    return list(stack_at_chunk_start)
+
+
+def compute_section_breadcrumbs(
+        normalized_text: str,
+        chunk_contents: list[str],
+) -> list[str | None]:
+    breadcrumbs: list[str | None] = []
+    doc_cursor = 0
+    stack: list[tuple[int, str]] = []
+
+    for chunk in chunk_contents:
+        chunk_start = normalized_text.find(chunk, doc_cursor)
+        if chunk_start < 0:
+            chunk_stack = _first_heading_breadcrumb(stack, chunk)
+            _scan_headers(chunk, stack)
+        else:
+            _scan_headers(normalized_text[doc_cursor:chunk_start], stack)
+            chunk_stack = _first_heading_breadcrumb(stack, chunk)
+            _scan_headers(normalized_text[chunk_start:chunk_start + len(chunk)], stack)
+            doc_cursor = chunk_start + len(chunk)
+
+        breadcrumbs.append(format_section_breadcrumb(chunk_stack))
+
+    return breadcrumbs
+
+
 async def build_chunk_drafts(normalized_text: str, *, llm_client: LLMClient) -> list[ChunkDraft]:
-    contents = await chunk_markdown(normalized_text, llm_client=llm_client)
+    text = normalized_text.strip()
+    contents = await chunk_markdown(text, llm_client=llm_client)
     chunk_total = len(contents)
+    section_paths = compute_section_breadcrumbs(text, contents)
     return [
-        ChunkDraft(index=index, chunk_total=chunk_total, content=content)
-        for index, content in enumerate(contents)
+        ChunkDraft(
+            index=index,
+            chunk_total=chunk_total,
+            content=content,
+            section_path=section_path,
+        )
+        for index, (content, section_path) in enumerate(zip(contents, section_paths))
     ]

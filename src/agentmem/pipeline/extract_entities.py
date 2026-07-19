@@ -30,6 +30,7 @@ async def extract_entities_from_chunk(
         chunk_text: str,
         prev_chunk_entities: list[CarryOverEntity],
         domain_vocabulary: DomainVocabulary | None = None,
+        section_path: str | None = None,
 ) -> EntityExtractResult:
     search_hits = await search_entity_extract_hint(
         session,
@@ -57,6 +58,7 @@ async def extract_entities_from_chunk(
         graph_similar_entities,
         id_mapper,
         recommended_entity_types=recommended_entity_types,
+        section_path=section_path,
     )
     response = await llm_client.complete_json(
         messages,
