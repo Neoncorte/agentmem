@@ -77,8 +77,8 @@ def test_accepts_endpoints_by_entity_id():
         [
             FactExtractLLMItem(
                 fact="Alice works at Acme Corp.",
-                source="a1b2c3d4",
-                target="e5f6g7h8",
+                source="e1",
+                target="e2",
             ),
         ],
         target_entities=[_ALICE, _ACME],
@@ -143,8 +143,8 @@ def test_binds_carry_over_update_by_id():
             FactExtractLLMItem(
                 id="f1a2b3c4",
                 fact="Updated fact from chunk 2.",
-                source="a1b2c3d4",
-                target="e5f6g7h8",
+                source="e1",
+                target="e2",
             ),
         ],
         target_entities=[_ALICE, _ACME],
@@ -231,8 +231,8 @@ def test_rejects_duplicate_in_batch():
             ),
             FactExtractLLMItem(
                 fact="alice works at acme corp.",
-                source="a1b2c3d4",
-                target="e5f6g7h8",
+                source="e1",
+                target="e2",
             ),
         ],
         target_entities=[_ALICE, _ACME],
@@ -274,7 +274,7 @@ def test_resolve_entity_endpoint_by_id_and_name():
     entity_id_mapper = build_entity_id_mapper([_ALICE, _ACME])
     target_entities = [_ALICE, _ACME]
     assert resolve_entity_endpoint(
-        "a1b2c3d4",
+        "e1",
         entity_id_mapper=entity_id_mapper,
         target_entities=target_entities,
     ) == _ALICE.uuid
@@ -390,18 +390,18 @@ def test_build_fact_extract_messages_payload():
         _parse_fact_extract_user_payload(messages[1].content)
     )
     assert chunk_payload == [
-        {"id": "a1b2c3d4", "name": "Alice", "qualifier": _ALICE.qualifier},
+        {"id": "e1", "name": "Alice", "qualifier": _ALICE.qualifier},
     ]
     assert from_prev_payload == [
-        {"id": "e5f6g7h8", "name": "Acme Corp", "qualifier": _ACME.qualifier},
+        {"id": "e2", "name": "Acme Corp", "qualifier": _ACME.qualifier},
     ]
     assert from_graph_payload == []
     assert carry_over_payload == [
         {
             "id": "f1a2b3c4",
             "fact": "Old fact text here.",
-            "source": "a1b2c3d4",
-            "target": "e5f6g7h8",
+            "source": "e1",
+            "target": "e2",
         },
     ]
     assert "Alice joined Acme Corp this year." in messages[1].content
@@ -482,8 +482,8 @@ def test_build_fact_extract_messages_splits_chunk_and_existing_entities():
         },
     ]
     assert from_prev_payload == [
-        {"id": "a1b2c3d4", "name": "Alice", "qualifier": _ALICE.qualifier},
-        {"id": "e5f6g7h8", "name": "Acme Corp", "qualifier": _ACME.qualifier},
+        {"id": "e1", "name": "Alice", "qualifier": _ALICE.qualifier},
+        {"id": "e2", "name": "Acme Corp", "qualifier": _ACME.qualifier},
     ]
     assert from_graph_payload == []
     assert carry_over_payload == []

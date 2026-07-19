@@ -95,7 +95,7 @@ def test_accepts_unchanged_ignores_name_and_qualifier_fields():
     remapped = remap_llm_ids(
         [
             EntityExtractLLMItem(
-                id="a1b2c3d4",
+                id="e1",
                 action="unchanged",
                 name="Acme Corp",
                 qualifier="Echoed from hint list.",
@@ -150,7 +150,7 @@ def test_resolves_carry_over_id_from_mapper():
     changes, warnings = _validate(
         [
             EntityExtractLLMItem(
-                id="a1b2c3d4",
+                id="e1",
                 action="update",
                 qualifier="Updated.",
             ),
@@ -191,7 +191,7 @@ def test_unchanged_with_hint_id():
     ]
     id_mapper = build_carry_over_id_mapper(carry_over)
     remapped = remap_llm_ids(
-        [EntityExtractLLMItem(id="ccc", action="unchanged")],
+        [EntityExtractLLMItem(id="e1", action="unchanged")],
         id_mapper,
     )
     changes, warnings = validate_entity_extract_batch(
@@ -210,7 +210,7 @@ def test_accepts_update_name_without_qualifier():
     changes, warnings = _validate(
         [
             EntityExtractLLMItem(
-                id="a1b2c3d4",
+                id="e1",
                 action="update",
                 name="Acme Corporation",
             ),
@@ -227,7 +227,7 @@ def test_accepts_update_name_without_qualifier():
 def test_rejects_update_without_name_or_qualifier():
     carry_over = [_carry_over("a1b2c3d4-e5f6-7890-abcd-ef1234567890")]
     changes, warnings = _validate(
-        [EntityExtractLLMItem(id="a1b2c3d4", action="update")],
+        [EntityExtractLLMItem(id="e1", action="update")],
         carry_over=carry_over,
     )
     assert not changes

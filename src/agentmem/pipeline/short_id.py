@@ -14,6 +14,10 @@ def prompt_id_from_uuid(uuid: str) -> str:
     return uuid.split("-", 1)[0]
 
 
+def sequential_prompt_id(index: int) -> str:
+    return f"e{index}"
+
+
 @dataclass(frozen=True)
 class CarryOverIdMapper:
     id_to_uuid: dict[str, str]
@@ -31,14 +35,8 @@ def build_carry_over_id_mapper(
 ) -> CarryOverIdMapper:
     id_to_uuid: dict[str, str] = {}
     uuid_to_id: dict[str, str] = {}
-    for entity in entities:
-        prompt_id = prompt_id_from_uuid(entity.uuid)
-        existing = id_to_uuid.get(prompt_id)
-        if existing is not None and existing != entity.uuid:
-            raise AgentMemValidationError(
-                f"Carry-over id collision for prompt id {prompt_id!r}: "
-                f"{existing!r} and {entity.uuid!r}",
-            )
+    for index, entity in enumerate(entities, start=1):
+        prompt_id = sequential_prompt_id(index)
         id_to_uuid[prompt_id] = entity.uuid
         uuid_to_id[entity.uuid] = prompt_id
     return CarryOverIdMapper(id_to_uuid=id_to_uuid, uuid_to_id=uuid_to_id)

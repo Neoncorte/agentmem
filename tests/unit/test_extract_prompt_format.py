@@ -70,23 +70,23 @@ def test_entity_extract_user_omits_both_reference_sections_when_empty():
     intro, rest = user.split("\n\n", maxsplit=1)
     assert intro.startswith("Your entity list is the endpoint set")
     assert rest.startswith("Current chunk text:\n<current_chunk_text>")
-    assert "Entities extracted from the previous chunk:" not in user
-    assert "Similar entities found in the graph:" not in user
+    assert "Reference list (previous chunk):" not in user
+    assert "Reference list (similar entities from graph):" not in user
 
 
 def test_entity_extract_user_includes_both_reference_sections():
     _, user = _entity_messages(prev_chunk_entities=[_PREV], graph_similar_entities=[_GRAPH])
-    assert "Entities extracted from the previous chunk:" in user
-    assert "Similar entities found in the graph:" in user
-    prev_block = user.split("Entities extracted from the previous chunk:\n", maxsplit=1)[1]
-    prev_block = prev_block.split("\n\nSimilar entities found in the graph:\n", maxsplit=1)[0]
-    graph_block = user.split("Similar entities found in the graph:\n", maxsplit=1)[1]
+    assert "Reference list (previous chunk):" in user
+    assert "Reference list (similar entities from graph):" in user
+    prev_block = user.split("Reference list (previous chunk):\n", maxsplit=1)[1]
+    prev_block = prev_block.split("\n\nReference list (similar entities from graph):\n", maxsplit=1)[0]
+    graph_block = user.split("Reference list (similar entities from graph):\n", maxsplit=1)[1]
     graph_block = graph_block.split("\n\nCurrent chunk text:\n", maxsplit=1)[0]
     assert json.loads(prev_block.strip()) == [
-        {"id": "538d26e7", "name": "Neoncorte Bio", "qualifier": "Biotech company."},
+        {"id": "e1", "name": "Neoncorte Bio", "qualifier": "Biotech company."},
     ]
     assert json.loads(graph_block.strip()) == [
-        {"id": "482bf711", "name": "Nebius for Startups", "qualifier": "Compute program."},
+        {"id": "e2", "name": "Nebius for Startups", "qualifier": "Compute program."},
     ]
 
 
@@ -170,7 +170,7 @@ def test_fact_extract_user_splits_this_chunk_prev_and_graph_entities():
     graph_block = graph_block.split("\n\nCurrent chunk text:\n", maxsplit=1)[0]
     assert json.loads(this_block.strip()) == [
         {
-            "id": "772c4082",
+            "id": "e1",
             "name": "Nikolay Russkikh",
             "qualifier": "CEO of Neoncorte Bio.",
             "entity_type": "Person",
@@ -178,7 +178,7 @@ def test_fact_extract_user_splits_this_chunk_prev_and_graph_entities():
     ]
     assert json.loads(prev_block.strip()) == [
         {
-            "id": "538d26e7",
+            "id": "e2",
             "name": "Neoncorte Bio",
             "qualifier": "Biotech company.",
             "entity_type": "Company",
@@ -186,7 +186,7 @@ def test_fact_extract_user_splits_this_chunk_prev_and_graph_entities():
     ]
     assert json.loads(graph_block.strip()) == [
         {
-            "id": "482bf711",
+            "id": "e3",
             "name": "Nebius for Startups",
             "qualifier": "Compute program.",
             "entity_type": "Grant Program",
@@ -216,8 +216,8 @@ def test_fact_extract_user_includes_prev_facts_section_only_when_non_empty():
         {
             "id": "3838ff06",
             "fact": "Neoncorte Bio is a member of Nebius for Startups.",
-            "source": "538d26e7",
-            "target": "482bf711",
+            "source": "e1",
+            "target": "e2",
         },
     ]
 

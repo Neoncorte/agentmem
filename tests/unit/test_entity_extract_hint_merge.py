@@ -137,9 +137,9 @@ def test_prompt_includes_search_hint_qualifier_not_summary():
     assert "NVIDIA Inception" in user
     assert id_mapper.to_prompt_id(hits[0].entity.uuid) in user
     assert "accelerator" in user
-    assert "Entities extracted from the previous chunk:" not in user
-    assert "Similar entities found in the graph:" in user
-    graph_block = user.split("Similar entities found in the graph:\n", maxsplit=1)[1]
+    assert "Reference list (previous chunk):" not in user
+    assert "Reference list (similar entities from graph):" in user
+    graph_block = user.split("Reference list (similar entities from graph):\n", maxsplit=1)[1]
     graph_block = graph_block.split("\n\nCurrent chunk text:\n", maxsplit=1)[0]
     payload = json.loads(graph_block.strip())
     assert payload[0]["qualifier"] == "accelerator"
@@ -163,5 +163,5 @@ def test_prompt_omits_empty_reference_sections():
         id_mapper=id_mapper,
     )
     user = messages[1].content
-    assert "Entities extracted from the previous chunk:" in user
-    assert "Similar entities found in the graph:" not in user
+    assert "Reference list (previous chunk):" in user
+    assert "Reference list (similar entities from graph):" not in user

@@ -6,8 +6,8 @@ from agentmem.pipeline.prompts.chunk_text import format_current_chunk_text_block
 from agentmem.pipeline.prompts.prompt_sections import format_entity_list_section
 from agentmem.pipeline.short_id import CarryOverIdMapper
 
-_PREV_CHUNK_ENTITIES_SECTION_TITLE = "Entities extracted from the previous chunk:"
-_GRAPH_SIMILAR_ENTITIES_SECTION_TITLE = "Similar entities found in the graph:"
+_PREV_CHUNK_ENTITIES_SECTION_TITLE = "Reference list (previous chunk):"
+_GRAPH_SIMILAR_ENTITIES_SECTION_TITLE = "Reference list (similar entities from graph):"
 _SECTION_PATH_SECTION_TITLE = (
     "Section path (background only — do NOT extract entities from this line):"
 )
