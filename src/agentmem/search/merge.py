@@ -1,4 +1,7 @@
-from agentmem.config import RRF_K
+from agentmem.config import (
+    MIN_VECTOR_SCORE,
+    RRF_K,
+)
 from agentmem.models.search import ChunkHit
 from collections.abc import Callable
 from typing import TypeVar
@@ -47,7 +50,14 @@ def merge_hybrid_hits(
         fts_score_fn: Callable[[T], float],
         vector_score_fn: Callable[[T], float],
         k: int = RRF_K,
-) -> list[tuple[T, float, list[str]]]:
+        min_vector_score: float | None = MIN_VECTOR_SCORE,
+) -> tuple[list[tuple[T, float, list[str]]], list[T]]:
+    if min_vector_score is not None:
+        vector = filter_vector_channel(
+            vector,
+            score_fn=vector_score_fn,
+            min_score=min_vector_score,
+        )
     representatives: dict[str, tuple[T, set[str]]] = {}
 
     for hit in fts:
@@ -72,7 +82,7 @@ def merge_hybrid_hits(
     for key, (hit, channels) in representatives.items():
         results.append((hit, rrf_scores.get(key, 0.0), sorted(channels)))
     results.sort(key=lambda item: item[1], reverse=True)
-    return results
+    return results, vector
 
 
 def filter_vector_channel(

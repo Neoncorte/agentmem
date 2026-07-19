@@ -23,7 +23,9 @@ async def extract_facts_from_chunk(
         chunk_text: str,
         target_entities: list[CarryOverEntity],
         prev_chunk_facts: list[CarryOverFact],
-        chunk_entity_uuids: frozenset[str],
+        prev_chunk_entities: list[CarryOverEntity],
+        graph_similar_entities: list[CarryOverEntity],
+        extract_unchanged_uuids: frozenset[str],
         domain_vocabulary: DomainVocabulary | None = None,
 ) -> FactExtractResult:
     entity_id_mapper = build_entity_id_mapper(target_entities)
@@ -39,7 +41,9 @@ async def extract_facts_from_chunk(
         prev_chunk_facts,
         entity_id_mapper,
         fact_id_mapper,
-        chunk_entity_uuids=chunk_entity_uuids,
+        prev_chunk_entities=prev_chunk_entities,
+        graph_similar_entities=graph_similar_entities,
+        extract_unchanged_uuids=extract_unchanged_uuids,
         recommended_predicates=recommended_predicates,
     )
     response = await llm_client.complete_json(

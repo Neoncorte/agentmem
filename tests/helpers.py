@@ -71,6 +71,34 @@ def load_document(name: str) -> str:
     return (DOCUMENTS_DIR / name).read_text(encoding="utf-8")
 
 
+def build_fact_extract_entity_context(
+        *,
+        extract_result: EntityExtractResult | None = None,
+        prev_chunk_entities: list[CarryOverEntity] | None = None,
+) -> dict[str, Any]:
+    prev_chunk_entities = prev_chunk_entities or []
+    if extract_result is None:
+        return {
+            "prev_chunk_entities": prev_chunk_entities,
+            "graph_similar_entities": [],
+            "extract_unchanged_uuids": frozenset(),
+        }
+    prev_uuids = {entity.uuid for entity in prev_chunk_entities}
+    return {
+        "prev_chunk_entities": prev_chunk_entities,
+        "graph_similar_entities": [
+            entity
+            for entity in extract_result.carry_over_hint
+            if entity.uuid not in prev_uuids
+        ],
+        "extract_unchanged_uuids": frozenset(
+            change.uuid
+            for change in extract_result.changes
+            if change.action == "unchanged" and change.uuid is not None
+        ),
+    }
+
+
 async def extract_entities_replay(
         *,
         replay_llm: LLMClient,

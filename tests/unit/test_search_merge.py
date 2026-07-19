@@ -41,12 +41,13 @@ def test_merge_hybrid_hits_deduplicates_and_fuses_rrf_scores():
     fts = [_Hit("a", fts_score=2.0), _Hit("b", fts_score=1.0)]
     vector = [_Hit("a", vector_score=3.0), _Hit("c", vector_score=0.5)]
 
-    merged = merge_hybrid_hits(
+    merged, _ = merge_hybrid_hits(
         fts,
         vector,
         key_fn=lambda hit: hit.key,
         fts_score_fn=lambda hit: hit.fts_score,
         vector_score_fn=lambda hit: hit.vector_score,
+        min_vector_score=None,
     )
 
     by_key = {hit.key: (score, matched_via) for hit, score, matched_via in merged}
@@ -61,12 +62,13 @@ def test_merge_hybrid_hits_rrf_order_differs_from_raw_score_sum():
     vector = [_Hit("strong_vector", vector_score=10.0), _Hit("dual", vector_score=9.0)]
     fts.append(_Hit("dual", fts_score=1.0))
 
-    merged = merge_hybrid_hits(
+    merged, _ = merge_hybrid_hits(
         fts,
         vector,
         key_fn=lambda hit: hit.key,
         fts_score_fn=lambda hit: hit.fts_score,
         vector_score_fn=lambda hit: hit.vector_score,
+        min_vector_score=None,
     )
 
     by_key = {hit.key: score for hit, score, _ in merged}
@@ -82,6 +84,22 @@ def test_filter_vector_channel_drops_below_threshold():
         min_score=0.55,
     )
     assert [hit.key for hit in kept] == ["a"]
+
+
+def test_merge_hybrid_hits_applies_vector_gate_before_rrf():
+    fts = [_Hit("fts_only", fts_score=2.0)]
+    vector = [_Hit("strong", vector_score=0.72), _Hit("weak", vector_score=0.52)]
+
+    merged, filtered_vector = merge_hybrid_hits(
+        fts,
+        vector,
+        key_fn=lambda hit: hit.key,
+        fts_score_fn=lambda hit: hit.fts_score,
+        vector_score_fn=lambda hit: hit.vector_score,
+    )
+
+    assert [hit.key for hit in filtered_vector] == ["strong"]
+    assert {hit.key for hit, _, _ in merged} == {"fts_only", "strong"}
 
 
 def test_apply_list_cutoff_absolute_and_relative():

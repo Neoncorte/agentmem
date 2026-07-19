@@ -11,3 +11,7 @@ tests/fixtures/.prune-trash/
 __pycache__/
 *.py[cod]
 .venv/
+
+# Temporaty tuning dirs
+docs/e2e_results
+prompt_research

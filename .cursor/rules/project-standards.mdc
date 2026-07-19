@@ -79,6 +79,8 @@ Write and run tests per the implementation spec. Follow **`.cursor/rules/testing
 
 Iterate until the relevant suites pass. After prompt, model, or embedder changes: locally `record-missing`, review fixture diff, run full `uv run pytest` (fixture hygiene is part of the suite), delete orphans, include fixtures with the change.
 
+**Do not run fixture recording (`record-missing`, `record-fixtures`, or `AGENTMEM_FIXTURE_MODE=record*`) unless the user explicitly asks.** Prompt/API changes often need review first; replay misses after unapproved edits are expected — report them and wait for approval before re-recording.
+
 ### 7. Commit / push
 
 Commit only when the user asks. Push only when the user asks.

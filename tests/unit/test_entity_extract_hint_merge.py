@@ -125,18 +125,43 @@ def test_search_limit_constant():
 
 def test_prompt_includes_search_hint_qualifier_not_summary():
     hits = [_hit("ccc-3333-0000-4000-8000-000000000003", "NVIDIA Inception", qualifier="accelerator")]
-    hint = build_entity_extract_carry_over_hint([], hits)
-    id_mapper = build_carry_over_id_mapper(hint)
+    graph_similar = build_entity_extract_carry_over_hint([], hits)
+    id_mapper = build_carry_over_id_mapper(graph_similar)
     messages = build_entity_extract_messages(
         "NVIDIA Inception supports startups.",
-        hint,
-        id_mapper,
+        prev_chunk_entities=[],
+        graph_similar_entities=graph_similar,
+        id_mapper=id_mapper,
     )
     user = messages[1].content
     assert "NVIDIA Inception" in user
     assert id_mapper.to_prompt_id(hits[0].entity.uuid) in user
     assert "accelerator" in user
-    carry_over_block = user.split("Carry-over entities", maxsplit=1)[1].split("\n\nChunk text:")[0]
-    payload = json.loads(carry_over_block.strip().split("\n", maxsplit=1)[-1])
+    assert "Entities extracted from the previous chunk:" not in user
+    assert "Similar entities found in the graph:" in user
+    graph_block = user.split("Similar entities found in the graph:\n", maxsplit=1)[1]
+    graph_block = graph_block.split("\n\nCurrent chunk text:\n", maxsplit=1)[0]
+    payload = json.loads(graph_block.strip())
     assert payload[0]["qualifier"] == "accelerator"
     assert "summary" not in payload[0]
+
+
+def test_prompt_omits_empty_reference_sections():
+    prev = [
+        CarryOverEntity(
+            uuid="aaa-1111-0000-4000-8000-000000000001",
+            name="Neoncorte Bio",
+            qualifier="Biotech company.",
+            summary="prev",
+        ),
+    ]
+    id_mapper = build_carry_over_id_mapper(prev)
+    messages = build_entity_extract_messages(
+        "Neoncorte Bio expanded its team.",
+        prev_chunk_entities=prev,
+        graph_similar_entities=[],
+        id_mapper=id_mapper,
+    )
+    user = messages[1].content
+    assert "Entities extracted from the previous chunk:" in user
+    assert "Similar entities found in the graph:" not in user

@@ -245,19 +245,14 @@ async def search_facts_hybrid(
         limit=fetch_limit,
         allowed_chunk_uuids=allowed_chunk_uuids,
     )
-    vector_hits = filter_vector_channel(
-        vector_hits,
-        score_fn=lambda hit: hit.score,
-        min_score=MIN_VECTOR_SCORE,
-    )
-    merged = merge_hybrid_hits(
+    merged, filtered_vector_hits = merge_hybrid_hits(
         fts_hits,
         vector_hits,
         key_fn=lambda hit: hit.fact_uuid,
         fts_score_fn=lambda hit: hit.score,
         vector_score_fn=lambda hit: hit.score,
     )
-    vector_scores = {hit.fact_uuid: hit.score for hit in vector_hits}
+    vector_scores = {hit.fact_uuid: hit.score for hit in filtered_vector_hits}
 
     hits: list[FactHit] = []
     for fact_uuid, score, matched_via in (
@@ -289,6 +284,11 @@ async def search_facts(
         query_embedding=query_embedding,
         limit=limit,
         allowed_chunk_uuids=None,
+    )
+    vector_hits = filter_vector_channel(
+        vector_hits,
+        score_fn=lambda hit: hit.score,
+        min_score=MIN_VECTOR_SCORE,
     )
     hits: list[FactHit] = []
     for channel_hit in vector_hits:

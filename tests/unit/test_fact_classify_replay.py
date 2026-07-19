@@ -12,6 +12,7 @@ from agentmem.pipeline.extract_facts import extract_facts_from_chunk
 from agentmem.pipeline.normalize import normalize_content
 from tests.helpers import (
     MULTI_SECTION_CARRY_OVER_ENTITIES,
+    build_fact_extract_entity_context,
     classify_entities_replay,
     extract_entities_replay,
     load_document,
@@ -125,8 +126,8 @@ async def _target_entities(replay_llm, replay_embedder, content_name: str, conte
         extract_result=extract_result,
         tenant_id=f"tenant-replay-fact-classify-{content_name}",
     )
-    return classify_result.target_entities, frozenset(
-        entity.uuid for entity in classify_result.target_entities
+    return classify_result.target_entities, build_fact_extract_entity_context(
+        extract_result=extract_result,
     )
 
 
@@ -156,7 +157,7 @@ async def test_classify_empty_changes_is_noop():
 
 @pytest.mark.replay
 async def test_classify_company_info_json_replay(replay_llm, replay_embedder, empty_graph):
-    target_entities, chunk_entity_uuids = await _target_entities(
+    target_entities, entity_context = await _target_entities(
         replay_llm,
         replay_embedder,
         "company_info.json",
@@ -169,7 +170,7 @@ async def test_classify_company_info_json_replay(replay_llm, replay_embedder, em
         chunk_text=normalized,
         target_entities=target_entities,
         prev_chunk_facts=[],
-        chunk_entity_uuids=chunk_entity_uuids,
+        **entity_context,
     )
     assert extract_result.changes
 
@@ -191,7 +192,7 @@ async def test_classify_company_info_json_replay(replay_llm, replay_embedder, em
 
 @pytest.mark.replay
 async def test_classify_neoncorte_about_markdown_replay(replay_llm, replay_embedder, empty_graph):
-    target_entities, chunk_entity_uuids = await _target_entities(
+    target_entities, entity_context = await _target_entities(
         replay_llm,
         replay_embedder,
         "neoncorte_about.md",
@@ -204,7 +205,7 @@ async def test_classify_neoncorte_about_markdown_replay(replay_llm, replay_embed
         chunk_text=normalized,
         target_entities=target_entities,
         prev_chunk_facts=[],
-        chunk_entity_uuids=chunk_entity_uuids,
+        **entity_context,
     )
     assert extract_result.changes
 
@@ -235,9 +236,9 @@ async def test_classify_carry_through_plus_insert_replay(
         chunk_text=chunk_text,
         target_entities=_MULTI_SECTION_CARRY_OVER,
         prev_chunk_facts=[],
-        chunk_entity_uuids=frozenset(
-            entity.uuid for entity in _MULTI_SECTION_CARRY_OVER
-        ),
+        prev_chunk_entities=[],
+        graph_similar_entities=[],
+        extract_unchanged_uuids=frozenset(),
     )
     assert fact_extract_result.changes
 
@@ -265,7 +266,11 @@ async def test_classify_empty_step5_changes_returns_carry_over(replay_llm, repla
         chunk_text=chunk_text,
         target_entities=_MULTI_SECTION_CARRY_OVER,
         prev_chunk_facts=_MULTI_SECTION_CARRY_OVER_FACTS,
-        chunk_entity_uuids=frozenset(),
+        prev_chunk_entities=_MULTI_SECTION_CARRY_OVER,
+        graph_similar_entities=[],
+        extract_unchanged_uuids=frozenset(
+            entity.uuid for entity in _MULTI_SECTION_CARRY_OVER
+        ),
     )
     assert fact_extract_result.changes == []
 

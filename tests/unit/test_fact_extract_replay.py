@@ -10,6 +10,7 @@ from agentmem.pipeline.extract_facts import extract_facts_from_chunk
 from agentmem.pipeline.normalize import normalize_content
 from tests.helpers import (
     MULTI_SECTION_CARRY_OVER_ENTITIES,
+    build_fact_extract_entity_context,
     classify_entities_replay,
     extract_entities_replay,
     load_document,
@@ -91,14 +92,14 @@ async def _target_entities(replay_llm, replay_embedder, content_name: str, conte
         extract_result=extract_result,
         tenant_id=f"tenant-replay-fact-{content_name}",
     )
-    return classify_result.target_entities, frozenset(
-        entity.uuid for entity in classify_result.target_entities
+    return classify_result.target_entities, build_fact_extract_entity_context(
+        extract_result=extract_result,
     )
 
 
 @pytest.mark.replay
 async def test_extract_company_info_json_replay(replay_llm, replay_embedder, empty_graph):
-    target_entities, chunk_entity_uuids = await _target_entities(
+    target_entities, entity_context = await _target_entities(
         replay_llm,
         replay_embedder,
         "company_info.json",
@@ -111,7 +112,7 @@ async def test_extract_company_info_json_replay(replay_llm, replay_embedder, emp
         chunk_text=normalized,
         target_entities=target_entities,
         prev_chunk_facts=[],
-        chunk_entity_uuids=chunk_entity_uuids,
+        **entity_context,
     )
     assert result.changes
     assert all(change.uuid is None for change in result.changes)
@@ -119,7 +120,7 @@ async def test_extract_company_info_json_replay(replay_llm, replay_embedder, emp
 
 @pytest.mark.replay
 async def test_extract_neoncorte_about_markdown_replay(replay_llm, replay_embedder, empty_graph):
-    target_entities, chunk_entity_uuids = await _target_entities(
+    target_entities, entity_context = await _target_entities(
         replay_llm,
         replay_embedder,
         "neoncorte_about.md",
@@ -132,7 +133,7 @@ async def test_extract_neoncorte_about_markdown_replay(replay_llm, replay_embedd
         chunk_text=normalized,
         target_entities=target_entities,
         prev_chunk_facts=[],
-        chunk_entity_uuids=chunk_entity_uuids,
+        **entity_context,
     )
     assert result.changes
     assert all(change.uuid is None for change in result.changes)
@@ -146,7 +147,11 @@ async def test_extract_carry_over_unchanged_returns_empty(replay_llm):
         chunk_text=chunk_text,
         target_entities=_MULTI_SECTION_CARRY_OVER,
         prev_chunk_facts=_MULTI_SECTION_CARRY_OVER_FACTS,
-        chunk_entity_uuids=frozenset(),
+        prev_chunk_entities=_MULTI_SECTION_CARRY_OVER,
+        graph_similar_entities=[],
+        extract_unchanged_uuids=frozenset(
+            entity.uuid for entity in _MULTI_SECTION_CARRY_OVER
+        ),
     )
     assert result.changes == []
     assert result.warnings == []
@@ -167,7 +172,9 @@ async def test_extract_carry_over_update_replay(replay_llm):
         chunk_text=_CARRY_OVER_UPDATE_CHUNK,
         target_entities=_MULTI_SECTION_CARRY_OVER,
         prev_chunk_facts=_MULTI_SECTION_CARRY_OVER_FACTS,
-        chunk_entity_uuids=frozenset(),
+        prev_chunk_entities=_MULTI_SECTION_CARRY_OVER,
+        graph_similar_entities=[],
+        extract_unchanged_uuids=frozenset(),
     )
     assert result.changes
     assert any(
@@ -185,9 +192,9 @@ async def test_extract_multi_chunk_new_facts_replay(replay_llm):
         chunk_text=chunk_text,
         target_entities=_MULTI_SECTION_CARRY_OVER,
         prev_chunk_facts=[],
-        chunk_entity_uuids=frozenset(
-            entity.uuid for entity in _MULTI_SECTION_CARRY_OVER
-        ),
+        prev_chunk_entities=[],
+        graph_similar_entities=[],
+        extract_unchanged_uuids=frozenset(),
     )
     assert result.changes
     assert all(change.uuid is None for change in result.changes)

@@ -41,6 +41,10 @@ async def extract_entities_from_chunk(
         prev_chunk_entities,
         search_hits,
     )
+    prev_uuids = {entity.uuid for entity in prev_chunk_entities}
+    graph_similar_entities = [
+        entity for entity in carry_over_hint if entity.uuid not in prev_uuids
+    ]
     id_mapper = build_carry_over_id_mapper(carry_over_hint)
     recommended_entity_types = (
         domain_vocabulary.recommended_entity_types
@@ -49,7 +53,8 @@ async def extract_entities_from_chunk(
     )
     messages = build_entity_extract_messages(
         chunk_text,
-        carry_over_hint,
+        prev_chunk_entities,
+        graph_similar_entities,
         id_mapper,
         recommended_entity_types=recommended_entity_types,
     )

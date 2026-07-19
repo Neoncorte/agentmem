@@ -175,19 +175,14 @@ async def search_entities_hybrid(
         limit=limit,
         allowed_chunk_uuids=allowed_chunk_uuids,
     )
-    vector_hits = filter_vector_channel(
-        vector_hits,
-        score_fn=lambda hit: hit.score,
-        min_score=MIN_VECTOR_SCORE,
-    )
-    merged = merge_hybrid_hits(
+    merged, filtered_vector_hits = merge_hybrid_hits(
         fts_hits,
         vector_hits,
         key_fn=lambda hit: hit.uuid,
         fts_score_fn=lambda hit: hit.score,
         vector_score_fn=lambda hit: hit.score,
     )
-    vector_scores = {hit.uuid: hit.score for hit in vector_hits}
+    vector_scores = {hit.uuid: hit.score for hit in filtered_vector_hits}
 
     return cap_list(
         [
@@ -216,6 +211,11 @@ async def search_entities(
         tenant_id=tenant_id,
         query_embedding=query_embedding,
         limit=limit,
+    )
+    vector_hits = filter_vector_channel(
+        vector_hits,
+        score_fn=lambda hit: hit.score,
+        min_score=MIN_VECTOR_SCORE,
     )
     return [
         _entity_hit_from_channel(hit, hit.score, ["vector"], vector_score=hit.score)

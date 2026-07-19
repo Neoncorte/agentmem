@@ -2,7 +2,12 @@ import json
 
 from agentmem.clients.protocols import ChatMessage
 from agentmem.models.extraction import CarryOverEntity
+from agentmem.pipeline.prompts.chunk_text import format_current_chunk_text_block
+from agentmem.pipeline.prompts.prompt_sections import format_entity_list_section
 from agentmem.pipeline.short_id import CarryOverIdMapper
+
+_PREV_CHUNK_ENTITIES_SECTION_TITLE = "Entities extracted from the previous chunk:"
+_GRAPH_SIMILAR_ENTITIES_SECTION_TITLE = "Similar entities found in the graph:"
 
 _ENTITY_EXCLUSIONS = """
 NEVER extract entities that are:
@@ -22,30 +27,33 @@ When in doubt, do NOT extract the entity.
 
 _ENTITY_RULES = f"""
 ENTITY RULES:
-1. Extract ONLY entities explicitly mentioned in the chunk text below.
+1. Extract every entity explicitly mentioned in the current chunk text below.
 2. Use the most specific form present ("road cycling" not "cycling", "wool coat" not "coat").
 3. Prefer full names when the chunk provides them.
 4. Entity names must be noun phrases for discrete things — at most 5 words.
 5. When someone owns, uses, or created something specific, qualify it with the possessor
    when helpful ("James's notebook", "Calvin's guitar") rather than a bare generic noun.
-6. Extract named objects, places, organizations, and activities when specific enough to
-   distinguish them from other items of the same category.
+6. Extract a mention only when it names a discrete thing specific enough to
+   distinguish it from other items of the same kind.
 7. Do NOT extract relationships, actions, roles, or temporal information as entities.
-8. Qualifier: one brief factual sentence that disambiguates this entity from similarly
-   named or related entities. Do not list services, technologies, industries, capabilities,
-   or related organizations/people inside the qualifier — extract those as separate entities
-   when explicitly mentioned.
-9. Do not use outside or world knowledge — only the current chunk text.
-10. Carry-over block lists entities from the previous chunk target set plus tenant search hints.
-    Use it only for entities also mentioned in this chunk.
-11. Output the full chunk-relevant entity set — one item per mentioned entity:
+8. If the chunk explicitly supports a relationship between two discrete things, extract both
+   as separate entities. Do not leave one endpoint implicit and expect later fact extraction
+   to supply it.
+9. Qualifier: one brief factual sentence that disambiguates this entity from similarly
+   named or related entities.
+10. Do not use outside or world knowledge — only the current chunk text.
+11. Two optional reference lists may appear below — entities from the previous chunk, and
+    similar entities found in the graph. Use an entry only when that entity is also mentioned
+    in the current chunk text.
+12. Output the full chunk-relevant entity set — one item per mentioned entity:
     - insert: new entity mentioned in this chunk — {{name, qualifier}} without id;
     - unchanged: carry-over entity mentioned without field changes — {{id, action: "unchanged"}};
     - update: carry-over entity with changed name and/or qualifier — {{id, action: "update", ...}}.
-12. Do not include carry-over or hint entities that are not mentioned in this chunk.
+13. Do not include reference-list entities that are not mentioned in the current chunk.
     An empty list is valid only when the chunk has no extractable entities.
-13. Name and qualifier must identify the entity without the chunk; if a name is ambiguous
+14. Name and qualifier must identify the entity without the chunk; if a name is ambiguous
     on its own, disambiguate in name or qualifier from chunk meaning, or omit the entity.
+
 {_ENTITY_EXCLUSIONS.strip()}
 """
 
@@ -62,47 +70,56 @@ Also extract any other discrete entities that satisfy the ENTITY RULES above.
 This hint does not override chunk-only extraction, no world knowledge, carry-over policy, or post-validation.
 """
 
+_SYSTEM_PIPELINE_INTRO = (
+    "Entities you return are endpoints for fact extraction on the same chunk: later steps "
+    "create directed relationships only between entities in this output. "
+    "Return the full set of entities mentioned in this chunk — including every discrete thing "
+    "that the chunk treats as a subject or object of such a relationship."
+)
+
+_USER_PIPELINE_INTRO = (
+    "Your entity list is the endpoint set for fact extraction on this chunk — facts can link "
+    "only entities you include. List every discrete thing from the current chunk text that must be "
+    "available as a relationship endpoint (subject or object)."
+)
+
 
 def build_entity_extract_messages(
         chunk_text: str,
-        carry_over: list[CarryOverEntity],
+        prev_chunk_entities: list[CarryOverEntity],
+        graph_similar_entities: list[CarryOverEntity],
         id_mapper: CarryOverIdMapper,
         *,
         recommended_entity_types: list[str] | None = None,
 ) -> list[ChatMessage]:
-    carry_over_payload = [
-        {
-            "id": id_mapper.to_prompt_id(entity.uuid),
-            "name": entity.name,
-            "qualifier": entity.qualifier,
-        }
-        for entity in carry_over
-    ]
-    carry_over_block = (
-        json.dumps(carry_over_payload, ensure_ascii=False, indent=2)
-        if carry_over_payload
-        else "(none — first chunk or empty carry-over)"
+    reference_sections = (
+            format_entity_list_section(
+                _PREV_CHUNK_ENTITIES_SECTION_TITLE,
+                prev_chunk_entities,
+                id_mapper,
+            )
+            + format_entity_list_section(
+        _GRAPH_SIMILAR_ENTITIES_SECTION_TITLE,
+        graph_similar_entities,
+        id_mapper,
+    )
     )
     rules_block = _ENTITY_RULES.strip()
     if recommended_entity_types:
         rules_block = (
-            f"{rules_block}\n"
+            f"{rules_block}\n\n"
             f"{_DOMAIN_ENTITY_TYPES_HINT.format(labels=', '.join(recommended_entity_types)).strip()}"
         )
     system = (
         "You extract entities from a single text chunk for a structured knowledge graph. "
-        "Return the full set of entities mentioned in this chunk.\n"
-        f"{rules_block}\n"
+        f"{_SYSTEM_PIPELINE_INTRO}\n\n"
+        f"{rules_block}\n\n"
         f"{_OUTPUT_DISCIPLINE.strip()}"
     )
     user = (
-        f"Carry-over entities (previous chunk target set plus tenant search hints; "
-        f"use id for unchanged/update only when the entity is mentioned in this chunk):\n"
-        f"{carry_over_block}\n\n"
-        f"Chunk text:\n"
-        f"---\n"
-        f"{chunk_text}\n"
-        f"---\n\n"
+        f"{_USER_PIPELINE_INTRO}\n\n"
+        f"{reference_sections}"
+        f"{format_current_chunk_text_block(chunk_text)}\n\n"
         "Return structured entities mentioned in this chunk only."
     )
     return [

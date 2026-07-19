@@ -76,7 +76,15 @@ Do not commit new `documents/` or `expected/` files without a test that loads th
 
 Env: `AGENTMEM_FIXTURE_MODE` (`replay` | `record` | `record-missing`).
 
-After prompt, model, or embedder changes:
+### When to record (user gate)
+
+**Never run fixture recording unless the user explicitly requests it** — including `uv run record-fixtures`, `AGENTMEM_FIXTURE_MODE=record-missing`, or any live API call to refresh `tests/fixtures/llm/` or `tests/fixtures/embeddings/`.
+
+Recording is slow, hits live APIs, and produces large diffs. After prompt/model/embedder edits the user may still be reviewing; replay fixture misses are normal until they approve and ask to record.
+
+When replay tests fail with `Missing … replay fixture`, report the miss and stop — do not auto-record.
+
+After the user approves and asks to record:
 
 ```bash
 uv run record-fixtures --replay-only   # ~2 min: unit replay only (prompt/API changes)
