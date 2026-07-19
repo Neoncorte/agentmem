@@ -63,11 +63,18 @@ def test_rejects_id_without_action_as_invalid_action():
     assert any("invalid action" in warning for warning in warnings)
 
 
-def test_rejects_unchanged_with_empty_name_field():
+def test_accepts_unchanged_ignores_name_and_qualifier_fields():
     carry_over = [_carry_over("a1b2c3d4-e5f6-7890-abcd-ef1234567890")]
     id_mapper = build_carry_over_id_mapper(carry_over)
     remapped = remap_llm_ids(
-        [EntityExtractLLMItem(id="a1b2c3d4", action="unchanged", name="")],
+        [
+            EntityExtractLLMItem(
+                id="a1b2c3d4",
+                action="unchanged",
+                name="Acme Corp",
+                qualifier="Echoed from hint list.",
+            ),
+        ],
         id_mapper,
     )
     changes, warnings = validate_entity_extract_batch(
@@ -75,8 +82,12 @@ def test_rejects_unchanged_with_empty_name_field():
         id_mapper=id_mapper,
         carry_over=carry_over,
     )
-    assert not changes
-    assert any("unexpected fields on unchanged" in warning for warning in warnings)
+    assert not warnings
+    assert len(changes) == 1
+    assert changes[0].action == "unchanged"
+    assert changes[0].uuid == carry_over[0].uuid
+    assert changes[0].name is None
+    assert changes[0].qualifier is None
 
 
 def test_rejects_unchanged_without_id_as_orphan_action():

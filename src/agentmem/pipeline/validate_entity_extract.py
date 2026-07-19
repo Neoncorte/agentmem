@@ -115,19 +115,6 @@ def validate_entity_extract_batch(
             continue
 
         if action == "unchanged":
-            if item.name is not None:
-                warnings.append(
-                    f"Entity rejected: unexpected fields on unchanged "
-                    f"(carry-over id {item.llm_id!r})",
-                )
-                continue
-            if item.qualifier is not None:
-                warnings.append(
-                    f"Entity rejected: unexpected fields on unchanged "
-                    f"(carry-over id {item.llm_id!r})",
-                )
-                continue
-
             uuid = item.carry_over_uuid
             if uuid in seen_uuids:
                 warnings.append(
