@@ -107,6 +107,28 @@ def test_rejects_insert_with_id():
     assert any("insert action must not include id" in warning for warning in warnings)
 
 
+def test_null_string_id_treated_as_insert():
+    change = FactExtractChange(
+        fact="Alice works at Acme Corp.",
+        source_uuid=_ALICE.uuid,
+        target_uuid=_ACME.uuid,
+    )
+    classified, warnings = _validate(
+        [
+            FactClassifyLLMItem(
+                action="insert",
+                id="null",
+                fact="Alice works at Acme Corp.",
+                predicate="WORKS_AT",
+            ),
+        ],
+        changes=[change],
+    )
+    assert not warnings
+    assert len(classified) == 1
+    assert classified[0].action == "insert"
+
+
 def test_rejects_orphan_id():
     change = FactExtractChange(
         fact="Alice works at Acme Corp.",

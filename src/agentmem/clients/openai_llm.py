@@ -2,6 +2,7 @@ import json
 import logging
 from agentmem.clients.protocols import ChatMessage
 from agentmem.config import LLM_MAX_RETRIES
+from agentmem.models.llm_coerce import normalize_llm_null_sentinels
 from openai import AsyncOpenAI
 from pydantic import (
     BaseModel,
@@ -122,6 +123,7 @@ class OpenAIJsonObjectClient:
                     invalid_content,
                 )
                 parsed = json.loads(invalid_content)
+                parsed = normalize_llm_null_sentinels(parsed)
                 return response_model.model_validate(parsed)
             except (ValidationError, json.JSONDecodeError) as exc:
                 last_error = exc

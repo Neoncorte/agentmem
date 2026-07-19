@@ -9,6 +9,7 @@ from agentmem.clients.replay import (
     load_fixture,
     save_fixture,
 )
+from agentmem.models.llm_coerce import normalize_llm_null_sentinels
 from agentmem.pipeline.prompts.chunk_split import split_prompt_version
 from pydantic import BaseModel
 from typing import TypeVar
@@ -58,7 +59,9 @@ class ReplayLLMClient:
         mode = fixture_mode()
         cached = load_fixture("llm", fingerprint)
         if cached is not None:
-            return response_model.model_validate(cached["response"])
+            return response_model.model_validate(
+                normalize_llm_null_sentinels(cached["response"]),
+            )
 
         if mode == "replay":
             raise FileNotFoundError(fixture_miss_message("llm", fingerprint))

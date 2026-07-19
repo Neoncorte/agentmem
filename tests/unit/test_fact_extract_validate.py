@@ -111,6 +111,23 @@ def test_accepts_empty_batch_without_warnings():
     assert warnings == []
 
 
+def test_null_string_id_treated_as_new_fact_insert():
+    changes, warnings = _validate(
+        [
+            FactExtractLLMItem(
+                fact="Alice works at Acme Corp.",
+                source="Alice",
+                target="Acme Corp",
+                id="null",
+            ),
+        ],
+        target_entities=[_ALICE, _ACME],
+    )
+    assert not warnings
+    assert len(changes) == 1
+    assert changes[0].uuid is None
+
+
 def test_binds_carry_over_update_by_id():
     carry_over = [
         CarryOverFact(

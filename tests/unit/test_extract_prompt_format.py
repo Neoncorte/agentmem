@@ -107,7 +107,8 @@ def test_entity_extract_system_has_blank_lines_between_sections():
     system, _ = _entity_messages(prev_chunk_entities=[], graph_similar_entities=[])
     assert "knowledge graph. Entities you return are endpoints" in system
     assert "such a relationship.\n\nENTITY RULES:" in system
-    assert "extract the entity.\n\nOUTPUT DISCIPLINE:" in system
+    assert "extract the entity.\n\nNEGATIVE EXAMPLES" in system
+    assert "use unchanged e1 instead.\n</EXAMPLE>\n\nOUTPUT DISCIPLINE:" in system
     assert "ENTITY RULES:\n1." in system
 
 

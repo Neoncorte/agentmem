@@ -1,9 +1,21 @@
+from agentmem.models.llm_coerce import normalize_llm_null_sentinels
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    model_validator,
 )
-from typing import Literal
+from typing import (
+    Any,
+    Literal,
+)
+
+
+class _LLMJsonBase(BaseModel):
+    @model_validator(mode="before")
+    @classmethod
+    def _coerce_null_sentinels(cls, data: Any) -> Any:
+        return normalize_llm_null_sentinels(data)
 
 
 class CarryOverEntity(BaseModel):
@@ -14,7 +26,7 @@ class CarryOverEntity(BaseModel):
     entity_type: str | None = None
 
 
-class EntityExtractLLMItem(BaseModel):
+class EntityExtractLLMItem(_LLMJsonBase):
     model_config = ConfigDict(extra="forbid")
 
     id: str | None = None
@@ -23,7 +35,7 @@ class EntityExtractLLMItem(BaseModel):
     qualifier: str | None = None
 
 
-class EntityExtractLLMResponse(BaseModel):
+class EntityExtractLLMResponse(_LLMJsonBase):
     entities: list[EntityExtractLLMItem] = Field(default_factory=list)
 
 
@@ -49,7 +61,7 @@ class EntityClassifyCandidate(BaseModel):
     similarity_score: float | None = None
 
 
-class EntityClassifyLLMItem(BaseModel):
+class EntityClassifyLLMItem(_LLMJsonBase):
     action: Literal["insert", "update", "unchanged"]
     id: str | None = None
     name: str
@@ -57,7 +69,7 @@ class EntityClassifyLLMItem(BaseModel):
     entity_type: str | None = None
 
 
-class EntityClassifyLLMResponse(BaseModel):
+class EntityClassifyLLMResponse(_LLMJsonBase):
     entities: list[EntityClassifyLLMItem] = Field(default_factory=list)
 
 
@@ -83,14 +95,14 @@ class CarryOverFact(BaseModel):
     target_uuid: str
 
 
-class FactExtractLLMItem(BaseModel):
+class FactExtractLLMItem(_LLMJsonBase):
     fact: str
     source: str
     target: str
     id: str | None = None
 
 
-class FactExtractLLMResponse(BaseModel):
+class FactExtractLLMResponse(_LLMJsonBase):
     facts: list[FactExtractLLMItem] = Field(default_factory=list)
 
 
@@ -115,14 +127,14 @@ class FactClassifyCandidate(BaseModel):
     similarity_score: float | None = None
 
 
-class FactClassifyLLMItem(BaseModel):
+class FactClassifyLLMItem(_LLMJsonBase):
     action: Literal["insert", "update", "unchanged"]
     id: str | None = None
     fact: str
     predicate: str
 
 
-class FactClassifyLLMResponse(BaseModel):
+class FactClassifyLLMResponse(_LLMJsonBase):
     facts: list[FactClassifyLLMItem] = Field(default_factory=list)
 
 

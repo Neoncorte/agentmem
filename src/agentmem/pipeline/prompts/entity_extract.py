@@ -25,6 +25,32 @@ NEVER extract entities that are:
 When in doubt, do NOT extract the entity.
 """
 
+_ENTITY_NEGATIVE_EXAMPLES = """
+NEGATIVE EXAMPLES (illustrative — apply the same logic to the current chunk):
+
+<EXAMPLE>
+Chunk text: "Services include custom software development, cloud migration, and 24/7 support packages."
+Good extractions: none — no uniquely named discrete things in this snippet.
+Do NOT extract: "custom software development", "cloud migration", "support packages" (generic service
+category labels, not named products or organizations).
+</EXAMPLE>
+
+<EXAMPLE>
+Chunk text: "Visit example.org for details. Dr. Chen's LinkedIn profile has recent publications."
+Good extractions: "Dr. Chen" (named person).
+Do NOT extract: "example.org", "homepage", "LinkedIn profile" (URL/path or platform-reference artifacts —
+extract the person, not the link or page type).
+</EXAMPLE>
+
+<EXAMPLE>
+Chunk text: "Acme Corp expanded its Denver office. Acme Corp now partners with Riverside University."
+Reference list (previous chunk): e1 Acme Corp
+Good output: unchanged e1 (mentioned again with no name/qualifier change); insert Riverside University.
+Do NOT: insert a new {"name": "Acme Corp"} when e1 is in the reference list and Acme Corp appears in
+this chunk — use unchanged e1 instead.
+</EXAMPLE>
+"""
+
 _ENTITY_RULES = f"""
 ENTITY RULES:
 1. Extract every entity explicitly mentioned in the current chunk text below.
@@ -55,6 +81,8 @@ ENTITY RULES:
     on its own, disambiguate in name or qualifier from chunk meaning, or omit the entity.
 
 {_ENTITY_EXCLUSIONS.strip()}
+
+{_ENTITY_NEGATIVE_EXAMPLES.strip()}
 """
 
 _OUTPUT_DISCIPLINE = """

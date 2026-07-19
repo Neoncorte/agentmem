@@ -65,6 +65,22 @@ def test_rejects_insert_with_id():
     assert any("insert action must not include id" in warning for warning in warnings)
 
 
+def test_null_string_id_treated_as_insert():
+    classified, warnings = _validate([
+        EntityClassifyLLMItem(
+            action="insert",
+            id="null",
+            name="New Entity",
+            qualifier="Summary.",
+            entity_type="null",
+        ),
+    ])
+    assert not warnings
+    assert len(classified) == 1
+    assert classified[0].action == "insert"
+    assert classified[0].entity_type is None
+
+
 def test_rejects_orphan_id():
     classified, warnings = _validate([
         EntityClassifyLLMItem(

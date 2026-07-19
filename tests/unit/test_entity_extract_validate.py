@@ -63,6 +63,32 @@ def test_rejects_id_without_action_as_invalid_action():
     assert any("invalid action" in warning for warning in warnings)
 
 
+def test_null_string_id_and_action_treated_as_insert():
+    changes, warnings = _validate([
+        EntityExtractLLMItem(
+            id="null",
+            action="null",
+            name="Shuyue Zhang",
+            qualifier="Project Manager at Abace-Biology.",
+        ),
+    ])
+    assert not warnings
+    assert len(changes) == 1
+    assert changes[0].action == "insert"
+    assert changes[0].name == "Shuyue Zhang"
+
+
+def test_null_sentinel_coerced_when_parsed_from_json_dict():
+    item = EntityExtractLLMItem.model_validate({
+        "id": "null",
+        "action": "null",
+        "name": "Zhiyuan Lu",
+        "qualifier": "Technical staff at Abace-Biology.",
+    })
+    assert item.id is None
+    assert item.action is None
+
+
 def test_accepts_unchanged_ignores_name_and_qualifier_fields():
     carry_over = [_carry_over("a1b2c3d4-e5f6-7890-abcd-ef1234567890")]
     id_mapper = build_carry_over_id_mapper(carry_over)
