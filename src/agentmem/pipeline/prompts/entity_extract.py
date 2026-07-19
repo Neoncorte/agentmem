@@ -14,17 +14,28 @@ _SECTION_PATH_SECTION_TITLE = (
 
 _ENTITY_EXCLUSIONS = """
 NEVER extract entities that are:
+
+Vague references
 - Pronouns or unresolved references ("he", "the city", "this issue", "that rule")
+
+Abstract and generic nouns
 - Wide abstract concepts or feelings (joy, balance, growth, motivation, resilience)
 - Generic common nouns or bare object words (day, life, people, work, stuff, things, time)
 - Generic media/event nouns unless uniquely identified ("photo", "game", "meeting", "event")
 - Broad institutional nouns unless explicitly named ("government", "company", "team")
+
+Measurements and time
 - Dates, times, timestamps, durations, quantities, prices, or coordinates as entities
   (keep them in fact text as properties of the relevant entity)
+
+Bare relational terms
 - Bare relational or kinship terms ("dad", "boss", "dog", "cat") — qualify with possessor
   ("Nisha's dad", "Jordan's cat") when the possessor is named in the chunk
+
+Non-entity phrasing
 - Sentence fragments, clauses, imperative verb phrases, or quoted slogans as entity names
 - Multiple-choice labels, template tokens, or rubric scaffolding from structured forms
+
 When in doubt, do NOT extract the entity.
 """
 
@@ -66,45 +77,51 @@ unchanged e1 instead.
 
 _ENTITY_RULES = f"""
 ENTITY RULES:
-1. Extract every entity explicitly mentioned in the current chunk text below.
-2. Use the most specific form present ("road cycling" not "cycling", "wool coat" not "coat").
-3. Prefer full names when the chunk provides them.
-4. Entity names must be noun phrases for discrete things — at most 5 words.
-5. When someone owns, uses, or created something specific, qualify it with the possessor
-   when helpful ("James's notebook", "Calvin's guitar") rather than a bare generic noun.
-6. Extract a mention only when it names a discrete thing specific enough to
-   distinguish it from other items of the same kind.
-7. Do NOT extract relationships, actions, roles, or temporal information as entities.
-8. If the chunk explicitly supports a relationship between two discrete things, extract both
-   as separate entities. Do not leave one endpoint implicit and expect later fact extraction
-   to supply it.
-9. Qualifier: one brief factual sentence that disambiguates this entity from similarly
-   named or related entities.
-10. Do not use outside or world knowledge. Ground new inserts in the current chunk text; the section
-    path and reference lists may disambiguate deictic references within the chunk (rules 12–13).
-11. An optional section path line may appear for disambiguation only — do not extract
-    entities from it unless the same name also appears in the current chunk text.
-12. Two optional reference lists may appear below — entities from the previous chunk, and
-    similar entities found in the graph. Use an entry when that entity is mentioned in the current
-    chunk text, OR when the chunk uses a deictic or generic organizational reference (e.g. we, our,
-    us, our team, our platform, our company, the company in organizational voice) that clearly
-    refers to that list entry and no other discrete referent — treat the deictic reference as a
-    mention for carry-over purposes.
-13. When a section path line is present, use it only to decide which reference-list organization
-    or page subject a deictic reference points to — not to insert entities that appear only in
-    the path.
-14. Output the full chunk-relevant entity set — one item per mentioned entity:
-    - insert: new entity mentioned in this chunk — {{name, qualifier}} without id;
-    - unchanged: carry-over entity mentioned without field changes — {{id, action: "unchanged"}};
-    - update: carry-over entity with changed name and/or qualifier — {{id, action: "update", ...}}.
-15. Do not include reference-list entities that are not mentioned in the current chunk (including
-    via deictic reference per rule 12). An empty list is valid only when the chunk has no
-    extractable entities.
-16. When a deictic org reference maps to a reference-list entry, emit unchanged (or update) on that
-    entry — do NOT insert a new entity whose name is a generic compound of the org plus a role or
-    descriptor word ("Acme Corp team", "Acme platform", "company team").
-17. Name and qualifier must identify the entity without the chunk; if a name is ambiguous
-    on its own, disambiguate in name or qualifier from chunk meaning, or omit the entity.
+
+Scope and grounding
+- Extract every entity explicitly mentioned in the current chunk text below.
+- Do not use outside or world knowledge. Ground new inserts in the current chunk text; the section
+  path and reference lists may disambiguate deictic references within the chunk (see below).
+
+Names and qualifiers
+- Use the most specific form present ("road cycling" not "cycling", "wool coat" not "coat").
+- Prefer full names when the chunk provides them.
+- Entity names must be noun phrases for discrete things — at most 5 words.
+- When someone owns, uses, or created something specific, qualify it with the possessor
+  when helpful ("James's notebook", "Calvin's guitar") rather than a bare generic noun.
+- Extract a mention only when it names a discrete thing specific enough to
+  distinguish it from other items of the same kind.
+- Qualifier: one brief factual sentence that disambiguates this entity from similarly
+  named or related entities.
+- Name and qualifier must identify the entity without the chunk; if a name is ambiguous
+  on its own, disambiguate in name or qualifier from chunk meaning, or omit the entity.
+
+Relationship endpoints
+- Do NOT extract relationships, actions, roles, or temporal information as entities.
+- If the chunk explicitly supports a relationship between two discrete things, extract both
+  as separate entities. Do not leave one endpoint implicit and expect later fact extraction
+  to supply it.
+
+Section path (background)
+- An optional section path line may appear for disambiguation only — do not extract
+  entities from it unless the same name also appears in the current chunk text.
+- When a section path line is present, use it only to decide which reference-list organization
+  or page subject a deictic reference points to — not to insert entities that appear only in
+  the path.
+
+Reference lists and deictic carry-over
+- Two optional reference lists may appear below — entities from the previous chunk, and
+  similar entities found in the graph. Use an entry when that entity is mentioned in the current
+  chunk text, OR when the chunk uses a deictic or generic organizational reference (e.g. we, our,
+  us, our team, our platform, our company, the company in organizational voice) that clearly
+  refers to that list entry and no other discrete referent — treat the deictic reference as a
+  mention for carry-over purposes.
+- Do not include reference-list entities that are not mentioned in the current chunk (including
+  via deictic reference above). An empty list is valid only when the chunk has no
+  extractable entities.
+- When a deictic org reference maps to a reference-list entry, emit unchanged (or update) on that
+  entry — do NOT insert a new entity whose name is a generic compound of the org plus a role or
+  descriptor word ("Acme Corp team", "Acme platform", "company team").
 
 {_ENTITY_EXCLUSIONS.strip()}
 
@@ -113,7 +130,10 @@ ENTITY RULES:
 
 _OUTPUT_DISCIPLINE = """
 OUTPUT DISCIPLINE:
-- Entity name: a literal mention from the chunk, not a full sentence or action item.
+- Output the full chunk-relevant entity set — one item per mentioned entity:
+  - insert: new entity mentioned in this chunk — {name, qualifier} without id;
+  - unchanged: carry-over entity mentioned without field changes — {id, action: "unchanged"};
+  - update: carry-over entity with changed name and/or qualifier — {id, action: "update", ...}.
 - Return ONLY the JSON matching the response schema. No preamble or trailing notes.
 """
 

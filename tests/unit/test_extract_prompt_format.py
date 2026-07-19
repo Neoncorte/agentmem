@@ -110,7 +110,10 @@ def test_entity_extract_system_has_blank_lines_between_sections():
     assert "extract the entity.\n\nNEGATIVE EXAMPLES" in system
     assert "use unchanged e1 instead.\n</EXAMPLE>\n\n<EXAMPLE>" in system
     assert "unchanged e1 instead.\n</EXAMPLE>\n\nOUTPUT DISCIPLINE:" in system
-    assert "ENTITY RULES:\n1." in system
+    assert "ENTITY RULES:\n\nScope and grounding" in system
+    assert "Reference lists and deictic carry-over" in system
+    assert "Return ONLY the JSON matching the response schema" in system
+    assert "Entity name: a literal mention" not in system
 
 
 def _fact_messages(
