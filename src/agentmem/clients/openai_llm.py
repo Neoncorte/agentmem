@@ -28,6 +28,10 @@ class OpenAIJsonObjectClient:
             model: str,
             small_llm_model: str,
             temperature: float = 0.01,
+            top_p: float | None = None,
+            frequency_penalty: float | None = None,
+            presence_penalty: float | None = None,
+            seed: int | None = None,
             max_retries: int = LLM_MAX_RETRIES,
             model_provider: dict[str, Any] | None = None,
             small_llm_model_provider: dict[str, Any] | None = None,
@@ -38,6 +42,10 @@ class OpenAIJsonObjectClient:
         self._model = model
         self._small_llm_model = small_llm_model
         self._temperature = temperature
+        self._top_p = top_p
+        self._frequency_penalty = frequency_penalty
+        self._presence_penalty = presence_penalty
+        self._seed = seed
         self._max_retries = max_retries
         self._model_provider = model_provider
         self._small_llm_model_provider = small_llm_model_provider
@@ -68,9 +76,10 @@ class OpenAIJsonObjectClient:
         response = await self._client.chat.completions.create(
             model=self._small_llm_model,
             messages=openai_messages,
-            temperature=self._temperature,
-            max_tokens=max_tokens,
-            **self._openrouter_extra_body(self._small_llm_model_provider),
+            **self._completion_request_kwargs(
+                self._small_llm_model_provider,
+                max_tokens=max_tokens,
+            ),
         )
         content = (response.choices[0].message.content or "").strip()
         logger.debug("LLM response model=%s content=%s", self._small_llm_model, content)
@@ -86,25 +95,33 @@ class OpenAIJsonObjectClient:
         schema_suffix = self._schema_instruction_suffix(response_model)
         openai_messages = self._build_openai_messages(messages, schema_suffix)
         last_error: Exception | None = None
+        invalid_content = ""
 
-        logger.debug(
-            "LLM request model=%s messages=%s",
-            self._model,
-            json.dumps(openai_messages, ensure_ascii=False),
-        )
         for attempt in range(self._max_retries):
+            logger.debug(
+                "LLM request model=%s attempt=%s/%s messages=%s",
+                self._model,
+                attempt + 1,
+                self._max_retries,
+                json.dumps(openai_messages, ensure_ascii=False),
+            )
             try:
                 response = await self._client.chat.completions.create(
                     model=self._model,
                     messages=openai_messages,
-                    temperature=self._temperature,
-                    max_tokens=max_tokens,
                     response_format={"type": "json_object"},
-                    **self._openrouter_extra_body(self._model_provider),
+                    **self._completion_request_kwargs(
+                        self._model_provider,
+                        max_tokens=max_tokens,
+                    ),
                 )
-                content = response.choices[0].message.content or ""
-                logger.debug("LLM response model=%s content=%s", self._model, content)
-                parsed = json.loads(content)
+                invalid_content = response.choices[0].message.content or ""
+                logger.debug(
+                    "LLM response model=%s content=%s",
+                    self._model,
+                    invalid_content,
+                )
+                parsed = json.loads(invalid_content)
                 return response_model.model_validate(parsed)
             except (ValidationError, json.JSONDecodeError) as exc:
                 last_error = exc
@@ -112,6 +129,13 @@ class OpenAIJsonObjectClient:
                     "LLM response failed schema validation (attempt %s/%s)",
                     attempt + 1,
                     self._max_retries,
+                )
+                if attempt + 1 >= self._max_retries:
+                    continue
+                openai_messages = self._append_schema_retry_messages(
+                    openai_messages,
+                    invalid_content=invalid_content,
+                    error=exc,
                 )
             except Exception:
                 raise
@@ -124,12 +148,76 @@ class OpenAIJsonObjectClient:
             return {}
         return {"extra_body": {"provider": provider}}
 
+    def _completion_request_kwargs(
+            self,
+            provider: dict[str, Any] | None,
+            *,
+            max_tokens: int | None = None,
+    ) -> dict[str, Any]:
+        kwargs: dict[str, Any] = {
+            "temperature": self._temperature,
+        }
+        if max_tokens is not None:
+            kwargs["max_tokens"] = max_tokens
+        if self._top_p is not None:
+            kwargs["top_p"] = self._top_p
+        if self._frequency_penalty is not None:
+            kwargs["frequency_penalty"] = self._frequency_penalty
+        if self._presence_penalty is not None:
+            kwargs["presence_penalty"] = self._presence_penalty
+        if self._seed is not None:
+            kwargs["seed"] = self._seed
+        kwargs.update(self._openrouter_extra_body(provider))
+        return kwargs
+
     def _schema_instruction_suffix(self, response_model: type[BaseModel]) -> str:
         schema = response_model.model_json_schema()
         return (
             "\n\nRespond with a valid JSON object that strictly follows "
             f"this schema:\n{json.dumps(schema, indent=2)}"
         )
+
+    def _validation_error_text(self, error: Exception) -> str:
+        if isinstance(error, ValidationError):
+            lines: list[str] = []
+            for item in error.errors():
+                location = ".".join(str(part) for part in item.get("loc", ()))
+                message = item.get("msg", "")
+                if location:
+                    lines.append(f"- {location}: {message}")
+                else:
+                    lines.append(f"- {message}")
+            return "\n".join(lines) if lines else str(error)
+        return str(error)
+
+    def _append_schema_retry_messages(
+            self,
+            openai_messages: list[dict[str, str]],
+            *,
+            invalid_content: str,
+            error: Exception,
+    ) -> list[dict[str, str]]:
+        messages = list(openai_messages)
+        if invalid_content.strip():
+            messages.append({"role": "assistant", "content": invalid_content})
+
+        error_kind = (
+            "valid JSON matching the required schema"
+            if isinstance(error, ValidationError)
+            else "valid JSON"
+        )
+        messages.append(
+            {
+                "role": "user",
+                "content": (
+                    f"Your previous response was not {error_kind}.\n\n"
+                    f"Validation errors:\n{self._validation_error_text(error)}\n\n"
+                    "Regenerate a corrected JSON object that strictly follows the schema. "
+                    "Return ONLY the JSON object."
+                ),
+            },
+        )
+        return messages
 
     def _build_openai_messages(
             self,
