@@ -3,6 +3,7 @@ from agentmem.models.extraction import FactExtractChange
 from agentmem.models.search import (
     EntitySummary,
     FactHit,
+    SearchResults,
     SourceCitation,
 )
 from agentmem.pipeline.classify_facts import (
@@ -61,14 +62,22 @@ async def test_vector_fact_candidates_accepts_inverted_endpoints():
     session = AsyncMock()
     with pytest.MonkeyPatch.context() as monkeypatch:
         monkeypatch.setattr(
-            "agentmem.pipeline.classify_facts.search_facts_hybrid",
-            AsyncMock(return_value=[hit]),
+            "agentmem.pipeline.classify_facts.run_search",
+            AsyncMock(
+                return_value=SearchResults(
+                    chunks=[],
+                    facts=[hit],
+                    entities=[],
+                    total_candidates=1,
+                    latency_ms=0.0,
+                ),
+            ),
         )
         candidates = await _vector_fact_candidates(
-            session,
+            AsyncMock(),
+            AsyncMock(),
             "tenant-test",
             hit.fact,
-            [0.1, 0.2],
             source_uuid=source_uuid,
             target_uuid=target_uuid,
         )
@@ -102,6 +111,7 @@ async def test_retrieve_candidates_exact_match_inverted_endpoints():
         )
         candidates = await retrieve_candidates_for_changes(
             session,
+            AsyncMock(),
             embedder,
             "tenant-test",
             [
@@ -117,3 +127,58 @@ async def test_retrieve_candidates_exact_match_inverted_endpoints():
     assert len(candidates[0]) == 1
     assert candidates[0][0].uuid == existing.uuid
     embedder.embed.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_retrieve_candidates_vector_path_uses_fact_text_from_embed_queue():
+    source_uuid = "aaaaaaaa-0000-4000-8000-000000000001"
+    target_uuid = "bbbbbbbb-0000-4000-8000-000000000002"
+    fact_text = "Alice is employed at Acme Corporation."
+    hit = _fact_hit(
+        fact_uuid="00000001-0000-4000-8000-000000000001",
+        fact="Alice works at Acme Corporation.",
+        predicate="WORKS_AT",
+        source_uuid=source_uuid,
+        source_name="Alice",
+        target_uuid=target_uuid,
+        target_name="Acme Corp",
+    )
+    session = AsyncMock()
+    embedder = AsyncMock()
+    run_search = AsyncMock(
+        return_value=SearchResults(
+            chunks=[],
+            facts=[hit],
+            entities=[],
+            total_candidates=1,
+            latency_ms=0.0,
+        ),
+    )
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(
+            "agentmem.pipeline.classify_facts.graph_facts.find_fact_by_hash_in_group",
+            AsyncMock(return_value=None),
+        )
+        monkeypatch.setattr(
+            "agentmem.pipeline.classify_facts.run_search",
+            run_search,
+        )
+        candidates = await retrieve_candidates_for_changes(
+            session,
+            AsyncMock(),
+            embedder,
+            "tenant-test",
+            [
+                FactExtractChange(
+                    fact=fact_text,
+                    source_uuid=source_uuid,
+                    target_uuid=target_uuid,
+                ),
+            ],
+        )
+
+    run_search.assert_awaited_once()
+    assert run_search.await_args.args[2] == fact_text
+    assert len(candidates[0]) == 1
+    assert candidates[0][0].uuid == hit.fact_uuid

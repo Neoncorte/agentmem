@@ -1,4 +1,3 @@
-from agentmem.config import MIN_VECTOR_SCORE
 from agentmem.graph.utils import (
     node_to_dict,
     relationship_to_dict,
@@ -11,18 +10,20 @@ from agentmem.models.search import (
     SourceCitation,
 )
 from agentmem.search.citation import format_source_citation
+from agentmem.search.fuzzy import gate_and_sort_fts_by_fuzzy
 from agentmem.search.lucene import escape_lucene_query
-from agentmem.search.merge import (
-    filter_vector_channel,
-    merge_hybrid_hits,
+from agentmem.search.merge import merge_hybrid_hits
+from dataclasses import (
+    dataclass,
+    replace,
 )
-from dataclasses import dataclass
 from neo4j import AsyncSession
 
 
 @dataclass(frozen=True)
 class _FactChannelHit:
     fact_uuid: str
+    fact: str
     score: float
 
 
@@ -64,6 +65,7 @@ async def _fact_fts_hits(
         query: str,
         limit: int,
         allowed_chunk_uuids: frozenset[str] | None,
+        min_fuzzy_score: float,
 ) -> list[_FactChannelHit]:
     params: dict[str, object] = {
         "search_query": escape_lucene_query(query),
@@ -79,17 +81,28 @@ async def _fact_fts_hits(
         YIELD relationship AS rel, score
         WHERE rel.tenant_id = $tenant_id
         {_fact_allowed_clause(allowed_chunk_uuids)}
-        RETURN rel.uuid AS fact_uuid, score
+        RETURN rel.uuid AS fact_uuid, rel.fact AS fact, score
         ORDER BY score DESC
         LIMIT $limit
         """,
         params,
     )
     records = await result.data()
-    return [
-        _FactChannelHit(fact_uuid=record["fact_uuid"], score=float(record["score"]))
+    hits = [
+        _FactChannelHit(
+            fact_uuid=record["fact_uuid"],
+            fact=record["fact"],
+            score=float(record["score"]),
+        )
         for record in records
     ]
+    return gate_and_sort_fts_by_fuzzy(
+        hits,
+        query=query,
+        text_fn=lambda hit: hit.fact,
+        min_fuzzy_score=min_fuzzy_score,
+        score_fn=lambda hit, fs: replace(hit, score=fs),
+    )
 
 
 async def _fact_vector_hits(
@@ -114,14 +127,18 @@ async def _fact_vector_hits(
         YIELD relationship AS rel, score
         WHERE rel.tenant_id = $tenant_id
         {_fact_allowed_clause(allowed_chunk_uuids)}
-        RETURN rel.uuid AS fact_uuid, score
+        RETURN rel.uuid AS fact_uuid, rel.fact AS fact, score
         ORDER BY score DESC
         """,
         params,
     )
     records = await result.data()
     return [
-        _FactChannelHit(fact_uuid=record["fact_uuid"], score=float(record["score"]))
+        _FactChannelHit(
+            fact_uuid=record["fact_uuid"],
+            fact=record["fact"],
+            score=float(record["score"]),
+        )
         for record in records
     ]
 
@@ -229,6 +246,7 @@ async def search_facts_hybrid(
         query_embedding: list[float],
         limit: int,
         allowed_chunk_uuids: frozenset[str] | None = None,
+        min_fuzzy_score: float,
 ) -> list[FactHit]:
     fetch_limit = limit
     fts_hits = await _fact_fts_hits(
@@ -237,6 +255,7 @@ async def search_facts_hybrid(
         query=query,
         limit=fetch_limit,
         allowed_chunk_uuids=allowed_chunk_uuids,
+        min_fuzzy_score=min_fuzzy_score,
     )
     vector_hits = await _fact_vector_hits(
         session,
@@ -255,50 +274,14 @@ async def search_facts_hybrid(
     vector_scores = {hit.fact_uuid: hit.score for hit in filtered_vector_hits}
 
     hits: list[FactHit] = []
-    for fact_uuid, score, matched_via in (
-            (item[0].fact_uuid, item[1], item[2]) for item in merged
-    ):
-        hydrated = await _hydrate_fact_hit(
-            session,
-            tenant_id=tenant_id,
-            fact_uuid=fact_uuid,
-            score=score,
-            matched_via=matched_via,
-            vector_score=vector_scores.get(fact_uuid),
-        )
-        if hydrated is not None:
-            hits.append(hydrated)
-    return hits
-
-
-async def search_facts(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        query_embedding: list[float],
-        limit: int,
-) -> list[FactHit]:
-    vector_hits = await _fact_vector_hits(
-        session,
-        tenant_id=tenant_id,
-        query_embedding=query_embedding,
-        limit=limit,
-        allowed_chunk_uuids=None,
-    )
-    vector_hits = filter_vector_channel(
-        vector_hits,
-        score_fn=lambda hit: hit.score,
-        min_score=MIN_VECTOR_SCORE,
-    )
-    hits: list[FactHit] = []
-    for channel_hit in vector_hits:
+    for channel_hit, score, matched_via in merged:
         hydrated = await _hydrate_fact_hit(
             session,
             tenant_id=tenant_id,
             fact_uuid=channel_hit.fact_uuid,
-            score=channel_hit.score,
-            matched_via=["vector"],
-            vector_score=channel_hit.score,
+            score=score,
+            matched_via=matched_via,
+            vector_score=vector_scores.get(channel_hit.fact_uuid),
         )
         if hydrated is not None:
             hits.append(hydrated)

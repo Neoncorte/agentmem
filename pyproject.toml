@@ -11,6 +11,7 @@ dependencies = [
     "neo4j>=6.2.0",
     "openai>=2.43.0",
     "pydantic>=2.13.4",
+    "rapidfuzz>=3.14.5",
 ]
 
 [project.scripts]

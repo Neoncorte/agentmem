@@ -1,7 +1,5 @@
 import json
-
 import pytest
-
 from agentmem.models.enums import ContentType
 from agentmem.models.extraction import (
     CarryOverEntity,
@@ -19,6 +17,7 @@ from tests.helpers import (
     extract_entities_replay,
     load_document,
 )
+from unittest.mock import AsyncMock
 
 _EUROPEAN_EXPANSION_CHUNK = (
     "## European Expansion\n\n"
@@ -36,8 +35,8 @@ def empty_graph(monkeypatch):
         del session, tenant_id, normalized
         return None
 
-    async def _no_vector_candidates(session, tenant_id, name, query_embedding, *, k=3):
-        del session, tenant_id, name, query_embedding, k
+    async def _no_vector_candidates(graph, embedder_client, tenant_id, name, *, k=3):
+        del graph, embedder_client, tenant_id, name, k
         return []
 
     async def _no_entity_types(session, tenant_id):
@@ -76,6 +75,7 @@ async def test_classify_empty_insert_changes_is_noop():
     ]
     result = await classify_entities_from_chunk(
         session=None,
+        graph=AsyncMock(),
         llm_client=None,
         embedder_client=None,
         tenant_id="tenant-test",

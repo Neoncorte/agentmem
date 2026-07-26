@@ -1,16 +1,21 @@
-from agentmem.config import MIN_VECTOR_SCORE
 from agentmem.graph.utils import node_to_dict
 from agentmem.models.search import (
     EntityHit,
     EntitySummary,
 )
+from agentmem.search.fuzzy import (
+    entity_text_for_fuzzy,
+    gate_and_sort_fts_by_fuzzy,
+)
 from agentmem.search.lucene import escape_lucene_query
 from agentmem.search.merge import (
     cap_list,
-    filter_vector_channel,
     merge_hybrid_hits,
 )
-from dataclasses import dataclass
+from dataclasses import (
+    dataclass,
+    replace,
+)
 from neo4j import AsyncSession
 
 
@@ -18,6 +23,7 @@ from neo4j import AsyncSession
 class _EntityChannelHit:
     uuid: str
     canonical_name: str
+    aliases: tuple[str, ...]
     qualifier: str
     summary: str
     entity_type: str | None
@@ -42,6 +48,20 @@ def _entity_allowed_clause(allowed_chunk_uuids: frozenset[str] | None) -> str:
     """
 
 
+def _channel_hit_from_node(data: dict[str, object], lucene_score: float) -> _EntityChannelHit:
+    aliases_raw = data.get("aliases")
+    aliases = tuple(aliases_raw) if isinstance(aliases_raw, list) else ()
+    return _EntityChannelHit(
+        uuid=str(data["uuid"]),
+        canonical_name=str(data["canonical_name"]),
+        aliases=aliases,
+        qualifier=str(data.get("qualifier") or ""),
+        summary=str(data.get("summary") or ""),
+        entity_type=data.get("entity_type") if isinstance(data.get("entity_type"), str) else None,
+        score=lucene_score,
+    )
+
+
 async def _entity_fts_hits(
         session: AsyncSession,
         *,
@@ -49,6 +69,7 @@ async def _entity_fts_hits(
         query: str,
         limit: int,
         allowed_chunk_uuids: frozenset[str] | None,
+        min_fuzzy_score: float,
 ) -> list[_EntityChannelHit]:
     params: dict[str, object] = {
         "search_query": escape_lucene_query(query),
@@ -71,20 +92,22 @@ async def _entity_fts_hits(
         params,
     )
     records = await result.data()
-    hits: list[_EntityChannelHit] = []
-    for record in records:
-        data = node_to_dict(record["e"])
-        hits.append(
-            _EntityChannelHit(
-                uuid=data["uuid"],
-                canonical_name=data["canonical_name"],
-                qualifier=data.get("qualifier") or "",
-                summary=data.get("summary") or "",
-                entity_type=data.get("entity_type"),
-                score=float(record["score"]),
-            ),
-        )
-    return hits
+    hits = [
+        _channel_hit_from_node(node_to_dict(record["e"]), float(record["score"]))
+        for record in records
+    ]
+    return gate_and_sort_fts_by_fuzzy(
+        hits,
+        query=query,
+        text_fn=lambda hit: entity_text_for_fuzzy(
+            canonical_name=hit.canonical_name,
+            aliases=list(hit.aliases),
+            qualifier=hit.qualifier,
+            summary=hit.summary,
+        ),
+        min_fuzzy_score=min_fuzzy_score,
+        score_fn=lambda hit, fs: replace(hit, score=fs),
+    )
 
 
 async def _entity_vector_hits(
@@ -115,20 +138,10 @@ async def _entity_vector_hits(
         params,
     )
     records = await result.data()
-    hits: list[_EntityChannelHit] = []
-    for record in records:
-        data = node_to_dict(record["e"])
-        hits.append(
-            _EntityChannelHit(
-                uuid=data["uuid"],
-                canonical_name=data["canonical_name"],
-                qualifier=data.get("qualifier") or "",
-                summary=data.get("summary") or "",
-                entity_type=data.get("entity_type"),
-                score=float(record["score"]),
-            ),
-        )
-    return hits
+    return [
+        _channel_hit_from_node(node_to_dict(record["e"]), float(record["score"]))
+        for record in records
+    ]
 
 
 def _entity_hit_from_channel(
@@ -160,6 +173,7 @@ async def search_entities_hybrid(
         query_embedding: list[float],
         limit: int,
         allowed_chunk_uuids: frozenset[str] | None = None,
+        min_fuzzy_score: float,
 ) -> list[EntityHit]:
     fts_hits = await _entity_fts_hits(
         session,
@@ -167,6 +181,7 @@ async def search_entities_hybrid(
         query=query,
         limit=limit,
         allowed_chunk_uuids=allowed_chunk_uuids,
+        min_fuzzy_score=min_fuzzy_score,
     )
     vector_hits = await _entity_vector_hits(
         session,
@@ -196,28 +211,3 @@ async def search_entities_hybrid(
         ],
         limit,
     )
-
-
-async def search_entities(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        query_embedding: list[float],
-        limit: int,
-) -> list[EntityHit]:
-    """Vector-only entity search (legacy); prefer search_entities_hybrid."""
-    vector_hits = await _entity_vector_hits(
-        session,
-        tenant_id=tenant_id,
-        query_embedding=query_embedding,
-        limit=limit,
-    )
-    vector_hits = filter_vector_channel(
-        vector_hits,
-        score_fn=lambda hit: hit.score,
-        min_score=MIN_VECTOR_SCORE,
-    )
-    return [
-        _entity_hit_from_channel(hit, hit.score, ["vector"], vector_score=hit.score)
-        for hit in vector_hits
-    ]

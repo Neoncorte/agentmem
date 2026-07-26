@@ -240,6 +240,7 @@ class KnowledgeBase:
             expand_adjacent_chunks: bool = False,
             snippet_max_chars: int = DEFAULT_SNIPPET_MAX_CHARS,
             graph_hop_seed_k: int = DEFAULT_GRAPH_HOP_SEED_K,
+            min_fuzzy_score: float | None = None,
     ) -> SearchResults:
         return await run_search(
             self._graph,
@@ -253,4 +254,5 @@ class KnowledgeBase:
             expand_adjacent_chunks=expand_adjacent_chunks,
             snippet_max_chars=snippet_max_chars,
             graph_hop_seed_k=graph_hop_seed_k,
+            min_fuzzy_score=min_fuzzy_score,
         )

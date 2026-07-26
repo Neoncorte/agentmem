@@ -2,6 +2,7 @@ from agentmem.clients.protocols import (
     EmbedderClient,
     LLMClient,
 )
+from agentmem.graph.driver import GraphSessionFactory
 from agentmem.models.domain_vocabulary import DomainVocabulary
 from agentmem.models.extraction import (
     CarryOverEntity,
@@ -24,6 +25,7 @@ from neo4j import AsyncSession
 async def extract_entities_from_chunk(
         *,
         session: AsyncSession,
+        graph: GraphSessionFactory,
         llm_client: LLMClient,
         embedder_client: EmbedderClient,
         tenant_id: str,
@@ -33,7 +35,7 @@ async def extract_entities_from_chunk(
         section_path: str | None = None,
 ) -> EntityExtractResult:
     search_hits = await search_entity_extract_hint(
-        session,
+        graph,
         tenant_id=tenant_id,
         chunk_text=chunk_text,
         embedder_client=embedder_client,

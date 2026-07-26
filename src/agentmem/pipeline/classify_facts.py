@@ -4,6 +4,7 @@ from agentmem.clients.protocols import (
 )
 from agentmem.config import FACT_CANDIDATE_K
 from agentmem.graph import facts as graph_facts
+from agentmem.graph.driver import GraphSessionFactory
 from agentmem.models.domain_vocabulary import DomainVocabulary
 from agentmem.models.extraction import (
     CarryOverEntity,
@@ -34,7 +35,7 @@ from agentmem.pipeline.validate_fact_classify import (
     remap_classify_llm_ids,
     validate_fact_classify_batch,
 )
-from agentmem.search.facts import search_facts_hybrid
+from agentmem.search.service import search as run_search
 from neo4j import AsyncSession
 
 
@@ -67,22 +68,26 @@ def _fact_hit_to_classify_candidate(hit: FactHit) -> FactClassifyCandidate:
 
 
 async def _vector_fact_candidates(
-        session: AsyncSession,
+        graph: GraphSessionFactory,
+        embedder_client: EmbedderClient,
         tenant_id: str,
         fact_text: str,
-        query_embedding: list[float],
         *,
         source_uuid: str,
         target_uuid: str,
         k: int = FACT_CANDIDATE_K,
 ) -> list[FactClassifyCandidate]:
-    hits = await search_facts_hybrid(
-        session,
+    results = await run_search(
+        graph,
+        embedder_client,
+        fact_text,
         tenant_id=tenant_id,
-        query=fact_text,
-        query_embedding=query_embedding,
+        search_scope=["facts"],
         limit=classify_candidate_fetch_limit(k),
+        graph_hop_seed_k=0,
+        materialize_chunk_hits=False,
     )
+    hits = results.facts
     filtered = [
         hit
         for hit in hits
@@ -104,6 +109,7 @@ async def _vector_fact_candidates(
 
 async def retrieve_candidates_for_changes(
         session: AsyncSession,
+        graph: GraphSessionFactory,
         embedder_client: EmbedderClient,
         tenant_id: str,
         changes: list[FactExtractChange],
@@ -143,19 +149,17 @@ async def retrieve_candidates_for_changes(
         else:
             embed_queue.append((index, change.fact.strip()))
 
-    if embed_queue:
-        embeddings = await embedder_client.embed([fact for _, fact in embed_queue])
-        for (index, _), query_embedding in zip(embed_queue, embeddings, strict=True):
-            change = changes[index]
-            candidates_by_change[index] = await _vector_fact_candidates(
-                session,
-                tenant_id,
-                change.fact.strip(),
-                query_embedding,
-                source_uuid=change.source_uuid,
-                target_uuid=change.target_uuid,
-                k=k,
-            )
+    for index, fact_text in embed_queue:
+        change = changes[index]
+        candidates_by_change[index] = await _vector_fact_candidates(
+            graph,
+            embedder_client,
+            tenant_id,
+            fact_text,
+            source_uuid=change.source_uuid,
+            target_uuid=change.target_uuid,
+            k=k,
+        )
 
     return [candidates or [] for candidates in candidates_by_change]
 
@@ -233,6 +237,7 @@ def _align_classify_response(
 async def classify_facts_from_chunk(
         *,
         session: AsyncSession,
+        graph: GraphSessionFactory,
         llm_client: LLMClient,
         embedder_client: EmbedderClient,
         tenant_id: str,
@@ -249,6 +254,7 @@ async def classify_facts_from_chunk(
 
     candidates_by_change = await retrieve_candidates_for_changes(
         session,
+        graph,
         embedder_client,
         tenant_id,
         changes,

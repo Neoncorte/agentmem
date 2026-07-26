@@ -3,6 +3,7 @@ from agentmem.clients.protocols import EmbedderClient
 from agentmem.config import (
     DEFAULT_GRAPH_HOP_SEED_K,
     GRAPH_HOP_MAX_EDGES,
+    MIN_FUZZY_SCORE,
     MIN_RRF_SCORE,
     RELATIVE_CUTOFF,
 )
@@ -59,11 +60,18 @@ async def search(
         expand_adjacent_chunks: bool = False,
         snippet_max_chars: int = 400,
         graph_hop_seed_k: int = DEFAULT_GRAPH_HOP_SEED_K,
+        min_fuzzy_score: float | None = None,
+        materialize_chunk_hits: bool = True,
 ) -> SearchResults:
     del center_entity_uuid, expand_adjacent_chunks
 
     tenant_id = require_tenant_id(tenant_id)
-    validate_search_params(limit=limit, graph_hop_seed_k=graph_hop_seed_k)
+    effective_min_fuzzy = MIN_FUZZY_SCORE if min_fuzzy_score is None else min_fuzzy_score
+    validate_search_params(
+        limit=limit,
+        graph_hop_seed_k=graph_hop_seed_k,
+        min_fuzzy_score=min_fuzzy_score,
+    )
     scopes = resolve_search_scope(search_scope)
     chunks_only = scopes == ["chunks"]
     started = time.perf_counter()
@@ -95,8 +103,6 @@ async def search(
         entity_pool = []
         hybrid_fact_pool = []
         fact_pool = []
-        weighted_edges = []
-        graph_only_fact_uuids: set[str] = set()
 
         if "chunks" in scopes:
             chunk_hits = await search_chunks(
@@ -105,6 +111,7 @@ async def search(
                 query=query,
                 limit=limit,
                 snippet_max_chars=snippet_max_chars,
+                min_fuzzy_score=effective_min_fuzzy,
                 allowed_chunk_uuids=allowed_chunk_uuids,
             )
 
@@ -116,6 +123,7 @@ async def search(
                 query_embedding=query_embedding,
                 limit=limit,
                 allowed_chunk_uuids=allowed_chunk_uuids,
+                min_fuzzy_score=effective_min_fuzzy,
             )
 
         if "facts" in scopes and query_embedding is not None:
@@ -126,10 +134,19 @@ async def search(
                 query_embedding=query_embedding,
                 limit=limit,
                 allowed_chunk_uuids=allowed_chunk_uuids,
+                min_fuzzy_score=effective_min_fuzzy,
             )
             fact_pool = hybrid_fact_pool
 
-        if "entities" in scopes and graph_hop_seed_k > 0 and entity_pool:
+        weighted_edges = []
+        graph_only_fact_uuids: set[str] = set()
+
+        if (
+                materialize_chunk_hits
+                and "entities" in scopes
+                and graph_hop_seed_k > 0
+                and entity_pool
+        ):
             seeds = select_graph_seeds(
                 entity_pool,
                 graph_hop_seed_k=graph_hop_seed_k,
@@ -186,6 +203,43 @@ async def search(
                 + (len(entity_pool) if "entities" in scopes else 0)
                 + (len(fact_pool) if "facts" in scopes else 0)
         )
+
+        if not materialize_chunk_hits:
+            entities_out = (
+                cap_list(
+                    apply_list_cutoff(
+                        entity_pool,
+                        score_fn=lambda hit: hit.score,
+                        min_rrf_score=MIN_RRF_SCORE,
+                        relative_cutoff=RELATIVE_CUTOFF,
+                        apply_absolute_floor=True,
+                    ),
+                    limit,
+                )
+                if "entities" in scopes
+                else []
+            )
+            facts_out = (
+                cap_list(
+                    apply_list_cutoff(
+                        fact_pool,
+                        score_fn=lambda hit: hit.score,
+                        min_rrf_score=MIN_RRF_SCORE,
+                        relative_cutoff=RELATIVE_CUTOFF,
+                        apply_absolute_floor=True,
+                    ),
+                    limit,
+                )
+                if "facts" in scopes
+                else []
+            )
+            return SearchResults(
+                chunks=[],
+                facts=facts_out,
+                entities=entities_out,
+                total_candidates=total_candidates,
+                latency_ms=(time.perf_counter() - started) * 1000,
+            )
 
         entity_materialized = []
         hybrid_fact_materialized = []
@@ -276,20 +330,33 @@ async def search(
             else []
         )
 
-        chunks_out = (
-            cap_list(
+        if chunks_only:
+            chunks_out = cap_list(
                 apply_list_cutoff(
-                    chunks_ranked,
+                    chunk_hits,
                     score_fn=lambda hit: hit.score,
-                    min_rrf_score=MIN_RRF_SCORE,
+                    # min_rrf_score slot reused as absolute min_fuzzy_score floor
+                    min_rrf_score=effective_min_fuzzy,
                     relative_cutoff=RELATIVE_CUTOFF,
-                    apply_absolute_floor=not chunks_only,
+                    apply_absolute_floor=True,
                 ),
                 limit,
             )
-            if chunks_ranked
-            else []
-        )
+        else:
+            chunks_out = (
+                cap_list(
+                    apply_list_cutoff(
+                        chunks_ranked,
+                        score_fn=lambda hit: hit.score,
+                        min_rrf_score=MIN_RRF_SCORE,
+                        relative_cutoff=RELATIVE_CUTOFF,
+                        apply_absolute_floor=True,
+                    ),
+                    limit,
+                )
+                if chunks_ranked
+                else []
+            )
 
         if "facts" in scopes and facts_out:
             facts_out = await populate_fact_source_chunks(

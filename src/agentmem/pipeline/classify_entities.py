@@ -4,6 +4,7 @@ from agentmem.clients.protocols import (
 )
 from agentmem.config import ENTITY_CANDIDATE_K
 from agentmem.graph import entities as graph_entities
+from agentmem.graph.driver import GraphSessionFactory
 from agentmem.models.domain_vocabulary import DomainVocabulary
 from agentmem.models.entity import Entity
 from agentmem.models.extraction import (
@@ -32,7 +33,7 @@ from agentmem.pipeline.validate_entity_classify import (
     remap_classify_llm_ids,
     validate_entity_classify_batch,
 )
-from agentmem.search.entities import search_entities_hybrid
+from agentmem.search.service import search as run_search
 from neo4j import AsyncSession
 
 
@@ -67,21 +68,24 @@ def _entity_hit_to_classify_candidate(hit: EntityHit) -> EntityClassifyCandidate
 
 
 async def _vector_entity_candidates(
-        session: AsyncSession,
+        graph: GraphSessionFactory,
+        embedder_client: EmbedderClient,
         tenant_id: str,
         name: str,
-        query_embedding: list[float],
         *,
         k: int = ENTITY_CANDIDATE_K,
 ) -> list[EntityClassifyCandidate]:
-    hits = await search_entities_hybrid(
-        session,
+    results = await run_search(
+        graph,
+        embedder_client,
+        name,
         tenant_id=tenant_id,
-        query=name,
-        query_embedding=query_embedding,
+        search_scope=["entities"],
         limit=classify_candidate_fetch_limit(k),
-        allowed_chunk_uuids=None,
+        graph_hop_seed_k=0,
+        materialize_chunk_hits=False,
     )
+    hits = results.entities
     vector_hits = [hit for hit in hits if hit.vector_score is not None]
     selected = select_classify_candidates(
         vector_hits,
@@ -93,9 +97,10 @@ async def _vector_entity_candidates(
 
 async def retrieve_entity_candidates(
         session: AsyncSession,
+        graph: GraphSessionFactory,
+        embedder_client: EmbedderClient,
         tenant_id: str,
         normalized_name: str,
-        query_embedding: list[float],
         *,
         k: int = ENTITY_CANDIDATE_K,
 ) -> list[EntityClassifyCandidate]:
@@ -113,16 +118,17 @@ async def retrieve_entity_candidates(
         ]
 
     return await _vector_entity_candidates(
-        session,
+        graph,
+        embedder_client,
         tenant_id,
         normalized_name,
-        query_embedding,
         k=k,
     )
 
 
 async def retrieve_candidates_for_changes(
         session: AsyncSession,
+        graph: GraphSessionFactory,
         embedder_client: EmbedderClient,
         tenant_id: str,
         changes: list[EntityExtractChange],
@@ -153,16 +159,14 @@ async def retrieve_candidates_for_changes(
         else:
             embed_queue.append((index, name))
 
-    if embed_queue:
-        embeddings = await embedder_client.embed([name for _, name in embed_queue])
-        for (index, name), query_embedding in zip(embed_queue, embeddings, strict=True):
-            candidates_by_change[index] = await _vector_entity_candidates(
-                session,
-                tenant_id,
-                name,
-                query_embedding,
-                k=k,
-            )
+    for index, name in embed_queue:
+        candidates_by_change[index] = await _vector_entity_candidates(
+            graph,
+            embedder_client,
+            tenant_id,
+            name,
+            k=k,
+        )
 
     return [candidates or [] for candidates in candidates_by_change]
 
@@ -218,6 +222,7 @@ def _align_classify_response(
 async def classify_entities_from_chunk(
         *,
         session: AsyncSession,
+        graph: GraphSessionFactory,
         llm_client: LLMClient,
         embedder_client: EmbedderClient,
         tenant_id: str,
@@ -240,6 +245,7 @@ async def classify_entities_from_chunk(
 
     candidates_by_change = await retrieve_candidates_for_changes(
         session,
+        graph,
         embedder_client,
         tenant_id,
         insert_changes,

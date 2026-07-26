@@ -6,13 +6,34 @@ from agentmem.models.search import (
     EntityHit,
     FactHit,
 )
-from agentmem.search.chunks import (
-    _build_snippet,
-    fts_scores_for_chunks,
-)
 from agentmem.search.citation import format_source_citation
-from agentmem.search.merge import pick_best_provenance_chunk
+from agentmem.search.fuzzy import (
+    best_chunk_uuid_by_fuzzy,
+    build_alignment_snippet,
+    fuzzy_token_set_score,
+)
 from neo4j import AsyncSession
+
+
+async def load_chunk_contents(
+        session: AsyncSession,
+        *,
+        tenant_id: str,
+        chunk_uuids: list[str],
+) -> dict[str, str]:
+    if not chunk_uuids:
+        return {}
+    result = await session.run(
+        """
+        UNWIND $chunk_uuids AS chunk_uuid
+        MATCH (c:Chunk {uuid: chunk_uuid, tenant_id: $tenant_id})
+        RETURN c.uuid AS chunk_uuid, c.content AS content
+        """,
+        chunk_uuids=chunk_uuids,
+        tenant_id=tenant_id,
+    )
+    records = await result.data()
+    return {record["chunk_uuid"]: record["content"] for record in records}
 
 
 async def _entity_provenance_chunk_uuids(
@@ -102,7 +123,7 @@ async def _build_source_chunk_hit(
     chunk = Chunk.model_validate(node_to_dict(record["c"]))
     document = Document.model_validate(node_to_dict(record["d"]))
     content = chunk.content
-    snippet = _build_snippet(content, query, snippet_max_chars)
+    snippet = build_alignment_snippet(content, query, snippet_max_chars)
     return ChunkHit(
         chunk_uuid=chunk.uuid,
         content=content if snippet_max_chars == 0 or snippet is None else content,
@@ -130,13 +151,16 @@ async def materialize_entity_hits(
         )
         if not provenance:
             continue
-        fts_scores = await fts_scores_for_chunks(
+        contents = await load_chunk_contents(
             session,
             tenant_id=tenant_id,
-            query=query,
             chunk_uuids=provenance,
         )
-        best_uuid = pick_best_provenance_chunk(fts_scores, provenance)
+        best_uuid = best_chunk_uuid_by_fuzzy(
+            query,
+            contents,
+            fallback_order=provenance,
+        )
         matched_via = list(dict.fromkeys(hit.matched_via + ["entity_provenance"]))
         chunk_hit = await _build_source_chunk_hit(
             session,
@@ -170,13 +194,16 @@ async def materialize_fact_hits(
         )
         if not source_chunks:
             continue
-        fts_scores = await fts_scores_for_chunks(
+        contents = await load_chunk_contents(
             session,
             tenant_id=tenant_id,
-            query=query,
             chunk_uuids=source_chunks,
         )
-        best_uuid = pick_best_provenance_chunk(fts_scores, source_chunks)
+        best_uuid = best_chunk_uuid_by_fuzzy(
+            query,
+            contents,
+            fallback_order=source_chunks,
+        )
         matched_via = list(dict.fromkeys(hit.matched_via + ["fact_provenance"]))
         chunk_hit = await _build_source_chunk_hit(
             session,
@@ -211,14 +238,17 @@ async def populate_fact_source_chunks(
         if not source_chunks:
             populated.append(hit)
             continue
-        fts_scores = await fts_scores_for_chunks(
+        contents = await load_chunk_contents(
             session,
             tenant_id=tenant_id,
-            query=query,
             chunk_uuids=source_chunks,
         )
-        best_uuid = pick_best_provenance_chunk(fts_scores, source_chunks)
-        chunk_score = fts_scores.get(best_uuid, 0.0)
+        best_uuid = best_chunk_uuid_by_fuzzy(
+            query,
+            contents,
+            fallback_order=source_chunks,
+        )
+        chunk_score = fuzzy_token_set_score(query, contents.get(best_uuid, ""))
         matched_via = list(dict.fromkeys(hit.matched_via + ["fact_provenance"]))
         source_chunk = await _build_source_chunk_hit(
             session,

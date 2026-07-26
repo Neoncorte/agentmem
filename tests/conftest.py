@@ -159,8 +159,8 @@ def no_entity_extract_hint_for_replay(request, monkeypatch):
     if request.node.get_closest_marker("entity_extract_hint") is not None:
         return
 
-    async def _no_hint(session, *, tenant_id, chunk_text, embedder_client):
-        del session, tenant_id, chunk_text, embedder_client
+    async def _no_hint(graph, *, tenant_id, chunk_text, embedder_client):
+        del graph, tenant_id, chunk_text, embedder_client
         return []
 
     monkeypatch.setattr(

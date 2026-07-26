@@ -102,6 +102,7 @@ async def test_fact_classify_candidate_retrieval_exact_match(
     async with neo4j_driver.session() as session:
         candidates = await retrieve_candidates_for_changes(
             session,
+            neo4j_driver,
             replay_embedder,
             tenant_id,
             [change],
@@ -165,6 +166,7 @@ async def test_fact_classify_candidate_retrieval_vector_match(
     async with neo4j_driver.session() as session:
         candidates = await retrieve_candidates_for_changes(
             session,
+            neo4j_driver,
             replay_embedder,
             tenant_id,
             [change],
@@ -224,6 +226,7 @@ async def test_fact_classify_candidate_retrieval_inverted_exact_match(
     async with neo4j_driver.session() as session:
         candidates = await retrieve_candidates_for_changes(
             session,
+            neo4j_driver,
             replay_embedder,
             tenant_id,
             [change],

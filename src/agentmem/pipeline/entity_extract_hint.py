@@ -1,9 +1,9 @@
 from agentmem.clients.protocols import EmbedderClient
 from agentmem.config import ENTITY_EXTRACT_HINT_SEARCH_LIMIT
+from agentmem.graph.driver import GraphSessionFactory
 from agentmem.models.extraction import CarryOverEntity
 from agentmem.models.search import EntityHit
-from agentmem.search.entities import search_entities_hybrid
-from neo4j import AsyncSession
+from agentmem.search.service import search as run_search
 
 
 def build_entity_extract_carry_over_hint(
@@ -36,18 +36,20 @@ def build_entity_extract_carry_over_hint(
 
 
 async def search_entity_extract_hint(
-        session: AsyncSession,
+        graph: GraphSessionFactory,
         *,
         tenant_id: str,
         chunk_text: str,
         embedder_client: EmbedderClient,
 ) -> list[EntityHit]:
-    query_embedding = (await embedder_client.embed([chunk_text]))[0]
-    return await search_entities_hybrid(
-        session,
+    results = await run_search(
+        graph,
+        embedder_client,
+        chunk_text,
         tenant_id=tenant_id,
-        query=chunk_text,
-        query_embedding=query_embedding,
+        search_scope=["entities"],
         limit=ENTITY_EXTRACT_HINT_SEARCH_LIMIT,
-        allowed_chunk_uuids=None,
+        graph_hop_seed_k=0,
+        materialize_chunk_hits=False,
     )
+    return results.entities

@@ -144,6 +144,7 @@ async def run_add_document(
             async with graph.session() as session:
                 extract_result = await extract_entities_from_chunk(
                     session=session,
+                    graph=graph,
                     llm_client=llm_client,
                     embedder_client=embedder_client,
                     tenant_id=tenant_id,
@@ -180,6 +181,7 @@ async def run_add_document(
                 entity_classify_started = time.perf_counter()
                 classify_result = await classify_entities_from_chunk(
                     session=session,
+                    graph=graph,
                     llm_client=llm_client,
                     embedder_client=embedder_client,
                     tenant_id=tenant_id,
@@ -255,6 +257,7 @@ async def run_add_document(
                 async with graph.session() as session:
                     fact_classify_result = await classify_facts_from_chunk(
                         session=session,
+                        graph=graph,
                         llm_client=llm_client,
                         embedder_client=embedder_client,
                         tenant_id=tenant_id,

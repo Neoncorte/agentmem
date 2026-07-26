@@ -1,6 +1,6 @@
 from agentmem.pipeline.chunking import _chunk_algorithmic
 from agentmem.pipeline.normalize import normalize_markdown
-from agentmem.search.chunks import _build_snippet
+from agentmem.search.fuzzy import build_alignment_snippet
 from tests.helpers import load_document
 
 _LEADERSHIP_SECTION = """\
@@ -37,13 +37,13 @@ def _team_doc_chunk_two() -> str:
     return chunks[1]
 
 
-def test_build_snippet_returns_none_when_content_fits():
+def test_build_alignment_snippet_returns_none_when_content_fits():
     short = "Hello world"
-    assert _build_snippet(short, "hello", 400) is None
+    assert build_alignment_snippet(short, "hello", 400) is None
 
 
-def test_build_snippet_ceo_query_anchors_on_nikolay_not_later_neoncorte():
-    snippet = _build_snippet(
+def test_build_alignment_snippet_ceo_query_anchors_on_nikolay_not_later_neoncorte():
+    snippet = build_alignment_snippet(
         _LEADERSHIP_SECTION,
         "Neoncorte team CEO Nikolay Russkikh",
         400,
@@ -54,8 +54,8 @@ def test_build_snippet_ceo_query_anchors_on_nikolay_not_later_neoncorte():
     assert "NVIDIA Inception" not in snippet
 
 
-def test_build_snippet_cto_query_anchors_on_tarasenko_not_mark_pitman():
-    snippet = _build_snippet(
+def test_build_alignment_snippet_cto_query_anchors_on_tarasenko_not_mark_pitman():
+    snippet = build_alignment_snippet(
         _LEADERSHIP_SECTION,
         "Evgeny Tarasenko CTO GitHub",
         400,
@@ -67,8 +67,8 @@ def test_build_snippet_cto_query_anchors_on_tarasenko_not_mark_pitman():
     assert "proteomics" not in snippet
 
 
-def test_build_snippet_cmo_query_anchors_on_vladimir_not_evgeny():
-    snippet = _build_snippet(
+def test_build_alignment_snippet_cmo_query_anchors_on_vladimir_not_evgeny():
+    snippet = build_alignment_snippet(
         _LEADERSHIP_SECTION,
         "Vladimir Shibanov CMO marketing biotech",
         400,
@@ -78,7 +78,7 @@ def test_build_snippet_cmo_query_anchors_on_vladimir_not_evgeny():
     assert "Evgeny Tarasenko" not in snippet
 
 
-def test_build_snippet_e2e_team_doc_chunk_two_queries():
+def test_build_alignment_snippet_e2e_team_doc_chunk_two_queries():
     chunk = _team_doc_chunk_two()
     cases = [
         (
@@ -98,7 +98,7 @@ def test_build_snippet_e2e_team_doc_chunk_two_queries():
         ),
     ]
     for query, expected_person, excluded in cases:
-        snippet = _build_snippet(chunk, query, 400)
+        snippet = build_alignment_snippet(chunk, query, 400)
         assert snippet is not None, query
         assert expected_person in snippet, query
         for fragment in excluded:

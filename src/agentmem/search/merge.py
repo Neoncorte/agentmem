@@ -147,6 +147,7 @@ def cross_scope_rrf_chunks(
         merged_by_uuid: dict[str, ChunkHit],
         k: int = RRF_K,
 ) -> list[ChunkHit]:
+    # chunk_fts is ordered DESC by fuzzy score (not raw Lucene).
     rank_lists: list[list[str]] = []
     if chunk_fts:
         rank_lists.append([hit.chunk_uuid for hit in chunk_fts])
@@ -176,19 +177,3 @@ def cross_scope_rrf_chunks(
     ]
     ranked.sort(key=lambda hit: hit.score, reverse=True)
     return ranked
-
-
-def pick_best_provenance_chunk(
-        fts_scores: dict[str, float],
-        chunk_uuids: list[str],
-) -> str:
-    if not chunk_uuids:
-        raise ValueError("chunk_uuids must not be empty")
-    best_uuid = chunk_uuids[0]
-    best_score = fts_scores.get(best_uuid, float("-inf"))
-    for chunk_uuid in chunk_uuids[1:]:
-        score = fts_scores.get(chunk_uuid, float("-inf"))
-        if score > best_score:
-            best_score = score
-            best_uuid = chunk_uuid
-    return best_uuid

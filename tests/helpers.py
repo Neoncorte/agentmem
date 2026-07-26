@@ -20,6 +20,9 @@ from datetime import (
 )
 from pathlib import Path
 from typing import Any
+from unittest.mock import AsyncMock
+
+_STUB_GRAPH = AsyncMock()
 
 FIXTURES_ROOT = Path(__file__).resolve().parent / "fixtures"
 DOCUMENTS_DIR = FIXTURES_ROOT / "documents"
@@ -110,6 +113,7 @@ async def extract_entities_replay(
 ) -> EntityExtractResult:
     return await extract_entities_from_chunk(
         session=session,
+        graph=_STUB_GRAPH,
         llm_client=replay_llm,
         embedder_client=replay_embedder,
         tenant_id=tenant_id,
@@ -133,6 +137,7 @@ async def classify_entities_replay(
     insert_changes = [change for change in extract_result.changes if change.action == "insert"]
     result = await classify_entities_from_chunk(
         session=session,
+        graph=_STUB_GRAPH,
         llm_client=replay_llm,
         embedder_client=replay_embedder,
         tenant_id=tenant_id,

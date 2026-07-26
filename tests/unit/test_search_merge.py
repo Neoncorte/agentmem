@@ -5,6 +5,7 @@ from agentmem.models.search import (
     DateRange,
     SourceCitation,
 )
+from agentmem.search.fuzzy import best_chunk_uuid_by_fuzzy
 from agentmem.search.merge import (
     apply_list_cutoff,
     cross_scope_rrf_chunks,
@@ -12,7 +13,6 @@ from agentmem.search.merge import (
     fuse_rrf_lists,
     merge_chunk_hits,
     merge_hybrid_hits,
-    pick_best_provenance_chunk,
     rrf_contribution,
 )
 from dataclasses import dataclass
@@ -240,19 +240,27 @@ def test_cross_scope_rrf_chunks_passthrough_single_list():
     assert ranked[0].score == 2.5
 
 
-def test_pick_best_provenance_chunk_prefers_highest_fts_score():
-    scores = {"chunk-a": 0.2, "chunk-b": 0.9, "chunk-c": 0.5}
-    assert pick_best_provenance_chunk(scores, ["chunk-a", "chunk-b", "chunk-c"]) == "chunk-b"
+def test_best_chunk_uuid_by_fuzzy_prefers_highest_score():
+    contents = {"chunk-a": "weak match", "chunk-b": "strong red car match"}
+    assert best_chunk_uuid_by_fuzzy(
+        "red car",
+        contents,
+        fallback_order=["chunk-a", "chunk-b"],
+    ) == "chunk-b"
 
 
-def test_pick_best_provenance_chunk_tie_breaks_to_first_input():
-    scores = {"chunk-a": 0.5, "chunk-b": 0.5}
-    assert pick_best_provenance_chunk(scores, ["chunk-a", "chunk-b"]) == "chunk-a"
+def test_best_chunk_uuid_by_fuzzy_tie_breaks_to_first_input():
+    contents = {"chunk-a": "hello", "chunk-b": "hello"}
+    assert best_chunk_uuid_by_fuzzy(
+        "hello",
+        contents,
+        fallback_order=["chunk-a", "chunk-b"],
+    ) == "chunk-a"
 
 
-def test_pick_best_provenance_chunk_rejects_empty_input():
-    with pytest.raises(ValueError, match="chunk_uuids must not be empty"):
-        pick_best_provenance_chunk({}, [])
+def test_best_chunk_uuid_by_fuzzy_rejects_empty_input():
+    with pytest.raises(ValueError, match="fallback_order must not be empty"):
+        best_chunk_uuid_by_fuzzy("q", {}, fallback_order=[])
 
 
 def test_date_range_requires_at_least_one_bound():

@@ -1,6 +1,5 @@
 import pytest
 import uuid
-
 from agentmem.models.enums import ContentType
 from agentmem.models.extraction import (
     CarryOverEntity,
@@ -17,6 +16,7 @@ from tests.helpers import (
     extract_entities_replay,
     load_document,
 )
+from unittest.mock import AsyncMock
 
 _MULTI_SECTION_CARRY_OVER = MULTI_SECTION_CARRY_OVER_ENTITIES
 
@@ -50,16 +50,16 @@ def empty_graph(monkeypatch):
         return None
 
     async def _no_vector_candidates(
-            session,
+            graph,
+            embedder_client,
             tenant_id,
             fact_text,
-            query_embedding,
             *,
             source_uuid,
             target_uuid,
             k=3,
     ):
-        del session, tenant_id, fact_text, query_embedding, source_uuid, target_uuid, k
+        del graph, embedder_client, tenant_id, fact_text, source_uuid, target_uuid, k
         return []
 
     async def _no_predicates(session, tenant_id):
@@ -70,8 +70,8 @@ def empty_graph(monkeypatch):
         del session, tenant_id, normalized
         return None
 
-    async def _no_entity_vector_candidates(session, tenant_id, name, query_embedding, *, k=3):
-        del session, tenant_id, name, query_embedding, k
+    async def _no_entity_vector_candidates(graph, embedder_client, tenant_id, name, *, k=3):
+        del graph, embedder_client, tenant_id, name, k
         return []
 
     async def _no_entity_types(session, tenant_id):
@@ -143,6 +143,7 @@ async def test_classify_empty_changes_is_noop():
     ]
     result = await classify_facts_from_chunk(
         session=None,
+        graph=AsyncMock(),
         llm_client=None,
         embedder_client=None,
         tenant_id="tenant-test",
@@ -176,6 +177,7 @@ async def test_classify_company_info_json_replay(replay_llm, replay_embedder, em
 
     result = await classify_facts_from_chunk(
         session=None,
+        graph=AsyncMock(),
         llm_client=replay_llm,
         embedder_client=replay_embedder,
         tenant_id="tenant-replay-fact-classify-company-info",
@@ -211,6 +213,7 @@ async def test_classify_neoncorte_about_markdown_replay(replay_llm, replay_embed
 
     result = await classify_facts_from_chunk(
         session=None,
+        graph=AsyncMock(),
         llm_client=replay_llm,
         embedder_client=replay_embedder,
         tenant_id="tenant-replay-fact-classify-neoncorte",
@@ -244,6 +247,7 @@ async def test_classify_carry_through_plus_insert_replay(
 
     result = await classify_facts_from_chunk(
         session=None,
+        graph=AsyncMock(),
         llm_client=replay_llm,
         embedder_client=replay_embedder,
         tenant_id="tenant-replay-fact-classify-multi-chunk-0",
@@ -276,6 +280,7 @@ async def test_classify_empty_step5_changes_returns_carry_over(replay_llm, repla
 
     result = await classify_facts_from_chunk(
         session=None,
+        graph=AsyncMock(),
         llm_client=replay_llm,
         embedder_client=replay_embedder,
         tenant_id="tenant-replay-fact-classify-carry-through",
