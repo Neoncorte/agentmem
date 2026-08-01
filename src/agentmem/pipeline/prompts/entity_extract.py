@@ -39,40 +39,73 @@ Non-entity phrasing
 When in doubt, do NOT extract the entity.
 """
 
-_ENTITY_NEGATIVE_EXAMPLES = """
-NEGATIVE EXAMPLES (illustrative — apply the same logic to the current chunk):
+_FEW_SHOT_EXAMPLES = """
+EXAMPLES:
 
-<EXAMPLE>
-Chunk text: "Services include custom software development, cloud migration, and 24/7 support packages."
-Good extractions: none — no uniquely named discrete things in this snippet.
-Do NOT extract: "custom software development", "cloud migration", "support packages" (generic service
-category labels, not named products or organizations).
-</EXAMPLE>
+Example 1 — generic nouns, pronouns, time, possessor-qualified kinship
+Chunk text: "Nisha bought a wool coat from Zara last week. Her dad loved it and asked where she got it."
+Extract:
+- "Nisha" — named person
+- "wool coat" → "Nisha's wool coat" — specific item, possessor named in chunk
+- "Zara" — explicitly named store/brand
+- "dad" → "Nisha's dad" — kinship term, possessor resolvable via "her" = Nisha in the same chunk
+Do NOT extract:
+- "last week" — time expression, not an entity
+- "Her" / "she" / "it" — pronouns, no discrete referent on their own
 
-<EXAMPLE>
-Chunk text: "Visit example.org for details. Dr. Chen's LinkedIn profile has recent publications."
-Good extractions: "Dr. Chen" (named person).
-Do NOT extract: "example.org", "homepage", "LinkedIn profile" (URL/path or platform-reference artifacts —
-extract the person, not the link or page type).
-</EXAMPLE>
+Example 2 — deictic org carry-over vs. new generic compound entity
+Reference list (previous chunk): id=e12, name="Acme Corp", qualifier="software company mentioned earlier"
+Chunk text: "We shipped the update on Friday. Our platform now supports SSO."
+Extract:
+- id=e12 "Acme Corp" — unchanged; "we"/"our" clearly refers to this entity, nothing about its name/qualifier changed
+- "SSO" — insert; specific, uniquely named technology explicitly mentioned
+Do NOT extract:
+- "the update" — generic event noun, not uniquely identified
+- "Friday" — date
+- a new entity like "Acme platform" — "our platform" is a deictic reference to e12, not a separate org+descriptor entity
 
-<EXAMPLE>
-Chunk text: "Acme Corp expanded its Denver office. Acme Corp now partners with Riverside University."
-Reference list (previous chunk): e1 Acme Corp
-Good output: unchanged e1 (mentioned again with no name/qualifier change); insert Riverside University.
-Do NOT: insert a new {"name": "Acme Corp"} when e1 is in the reference list and Acme Corp appears in
-this chunk — use unchanged e1 instead.
-</EXAMPLE>
+Example 3 — section path is background only; broad institutional nouns
+Section path: "Projects > Q3 Roadmap > Search Infrastructure"
+Chunk text: "The team discussed vector search improvements planned for July."
+Extract:
+- "vector search" — specific technical concept named in the chunk text itself
+Do NOT extract:
+- "Search Infrastructure" — appears only in the section path, not repeated in the chunk text
+- "The team" — broad institutional noun, no team/company explicitly named
+- "July" — time expression
 
-<EXAMPLE>
-Section path (background): About Us > Our Team
-Chunk text: "We combine AI and domain expertise. Our team builds production-grade platforms."
-Reference list (previous chunk): e1 Acme Corp
-Good output: unchanged e1 — deictic "We" / "Our team" refers to Acme Corp given the reference list and
-section context.
-Do NOT: insert {"name": "Acme Corp team"}, {"name": "Our team"}, or any bare "team" entity — emit
-unchanged e1 instead.
-</EXAMPLE>
+Example 4 — relationship endpoints, imperative fragments, quoted text, generic nouns
+Chunk text: "Approve the invoice before sending it to Marcus Webb at Horizon Logistics. The subject line said 'Get it done ASAP.'"
+Extract:
+- "Marcus Webb" — named person, relationship endpoint (recipient)
+- "Horizon Logistics" — named organization, relationship endpoint
+Do NOT extract:
+- "Approve the invoice" — imperative verb phrase / sentence fragment, not a noun phrase
+- "the invoice" — generic bare noun, no qualifier or possessor makes it specific
+- "'Get it done ASAP'" — quoted slogan, not an entity
+- "The subject line" — generic media noun, not uniquely identified
+
+Example 5 — update action on a carry-over entity
+Reference list (previous chunk): id=e5, name="Jordan", qualifier="colleague mentioned in earlier chunk"
+Chunk text: "Jordan Lee, the new VP of Sales, presented the roadmap to the board."
+Extract:
+- id=e5 → update: name="Jordan Lee", qualifier="VP of Sales who presented the roadmap" — same person, chunk refines name/qualifier
+Do NOT extract:
+- "the roadmap" — generic noun, not uniquely identified
+- "the board" — broad institutional noun, not explicitly named
+
+Example 6 — generic capability claims vs. self-contained domain terms
+Chunk text: "The clinic offers personalized treatment plans for patients with type 2 diabetes, and is accredited by the Joint Commission using the Epic electronic health record system."
+Extract:
+- "type 2 diabetes" — a specific, recognized disease class; the phrase means the same exact
+  thing in any document, regardless of which clinic is talking, even though it's not anyone's
+  proper name
+- "Joint Commission" — named accrediting body; same reasoning, fixed meaning independent of context
+- "Epic" — named specific software product; same reasoning
+Do NOT extract:
+- "personalized treatment plans" — a generic claim any clinic could make about itself; the
+  phrase carries no fixed meaning of its own and would fit unchanged into a description of an
+  unrelated business
 """
 
 _ENTITY_RULES = f"""
@@ -95,6 +128,19 @@ Names and qualifiers
   named or related entities.
 - Name and qualifier must identify the entity without the chunk; if a name is ambiguous
   on its own, disambiguate in name or qualifier from chunk meaning, or omit the entity.
+
+Named offerings vs generic capability labels
+- Extract when the chunk names a discrete offering, discipline, industry vertical, research
+  area, program, or specifically identified technology that the text treats as its own
+  subject ("Maritime Law", "Pediatric Cardiology", "Payments API", "SSO", "NVIDIA Inception").
+- Do NOT extract wide abstract capability, process, method, or workflow labels that describe
+  what can be done but lack a distinctive name — phrases interchangeable across vendors in
+  the same field ("custom solutions", "data integration", "rapid development", "precision
+  modelling", "accelerated discovery", "document review"). Keep these in fact qualifiers for
+  a named offering, not as separate entities.
+- When a chunk names both a parent offering/discipline and generic capability bullets under
+  it, extract the parent only; omit sub-bullets unless they are themselves distinctively
+  named sub-offerings or sub-disciplines.
 
 Relationship endpoints
 - Do NOT extract relationships, actions, roles, or temporal information as entities.
@@ -125,7 +171,7 @@ Reference lists and deictic carry-over
 
 {_ENTITY_EXCLUSIONS.strip()}
 
-{_ENTITY_NEGATIVE_EXAMPLES.strip()}
+{_FEW_SHOT_EXAMPLES.strip()}
 """
 
 _OUTPUT_DISCIPLINE = """
