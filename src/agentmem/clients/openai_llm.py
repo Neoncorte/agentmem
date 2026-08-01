@@ -1,5 +1,6 @@
 import json
 import logging
+from agentmem.clients.llm_json_schema import compact_llm_json_schema
 from agentmem.clients.protocols import ChatMessage
 from agentmem.config import LLM_MAX_RETRIES
 from agentmem.models.llm_coerce import normalize_llm_null_sentinels
@@ -173,7 +174,7 @@ class OpenAIJsonObjectClient:
         return kwargs
 
     def _schema_instruction_suffix(self, response_model: type[BaseModel]) -> str:
-        schema = response_model.model_json_schema()
+        schema = compact_llm_json_schema(response_model)
         return (
             "\n\nRespond with a valid JSON object that strictly follows "
             f"this schema:\n{json.dumps(schema, indent=2)}"

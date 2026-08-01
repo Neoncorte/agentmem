@@ -1,13 +1,8 @@
 from agentmem.models.extraction import CarryOverEntity
 from agentmem.pipeline.short_id import (
     build_carry_over_id_mapper,
-    prompt_id_from_uuid,
     sequential_prompt_id,
 )
-
-
-def test_prompt_id_from_uuid():
-    assert prompt_id_from_uuid("a1b2c3d4-e5f6-7890-abcd-ef1234567890") == "a1b2c3d4"
 
 
 def test_sequential_prompt_id():

@@ -36,8 +36,8 @@ def test_fact_classify_prompt_uses_short_entity_ids_not_uuids():
     user = messages[1].content
     changes_block = user.split("Fact changes to classify:\n", maxsplit=1)[1].split("\n\n", maxsplit=1)[0]
     payload = json.loads(changes_block)
-    assert payload[0]["source_id"] == "6ccc7be1"
-    assert payload[0]["target_id"] == "d8eab72b"
+    assert payload[0]["source_id"] == "e1"
+    assert payload[0]["target_id"] == "e2"
     assert "source_uuid" not in payload[0]
     assert "target_uuid" not in payload[0]
     assert _ALICE not in changes_block

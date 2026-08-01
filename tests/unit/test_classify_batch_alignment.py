@@ -13,7 +13,7 @@ def test_align_classify_response_no_warnings_when_counts_match():
             id=None,
             name="A",
             qualifier="s.",
-            entity_type=None,
+            entity_type="Thing",
         ),
     ]
     aligned, warnings = _align_classify_response(items, changes)
@@ -29,14 +29,14 @@ def test_align_classify_response_truncates_surplus():
             id=None,
             name="A",
             qualifier="s.",
-            entity_type=None,
+            entity_type="Thing",
         ),
         EntityClassifyLLMItem(
             action="insert",
             id=None,
             name="B",
             qualifier="s.",
-            entity_type=None,
+            entity_type="Thing",
         ),
     ]
     aligned, warnings = _align_classify_response(items, changes)
@@ -56,7 +56,7 @@ def test_align_classify_response_warns_on_missing_items():
             id=None,
             name="A",
             qualifier="s.",
-            entity_type=None,
+            entity_type="Thing",
         ),
     ]
     aligned, warnings = _align_classify_response(items, changes)

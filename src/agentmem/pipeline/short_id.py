@@ -1,4 +1,3 @@
-from agentmem.models.errors import AgentMemValidationError
 from agentmem.models.extraction import (
     CarryOverEntity,
     CarryOverFact,
@@ -8,10 +7,6 @@ from agentmem.models.extraction import (
     FactExtractChange,
 )
 from dataclasses import dataclass
-
-
-def prompt_id_from_uuid(uuid: str) -> str:
-    return uuid.split("-", 1)[0]
 
 
 def sequential_prompt_id(index: int) -> str:
@@ -30,16 +25,24 @@ class CarryOverIdMapper:
         return self.id_to_uuid.get(prompt_id)
 
 
+def _build_sequential_id_mapper(uuids: list[str]) -> CarryOverIdMapper:
+    id_to_uuid: dict[str, str] = {}
+    uuid_to_id: dict[str, str] = {}
+    next_index = 1
+    for uuid in uuids:
+        if uuid in uuid_to_id:
+            continue
+        prompt_id = sequential_prompt_id(next_index)
+        next_index += 1
+        id_to_uuid[prompt_id] = uuid
+        uuid_to_id[uuid] = prompt_id
+    return CarryOverIdMapper(id_to_uuid=id_to_uuid, uuid_to_id=uuid_to_id)
+
+
 def build_carry_over_id_mapper(
         entities: list[CarryOverEntity],
 ) -> CarryOverIdMapper:
-    id_to_uuid: dict[str, str] = {}
-    uuid_to_id: dict[str, str] = {}
-    for index, entity in enumerate(entities, start=1):
-        prompt_id = sequential_prompt_id(index)
-        id_to_uuid[prompt_id] = entity.uuid
-        uuid_to_id[entity.uuid] = prompt_id
-    return CarryOverIdMapper(id_to_uuid=id_to_uuid, uuid_to_id=uuid_to_id)
+    return _build_sequential_id_mapper([entity.uuid for entity in entities])
 
 
 def build_entity_id_mapper(
@@ -51,46 +54,18 @@ def build_entity_id_mapper(
 def build_fact_carry_over_id_mapper(
         facts: list[CarryOverFact],
 ) -> CarryOverIdMapper:
-    id_to_uuid: dict[str, str] = {}
-    uuid_to_id: dict[str, str] = {}
-    for fact in facts:
-        prompt_id = prompt_id_from_uuid(fact.uuid)
-        existing = id_to_uuid.get(prompt_id)
-        if existing is not None and existing != fact.uuid:
-            raise AgentMemValidationError(
-                f"Carry-over fact id collision for prompt id {prompt_id!r}: "
-                f"{existing!r} and {fact.uuid!r}",
-            )
-        id_to_uuid[prompt_id] = fact.uuid
-        uuid_to_id[fact.uuid] = prompt_id
-    return CarryOverIdMapper(id_to_uuid=id_to_uuid, uuid_to_id=uuid_to_id)
+    return _build_sequential_id_mapper([fact.uuid for fact in facts])
 
 
 def build_classify_id_mapper(
         candidates: list[EntityClassifyCandidate],
         changes: list[EntityExtractChange],
 ) -> CarryOverIdMapper:
-    id_to_uuid: dict[str, str] = {}
-    uuid_to_id: dict[str, str] = {}
-
-    def _register(uuid: str) -> None:
-        prompt_id = prompt_id_from_uuid(uuid)
-        existing = id_to_uuid.get(prompt_id)
-        if existing is not None and existing != uuid:
-            raise AgentMemValidationError(
-                f"Classify id collision for prompt id {prompt_id!r}: "
-                f"{existing!r} and {uuid!r}",
-            )
-        id_to_uuid[prompt_id] = uuid
-        uuid_to_id[uuid] = prompt_id
-
-    for candidate in candidates:
-        _register(candidate.uuid)
+    uuids: list[str] = [candidate.uuid for candidate in candidates]
     for change in changes:
         if change.uuid is not None:
-            _register(change.uuid)
-
-    return CarryOverIdMapper(id_to_uuid=id_to_uuid, uuid_to_id=uuid_to_id)
+            uuids.append(change.uuid)
+    return _build_sequential_id_mapper(uuids)
 
 
 def build_fact_classify_id_mapper(
@@ -98,26 +73,9 @@ def build_fact_classify_id_mapper(
         carry_over: list[CarryOverFact],
         changes: list[FactExtractChange],
 ) -> CarryOverIdMapper:
-    id_to_uuid: dict[str, str] = {}
-    uuid_to_id: dict[str, str] = {}
-
-    def _register(uuid: str) -> None:
-        prompt_id = prompt_id_from_uuid(uuid)
-        existing = id_to_uuid.get(prompt_id)
-        if existing is not None and existing != uuid:
-            raise AgentMemValidationError(
-                f"Fact classify id collision for prompt id {prompt_id!r}: "
-                f"{existing!r} and {uuid!r}",
-            )
-        id_to_uuid[prompt_id] = uuid
-        uuid_to_id[uuid] = prompt_id
-
-    for candidate in candidates:
-        _register(candidate.uuid)
-    for fact in carry_over:
-        _register(fact.uuid)
+    uuids: list[str] = [candidate.uuid for candidate in candidates]
+    uuids.extend(fact.uuid for fact in carry_over)
     for change in changes:
         if change.uuid is not None:
-            _register(change.uuid)
-
-    return CarryOverIdMapper(id_to_uuid=id_to_uuid, uuid_to_id=uuid_to_id)
+            uuids.append(change.uuid)
+    return _build_sequential_id_mapper(uuids)

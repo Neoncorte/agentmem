@@ -54,7 +54,25 @@ def test_entity_extract_response_model_coerces_null_sentinels():
     assert response.entities[0].action is None
 
 
-def test_entity_classify_response_model_coerces_null_sentinels():
+def test_entity_classify_response_model_rejects_null_entity_type_sentinel():
+    import pytest
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        EntityClassifyLLMResponse.model_validate({
+            "entities": [
+                {
+                    "action": "insert",
+                    "id": "null",
+                    "name": "Acme Corp",
+                    "qualifier": "Summary.",
+                    "entity_type": "null",
+                },
+            ],
+        })
+
+
+def test_entity_classify_response_model_coerces_null_id_sentinel():
     response = EntityClassifyLLMResponse.model_validate({
         "entities": [
             {
@@ -62,13 +80,13 @@ def test_entity_classify_response_model_coerces_null_sentinels():
                 "id": "null",
                 "name": "Acme Corp",
                 "qualifier": "Summary.",
-                "entity_type": "null",
+                "entity_type": "Company",
             },
         ],
     })
     item = response.entities[0]
     assert item.id is None
-    assert item.entity_type is None
+    assert item.entity_type == "Company"
 
 
 def test_fact_extract_response_model_coerces_null_sentinels():
@@ -99,13 +117,13 @@ def test_fact_classify_response_model_coerces_null_sentinels():
     assert response.facts[0].id is None
 
 
-def test_entity_classify_item_coerces_null_sentinels():
+def test_entity_classify_item_coerces_null_id_sentinel():
     item = EntityClassifyLLMItem.model_validate({
         "action": "insert",
         "id": "null",
         "name": "Beta Labs",
         "qualifier": "New lab.",
-        "entity_type": "null",
+        "entity_type": "Company",
     })
     assert item.id is None
-    assert item.entity_type is None
+    assert item.entity_type == "Company"

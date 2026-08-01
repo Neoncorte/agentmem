@@ -168,7 +168,7 @@ def test_accepts_update_with_resolved_id():
         [
             FactClassifyLLMItem(
                 action="update",
-                id="00000001",
+                id="e1",
                 fact="Alice is employed at Acme Corp.",
                 predicate="WORKS_AT",
             ),
@@ -202,7 +202,7 @@ def test_accepts_unchanged_with_resolved_id():
         [
             FactClassifyLLMItem(
                 action="unchanged",
-                id="00000001",
+                id="e1",
                 fact="Alice works at Acme Corp.",
                 predicate="WORKS_AT",
             ),
@@ -346,7 +346,7 @@ def test_accepts_update_with_inverted_endpoints():
         [
             FactClassifyLLMItem(
                 action="update",
-                id="00000001",
+                id="e1",
                 fact="NVIDIA Inception provides GPU ecosystem support to Neoncorte Bio.",
                 predicate="PROVIDES",
             ),
@@ -379,7 +379,7 @@ def test_accepts_unchanged_with_inverted_endpoints():
         [
             FactClassifyLLMItem(
                 action="unchanged",
-                id="00000001",
+                id="e1",
                 fact="Vasya and Petya are friends.",
                 predicate="FRIENDS_WITH",
             ),
@@ -439,7 +439,7 @@ def test_rejects_cross_group_id_for_update():
         [
             FactClassifyLLMItem(
                 action="update",
-                id="00000002",
+                id="e1",
                 fact="Alice works at Acme Corp.",
                 predicate="WORKS_AT",
             ),

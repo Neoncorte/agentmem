@@ -230,6 +230,7 @@ async def classify_entities_from_chunk(
         resolved_extract: list[CarryOverEntity],
         extract_persist_updates: list[ClassifiedEntityChange],
         domain_vocabulary: DomainVocabulary | None = None,
+        candidates_by_change: list[list[EntityClassifyCandidate]] | None = None,
 ) -> EntityClassifyResult:
     if not insert_changes:
         target_entities, target_warnings = build_chunk_target_entity_set(
@@ -240,16 +241,22 @@ async def classify_entities_from_chunk(
         return EntityClassifyResult(
             target_entities=target_entities,
             classified=extract_persist_updates,
+            insert_classifications=[],
             warnings=target_warnings,
         )
 
-    candidates_by_change = await retrieve_candidates_for_changes(
-        session,
-        graph,
-        embedder_client,
-        tenant_id,
-        insert_changes,
-    )
+    if candidates_by_change is None:
+        candidates_by_change = await retrieve_candidates_for_changes(
+            session,
+            graph,
+            embedder_client,
+            tenant_id,
+            insert_changes,
+        )
+    elif len(candidates_by_change) != len(insert_changes):
+        raise ValueError(
+            "candidates_by_change length must match insert_changes",
+        )
     flat_candidates = [
         candidate
         for candidates in candidates_by_change
@@ -287,6 +294,7 @@ async def classify_entities_from_chunk(
     remapped = remap_classify_llm_ids(aligned_entities, id_mapper)
     classify_batch, validation_warnings = validate_entity_classify_batch(
         remapped,
+        insert_changes=insert_changes,
         id_mapper=id_mapper,
         matched_entities=matched_entities,
     )
@@ -303,5 +311,6 @@ async def classify_entities_from_chunk(
     return EntityClassifyResult(
         target_entities=target_entities,
         classified=classified,
+        insert_classifications=classify_batch,
         warnings=warnings,
     )

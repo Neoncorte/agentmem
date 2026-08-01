@@ -214,7 +214,7 @@ def test_fact_extract_user_includes_prev_facts_section_only_when_non_empty():
     facts_block = facts_block.split("\n\nCurrent chunk text:\n", maxsplit=1)[0]
     assert json.loads(facts_block.strip()) == [
         {
-            "id": "3838ff06",
+            "id": "e1",
             "fact": "Neoncorte Bio is a member of Nebius for Startups.",
             "source": "e1",
             "target": "e2",

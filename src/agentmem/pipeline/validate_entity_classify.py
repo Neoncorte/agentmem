@@ -1,25 +1,63 @@
 import uuid
-
 from agentmem.models.extraction import (
     CarryOverEntity,
     ClassifiedEntityChange,
     EntityClassifyCandidate,
     EntityClassifyLLMItem,
+    EntityExtractChange,
 )
+from agentmem.pipeline.normalize import normalize_entity_name
 from agentmem.pipeline.short_id import CarryOverIdMapper
+from collections import defaultdict
 from dataclasses import dataclass
 
-_VALID_ACTIONS = frozenset({"insert", "update", "unchanged"})
+_VALID_ACTIONS = frozenset({"insert", "merge"})
 
 
 @dataclass(frozen=True)
 class _RemappedClassifyItem:
     action: str
     name: str
-    qualifier: str
-    entity_type: str | None
+    qualifier: str | None
+    entity_type: str
     llm_id: str | None
     resolved_uuid: str | None
+
+
+def _non_empty_stripped(value: str | None) -> str | None:
+    if value is None:
+        return None
+    stripped = value.strip()
+    return stripped if stripped else None
+
+
+def _build_insert_qualifier_queues(
+        insert_changes: list[EntityExtractChange],
+) -> dict[str, list[str]]:
+    queues: dict[str, list[str]] = defaultdict(list)
+    for change in insert_changes:
+        if change.name is None:
+            continue
+        normalized = normalize_entity_name(change.name)
+        if not normalized:
+            continue
+        qualifier = (change.qualifier or "").strip()
+        if qualifier:
+            queues[normalized].append(qualifier)
+    return queues
+
+
+def _take_insert_qualifier_by_name(
+        name: str,
+        qualifier_queues: dict[str, list[str]],
+) -> str | None:
+    normalized = normalize_entity_name(name)
+    if not normalized:
+        return None
+    queue = qualifier_queues.get(normalized)
+    if not queue:
+        return None
+    return queue.pop(0)
 
 
 def remap_classify_llm_ids(
@@ -42,22 +80,50 @@ def remap_classify_llm_ids(
     return remapped
 
 
+def _merge_resolved_fields(
+        item: _RemappedClassifyItem,
+        matched: CarryOverEntity | EntityClassifyCandidate,
+) -> tuple[str, str, str | None]:
+    name = _non_empty_stripped(item.name) or matched.name.strip()
+    qualifier = _non_empty_stripped(item.qualifier) or matched.qualifier.strip()
+    entity_type = _non_empty_stripped(item.entity_type) or matched.entity_type
+    return name, qualifier, entity_type
+
+
+def _merge_needs_update(
+        resolved_name: str,
+        resolved_qualifier: str,
+        resolved_entity_type: str | None,
+        matched: CarryOverEntity | EntityClassifyCandidate,
+) -> bool:
+    if resolved_name != matched.name.strip():
+        return True
+    if resolved_qualifier != matched.qualifier.strip():
+        return True
+    if resolved_entity_type != matched.entity_type:
+        return True
+    return False
+
+
 def validate_entity_classify_batch(
         items: list[_RemappedClassifyItem],
         *,
+        insert_changes: list[EntityExtractChange],
         id_mapper: CarryOverIdMapper,
         matched_entities: dict[str, CarryOverEntity | EntityClassifyCandidate],
 ) -> tuple[list[ClassifiedEntityChange], list[str]]:
-    del id_mapper, matched_entities
+    del id_mapper
 
     classified: list[ClassifiedEntityChange] = []
     warnings: list[str] = []
+    insert_qualifier_queues = _build_insert_qualifier_queues(insert_changes)
 
     for item in items:
-        name = item.name.strip()
-        qualifier = item.qualifier.strip()
-        display_name = item.name if item.name.strip() else item.name
         action = item.action
+        llm_name = _non_empty_stripped(item.name)
+        llm_qualifier = _non_empty_stripped(item.qualifier)
+        entity_type = _non_empty_stripped(item.entity_type)
+        display_name = llm_name or item.name
 
         if action not in _VALID_ACTIONS:
             warnings.append(
@@ -65,45 +131,86 @@ def validate_entity_classify_batch(
             )
             continue
 
-        if not name:
+        if not llm_name:
             warnings.append(f"Entity {display_name!r} rejected: empty name")
             continue
 
-        if not qualifier:
-            warnings.append(f"Entity {name!r} rejected: empty qualifier")
+        if entity_type is None:
+            warnings.append(f"Entity {llm_name!r} rejected: empty entity_type")
             continue
 
         if action == "insert":
+            qualifier = llm_qualifier
+            if qualifier is None:
+                qualifier = _take_insert_qualifier_by_name(
+                    llm_name,
+                    insert_qualifier_queues,
+                )
+            if qualifier is None:
+                warnings.append(
+                    f"Entity {llm_name!r} rejected: empty qualifier and no matching "
+                    f"insert change by name",
+                )
+                continue
             if item.llm_id is not None:
                 warnings.append(
-                    f"Entity {name!r} rejected: insert action must not include id",
+                    f"Entity {llm_name!r} rejected: insert action must not include id",
                 )
                 continue
             classified.append(
                 ClassifiedEntityChange(
                     action="insert",
                     uuid=str(uuid.uuid4()),
-                    name=name,
+                    name=llm_name,
                     qualifier=qualifier,
-                    entity_type=item.entity_type,
+                    entity_type=entity_type,
                 ),
             )
             continue
 
         if item.resolved_uuid is None:
             warnings.append(
-                f"Entity {name!r} rejected: unresolved id {item.llm_id!r}",
+                f"Entity {llm_name!r} rejected: unresolved id {item.llm_id!r}",
             )
             continue
 
-        classified.append(
-            ClassifiedEntityChange(
-                action=action,
-                uuid=item.resolved_uuid,
-                name=name,
-                qualifier=qualifier,
-                entity_type=item.entity_type,
-            ),
+        matched = matched_entities.get(item.resolved_uuid)
+        if matched is None:
+            warnings.append(
+                f"Entity {llm_name!r} rejected: merge id {item.llm_id!r} "
+                f"not found in matched candidates",
+            )
+            continue
+
+        resolved_name, resolved_qualifier, resolved_entity_type = _merge_resolved_fields(
+            item,
+            matched,
         )
+
+        if _merge_needs_update(
+                resolved_name,
+                resolved_qualifier,
+                resolved_entity_type,
+                matched,
+        ):
+            classified.append(
+                ClassifiedEntityChange(
+                    action="update",
+                    uuid=item.resolved_uuid,
+                    name=resolved_name,
+                    qualifier=resolved_qualifier,
+                    entity_type=resolved_entity_type,
+                ),
+            )
+        else:
+            classified.append(
+                ClassifiedEntityChange(
+                    action="unchanged",
+                    uuid=item.resolved_uuid,
+                    name=resolved_name,
+                    qualifier=resolved_qualifier,
+                    entity_type=resolved_entity_type,
+                ),
+            )
 
     return classified, warnings

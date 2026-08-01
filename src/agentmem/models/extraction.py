@@ -62,11 +62,11 @@ class EntityClassifyCandidate(BaseModel):
 
 
 class EntityClassifyLLMItem(_LLMJsonBase):
-    action: Literal["insert", "update", "unchanged"]
+    action: Literal["insert", "merge"]
     id: str | None = None
     name: str
-    qualifier: str
-    entity_type: str | None = None
+    qualifier: str | None = None
+    entity_type: str
 
 
 class EntityClassifyLLMResponse(_LLMJsonBase):
@@ -84,6 +84,7 @@ class ClassifiedEntityChange(BaseModel):
 class EntityClassifyResult(BaseModel):
     target_entities: list[CarryOverEntity] = Field(default_factory=list)
     classified: list[ClassifiedEntityChange] = Field(default_factory=list)
+    insert_classifications: list[ClassifiedEntityChange] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
 
 

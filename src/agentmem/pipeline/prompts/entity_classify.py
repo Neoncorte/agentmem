@@ -9,21 +9,21 @@ from agentmem.pipeline.short_id import CarryOverIdMapper
 
 _CLASSIFY_RULES = """
 CLASSIFY RULES:
-1. For each entity change, decide insert | update | unchanged against the candidate list.
-2. insert: no matching existing entity; id MUST be null.
-3. update: merge with an existing entity (graph candidate or carry-over match); set id to that entity's id.
-4. unchanged: duplicate of an existing entity; set id; keep canonical fields from the matched entity
-   (name/qualifier in output should reflect the consolidated entity after merge).
-5. entity_type: assign a concise type label (required); reuse tenant vocabulary when appropriate.
-6. Do not invent entities beyond the change items provided.
-7. Each candidate includes similarity_score (higher = closer retrieval match). Prefer update/unchanged
-   only when similarity_score is high AND names/semantics clearly refer to the same entity.
+
+- For each entity change, decide insert (new entity) or merge (same entity as a candidate).
+- insert: no matching existing entity; id MUST be null; return name and qualifier from the change item;
+  entity_type is required — choose a concise type for this entity (reuse tenant vocabulary when appropriate).
+- merge: same entity as a candidate; set id to that candidate's id; return consolidated name and
+  qualifier for the merged entity; keep the candidate's entity_type unless you need a rare refinement.
+- Do not invent entities beyond the change items provided.
+- Choose merge only when names/semantics clearly refer to the same entity; similarity_score
+  (when present) is a retrieval hint only — it does not override name/semantic judgment.
 """
 
 _OUTPUT_DISCIPLINE = """
 OUTPUT DISCIPLINE:
 - Return one classification per input change item, in the same order.
-- Use only id values from the candidate lists; null for insert.
+- Use only candidate id values from the payload (e1, e2, …); null for insert.
 - Return ONLY the JSON matching the response schema. No preamble or trailing notes.
 """
 
@@ -93,9 +93,9 @@ def build_entity_classify_messages(
     changes_block = json.dumps(items_payload, ensure_ascii=False, indent=2)
 
     system = (
-        "You classify entity changes for deduplication against existing graph entities. "
-        "Return insert, update, or unchanged for each change item.\n"
-        f"{_CLASSIFY_RULES.strip()}\n"
+        "Classify each entity change against existing graph candidates and deduplicate "
+        "by returning insert or merge for each item.\n\n"
+        f"{_CLASSIFY_RULES.strip()}\n\n"
         f"{_OUTPUT_DISCIPLINE.strip()}"
     )
     user = (

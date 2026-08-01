@@ -141,7 +141,7 @@ def test_binds_carry_over_update_by_id():
     changes, warnings = _validate(
         [
             FactExtractLLMItem(
-                id="f1a2b3c4",
+                id="e1",
                 fact="Updated fact from chunk 2.",
                 source="e1",
                 target="e2",
@@ -398,7 +398,7 @@ def test_build_fact_extract_messages_payload():
     assert from_graph_payload == []
     assert carry_over_payload == [
         {
-            "id": "f1a2b3c4",
+            "id": "e1",
             "fact": "Old fact text here.",
             "source": "e1",
             "target": "e2",
