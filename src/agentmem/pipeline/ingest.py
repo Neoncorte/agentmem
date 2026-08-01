@@ -219,25 +219,11 @@ async def run_add_document(
                 classified_facts: list[ClassifiedFactChange] = []
                 target_facts = prev_chunk_facts
             else:
-                prev_uuids = {entity.uuid for entity in prev_chunk_entities}
-                graph_similar_entities = [
-                    entity
-                    for entity in extract_result.carry_over_hint
-                    if entity.uuid not in prev_uuids
-                ]
-                extract_unchanged_uuids = frozenset(
-                    change.uuid
-                    for change in extract_result.changes
-                    if change.action == "unchanged" and change.uuid is not None
-                )
                 fact_extract_result = await extract_facts_from_chunk(
                     llm_client=llm_client,
                     chunk_text=draft.content,
                     target_entities=classify_result.target_entities,
                     prev_chunk_facts=prev_chunk_facts,
-                    prev_chunk_entities=prev_chunk_entities,
-                    graph_similar_entities=graph_similar_entities,
-                    extract_unchanged_uuids=extract_unchanged_uuids,
                     domain_vocabulary=domain_vocabulary,
                 )
                 warnings.extend(fact_extract_result.warnings)

@@ -119,9 +119,6 @@ def test_entity_extract_system_has_blank_lines_between_sections():
 def _fact_messages(
         *,
         target_entities: list[CarryOverEntity],
-        prev_chunk_entities: list[CarryOverEntity],
-        graph_similar_entities: list[CarryOverEntity],
-        extract_unchanged_uuids: frozenset[str],
         prev_chunk_facts: list[CarryOverFact] | None = None,
 ) -> tuple[str, str]:
     prev_chunk_facts = prev_chunk_facts or []
@@ -133,9 +130,6 @@ def _fact_messages(
         prev_chunk_facts,
         entity_id_mapper,
         fact_id_mapper,
-        prev_chunk_entities=prev_chunk_entities,
-        graph_similar_entities=graph_similar_entities,
-        extract_unchanged_uuids=extract_unchanged_uuids,
     )
     return messages[0].content, messages[1].content
 
@@ -143,48 +137,37 @@ def _fact_messages(
 def test_fact_extract_user_omits_empty_entity_and_fact_sections():
     _, user = _fact_messages(
         target_entities=[_THIS_CHUNK],
-        prev_chunk_entities=[],
-        graph_similar_entities=[],
-        extract_unchanged_uuids=frozenset(),
         prev_chunk_facts=[],
     )
-    assert "Entities extracted or updated in this chunk:" in user
+    assert "Target entities for this chunk (endpoints must come from this set):" in user
     assert "Entities from the previous chunk:" not in user
     assert "Similar entities found in the graph:" not in user
     assert "Facts from the previous chunk" not in user
     assert f"<current_chunk_text>\n{_CHUNK_TEXT}\n</current_chunk_text>" in user
 
 
-def test_fact_extract_user_splits_this_chunk_prev_and_graph_entities():
+def test_fact_extract_user_lists_all_target_entities_in_one_section():
     _, user = _fact_messages(
         target_entities=[_THIS_CHUNK, _PREV, _GRAPH],
-        prev_chunk_entities=[_PREV],
-        graph_similar_entities=[_GRAPH],
-        extract_unchanged_uuids=frozenset({_PREV.uuid, _GRAPH.uuid}),
     )
-    this_block = user.split("Entities extracted or updated in this chunk:\n", maxsplit=1)[1]
-    this_block = this_block.split("\n\nEntities from the previous chunk:\n", maxsplit=1)[0]
-    prev_block = user.split("Entities from the previous chunk:\n", maxsplit=1)[1]
-    prev_block = prev_block.split("\n\nSimilar entities found in the graph:\n", maxsplit=1)[0]
-    graph_block = user.split("Similar entities found in the graph:\n", maxsplit=1)[1]
-    graph_block = graph_block.split("\n\nCurrent chunk text:\n", maxsplit=1)[0]
-    assert json.loads(this_block.strip()) == [
+    entities_block = user.split(
+        "Target entities for this chunk (endpoints must come from this set):\n",
+        maxsplit=1,
+    )[1]
+    entities_block = entities_block.split("\n\nCurrent chunk text:\n", maxsplit=1)[0]
+    assert json.loads(entities_block.strip()) == [
         {
             "id": "e1",
             "name": "Nikolay Russkikh",
             "qualifier": "CEO of Neoncorte Bio.",
             "entity_type": "Person",
         },
-    ]
-    assert json.loads(prev_block.strip()) == [
         {
             "id": "e2",
             "name": "Neoncorte Bio",
             "qualifier": "Biotech company.",
             "entity_type": "Company",
         },
-    ]
-    assert json.loads(graph_block.strip()) == [
         {
             "id": "e3",
             "name": "Nebius for Startups",
@@ -204,9 +187,6 @@ def test_fact_extract_user_includes_prev_facts_section_only_when_non_empty():
     )
     _, user = _fact_messages(
         target_entities=[_PREV, _GRAPH],
-        prev_chunk_entities=[_PREV],
-        graph_similar_entities=[_GRAPH],
-        extract_unchanged_uuids=frozenset({_PREV.uuid, _GRAPH.uuid}),
         prev_chunk_facts=[prev_fact],
     )
     assert "Facts from the previous chunk (use id only for updates):" in user
@@ -225,22 +205,17 @@ def test_fact_extract_user_includes_prev_facts_section_only_when_non_empty():
 def test_fact_extract_user_does_not_use_legacy_section_wording():
     _, user = _fact_messages(
         target_entities=[_THIS_CHUNK, _PREV],
-        prev_chunk_entities=[_PREV],
-        graph_similar_entities=[],
-        extract_unchanged_uuids=frozenset({_PREV.uuid}),
     )
     assert "Existing entities (from prior chunks / carry-over):" not in user
     assert "Carry-over facts from the previous chunk" not in user
+    assert "Entities extracted or updated in this chunk:" not in user
     assert "endpoints must come from either list" not in user
-    assert "endpoints must come from any list below" in user
+    assert "endpoints must come from this set" in user
 
 
 def test_fact_extract_system_has_blank_lines_between_sections():
     system, _ = _fact_messages(
         target_entities=[_THIS_CHUNK],
-        prev_chunk_entities=[],
-        graph_similar_entities=[],
-        extract_unchanged_uuids=frozenset(),
     )
     assert "knowledge graph. Return only fact changes" in system
     assert "previous chunk.\n\nFACT RULES:" in system

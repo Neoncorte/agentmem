@@ -8,39 +8,47 @@ from agentmem.models.extraction import (
 )
 from agentmem.pipeline.domain_vocabulary import format_predicates_for_extract_hint
 from agentmem.pipeline.prompts.chunk_text import format_current_chunk_text_block
-from agentmem.pipeline.prompts.fact_extract_entities import (
-    split_target_entities_for_fact_prompt,
-)
-from agentmem.pipeline.prompts.prompt_sections import format_entity_list_section
 from agentmem.pipeline.short_id import CarryOverIdMapper
 
 logger = logging.getLogger(__name__)
 
-_THIS_CHUNK_ENTITIES_SECTION_TITLE = "Entities extracted or updated in this chunk:"
-_PREV_CHUNK_ENTITIES_SECTION_TITLE = "Entities from the previous chunk:"
-_GRAPH_SIMILAR_ENTITIES_SECTION_TITLE = "Similar entities found in the graph:"
+_TARGET_ENTITIES_INTRO = (
+    "Target entities for this chunk (endpoints must come from this set):"
+)
 _PREV_CHUNK_FACTS_SECTION_TITLE = "Facts from the previous chunk (use id only for updates):"
 
 _FACT_RULES = """
 FACT RULES:
-1. Extract ONLY facts explicitly supported by the current chunk text below — no world knowledge.
-2. Output ONLY changes relative to facts from the previous chunk:
-   - new facts linking entities from the target entity set;
-   - updates to previous-chunk facts whose fact text and/or endpoints changed per this chunk.
-3. Do NOT re-emit unchanged facts from the previous chunk. An empty list is valid.
-4. fact: one self-contained sentence understandable without the chunk; no filler.
-5. Prefer full entity names from the target entity set when the chunk provides them.
-6. source and target MUST reference entities from the target entity set (use id or name).
-7. Self-loop (source = target) ONLY for a scalar attribute naming no other target-set entity.
-   If the text relates this entity to another target-set entity (e.g. role at, member of,
-   provided by, used by) — even when that second entity is only named elsewhere in the chunk,
-   such as a heading or intro — source and target must be the two distinct entities.
-   Do NOT extract a self-loop fact if the information is already captured in the entity's qualifier —
-   facts should add detail beyond what the qualifier already states.
-8. For updates to facts from the previous chunk, include the carry-over id field.
-9. Do not assign predicates, temporal fields, or evidence quotes.
-10. Each fact is a directed edge source → target. Write the fact sentence first, then set
-    source and target to match it (grammatical subject → source, recipient/object → target).
+
+Scope and grounding
+- Extract ONLY facts explicitly supported by the current chunk text below — no world knowledge.
+
+Carry-over policy
+- Output ONLY changes relative to facts from the previous chunk:
+  - new facts linking entities from the target entity set;
+  - updates to previous-chunk facts whose fact text and/or endpoints changed per this chunk.
+- Do NOT re-emit unchanged facts from the previous chunk. An empty list is valid.
+- For updates to facts from the previous chunk, include the carry-over id field.
+
+Fact text
+- fact: one self-contained sentence understandable without the chunk; no filler.
+- Prefer full entity names from the target entity set when the chunk provides them.
+
+Endpoints
+- source and target MUST reference entities from the target entity set (use id or name).
+- Each fact is a directed edge source → target. Write the fact sentence first, then set
+  source and target to match it (grammatical subject → source, recipient/object → target).
+
+Self-loops vs directed edges
+- Self-loop (source = target) ONLY for a scalar attribute naming no other target-set entity.
+  If the text relates this entity to another target-set entity (e.g. role at, member of,
+  provided by, used by) — even when that second entity is only named elsewhere in the chunk,
+  such as a heading or intro — source and target must be the two distinct entities.
+- Do NOT extract a self-loop fact if the information is already captured in the entity's qualifier —
+  facts should add detail beyond what the qualifier already states.
+
+Do not extract
+- Do not assign predicates, temporal fields, or evidence quotes.
 """
 
 _OUTPUT_DISCIPLINE = """
@@ -65,20 +73,9 @@ def build_fact_extract_messages(
         entity_id_mapper: CarryOverIdMapper,
         fact_id_mapper: CarryOverIdMapper,
         *,
-        prev_chunk_entities: list[CarryOverEntity],
-        graph_similar_entities: list[CarryOverEntity],
-        extract_unchanged_uuids: frozenset[str],
         recommended_predicates: list[str] | None = None,
 ) -> tuple[list[ChatMessage], list[str]]:
     warnings: list[str] = []
-    this_chunk_entities, prev_chunk_target_entities, graph_similar_target_entities = (
-        split_target_entities_for_fact_prompt(
-            target_entities,
-            prev_chunk_entities=prev_chunk_entities,
-            graph_similar_entities=graph_similar_entities,
-            extract_unchanged_uuids=extract_unchanged_uuids,
-        )
-    )
 
     carry_over_payload: list[dict[str, str]] = []
     for fact in prev_chunk_facts:
@@ -100,26 +97,22 @@ def build_fact_extract_messages(
             },
         )
 
-    entity_sections = (
-            format_entity_list_section(
-                _THIS_CHUNK_ENTITIES_SECTION_TITLE,
-                this_chunk_entities,
-                entity_id_mapper,
-                include_entity_type=True,
-            )
-            + format_entity_list_section(
-        _PREV_CHUNK_ENTITIES_SECTION_TITLE,
-        prev_chunk_target_entities,
-        entity_id_mapper,
-        include_entity_type=True,
-    )
-            + format_entity_list_section(
-        _GRAPH_SIMILAR_ENTITIES_SECTION_TITLE,
-        graph_similar_target_entities,
-        entity_id_mapper,
-        include_entity_type=True,
-    )
-    )
+    entity_payload: list[dict[str, str]] = []
+    for entity in target_entities:
+        item: dict[str, str] = {
+            "id": entity_id_mapper.to_prompt_id(entity.uuid),
+            "name": entity.name,
+            "qualifier": entity.qualifier,
+        }
+        if entity.entity_type is not None:
+            item["entity_type"] = entity.entity_type
+        entity_payload.append(item)
+    entity_section = ""
+    if entity_payload:
+        entity_section = (
+            f"{_TARGET_ENTITIES_INTRO}\n"
+            f"{json.dumps(entity_payload, ensure_ascii=False, indent=2)}\n\n"
+        )
     prev_facts_section = ""
     if carry_over_payload:
         prev_facts_section = (
@@ -141,8 +134,7 @@ def build_fact_extract_messages(
         f"{_OUTPUT_DISCIPLINE.strip()}"
     )
     user = (
-        "Target entities for this chunk (endpoints must come from any list below):\n\n"
-        f"{entity_sections}"
+        f"{entity_section}"
         f"{prev_facts_section}"
         f"{format_current_chunk_text_block(chunk_text)}\n\n"
         "Return structured fact changes extracted from this chunk only."

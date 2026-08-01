@@ -317,44 +317,22 @@ def _parse_fact_extract_entity_block(block: str) -> list[dict]:
 
 def _parse_fact_extract_user_payload(
         user_content: str,
-) -> tuple[list[dict], list[dict], list[dict], list[dict]]:
+) -> tuple[list[dict], list[dict]]:
     _, rest = user_content.split(
-        "Target entities for this chunk (endpoints must come from any list below):\n\n",
+        "Target entities for this chunk (endpoints must come from this set):\n",
         maxsplit=1,
     )
     rest, _ = rest.split("\n\nCurrent chunk text:\n", maxsplit=1)
 
-    section_titles = {
-        "this_chunk": "Entities extracted or updated in this chunk:\n",
-        "from_prev": "Entities from the previous chunk:\n",
-        "from_graph": "Similar entities found in the graph:\n",
-        "prev_facts": "Facts from the previous chunk (use id only for updates):\n",
-    }
-    positions: list[tuple[int, str]] = []
-    for key, title in section_titles.items():
-        index = rest.find(title)
-        if index != -1:
-            positions.append((index, key))
-    positions.sort()
+    prev_facts_title = "Facts from the previous chunk (use id only for updates):\n"
+    if prev_facts_title in rest:
+        entities_block, facts_block = rest.split(f"\n\n{prev_facts_title}", maxsplit=1)
+        prev_facts = _parse_fact_extract_entity_block(facts_block)
+    else:
+        entities_block = rest
+        prev_facts = []
 
-    sections = {
-        "this_chunk": [],
-        "from_prev": [],
-        "from_graph": [],
-        "prev_facts": [],
-    }
-    for index, (start, key) in enumerate(positions):
-        title = section_titles[key]
-        content_start = start + len(title)
-        content_end = positions[index + 1][0] if index + 1 < len(positions) else len(rest)
-        sections[key] = _parse_fact_extract_entity_block(rest[content_start:content_end])
-
-    return (
-        sections["this_chunk"],
-        sections["from_prev"],
-        sections["from_graph"],
-        sections["prev_facts"],
-    )
+    return _parse_fact_extract_entity_block(entities_block), prev_facts
 
 
 def test_build_fact_extract_messages_payload():
@@ -375,9 +353,6 @@ def test_build_fact_extract_messages_payload():
         carry_over,
         entity_id_mapper,
         fact_id_mapper,
-        prev_chunk_entities=[_ACME],
-        graph_similar_entities=[],
-        extract_unchanged_uuids=frozenset({_ACME.uuid}),
     )
     assert not warnings
     system_content = messages[0].content
@@ -386,16 +361,11 @@ def test_build_fact_extract_messages_payload():
     assert "fact, source, target" in system_content
     assert "entity's qualifier" in system_content
 
-    chunk_payload, from_prev_payload, from_graph_payload, carry_over_payload = (
-        _parse_fact_extract_user_payload(messages[1].content)
-    )
-    assert chunk_payload == [
+    target_payload, carry_over_payload = _parse_fact_extract_user_payload(messages[1].content)
+    assert target_payload == [
         {"id": "e1", "name": "Alice", "qualifier": _ALICE.qualifier},
-    ]
-    assert from_prev_payload == [
         {"id": "e2", "name": "Acme Corp", "qualifier": _ACME.qualifier},
     ]
-    assert from_graph_payload == []
     assert carry_over_payload == [
         {
             "id": "e1",
@@ -415,9 +385,6 @@ def test_build_fact_extract_messages_entity_payload_omits_summary():
         [],
         entity_id_mapper,
         build_fact_carry_over_id_mapper([]),
-        prev_chunk_entities=[],
-        graph_similar_entities=[],
-        extract_unchanged_uuids=frozenset(),
     )
     assert not warnings
     user_content = messages[1].content
@@ -450,15 +417,12 @@ def test_skips_carry_over_fact_with_missing_endpoint():
         ],
         entity_id_mapper,
         fact_id_mapper,
-        prev_chunk_entities=[],
-        graph_similar_entities=[],
-        extract_unchanged_uuids=frozenset(),
     )
     assert not warnings
     assert "Stale fact with dropped endpoint." not in messages[1].content
 
 
-def test_build_fact_extract_messages_splits_chunk_and_existing_entities():
+def test_build_fact_extract_messages_lists_all_target_entities():
     entity_id_mapper = build_entity_id_mapper([_ALICE, _ACME, _COMPANY_X])
     messages, warnings = build_fact_extract_messages(
         "CompanyX expanded operations.",
@@ -466,24 +430,16 @@ def test_build_fact_extract_messages_splits_chunk_and_existing_entities():
         [],
         entity_id_mapper,
         build_fact_carry_over_id_mapper([]),
-        prev_chunk_entities=[_ALICE, _ACME],
-        graph_similar_entities=[],
-        extract_unchanged_uuids=frozenset({_ALICE.uuid, _ACME.uuid}),
     )
     assert not warnings
-    chunk_payload, from_prev_payload, from_graph_payload, carry_over_payload = (
-        _parse_fact_extract_user_payload(messages[1].content)
-    )
-    assert chunk_payload == [
+    target_payload, carry_over_payload = _parse_fact_extract_user_payload(messages[1].content)
+    assert target_payload == [
+        {"id": "e1", "name": "Alice", "qualifier": _ALICE.qualifier},
+        {"id": "e2", "name": "Acme Corp", "qualifier": _ACME.qualifier},
         {
             "id": entity_id_mapper.to_prompt_id(_COMPANY_X.uuid),
             "name": _COMPANY_X.name,
             "qualifier": _COMPANY_X.qualifier,
         },
     ]
-    assert from_prev_payload == [
-        {"id": "e1", "name": "Alice", "qualifier": _ALICE.qualifier},
-        {"id": "e2", "name": "Acme Corp", "qualifier": _ACME.qualifier},
-    ]
-    assert from_graph_payload == []
     assert carry_over_payload == []

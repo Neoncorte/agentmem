@@ -104,9 +104,6 @@ def test_fact_extract_includes_comma_separated_predicate_hint():
         prev_chunk_facts=[],
         entity_id_mapper=entity_id_mapper,
         fact_id_mapper=build_fact_carry_over_id_mapper([]),
-        prev_chunk_entities=[],
-        graph_similar_entities=[],
-        extract_unchanged_uuids=frozenset(),
         recommended_predicates=["PROVIDES_SERVICE", "MEMBER_OF", "WORKS_AT"],
     )
     assert not warnings
@@ -126,9 +123,6 @@ def test_fact_extract_omits_domain_hint_without_recommended_predicates():
         prev_chunk_facts=[],
         entity_id_mapper=entity_id_mapper,
         fact_id_mapper=build_fact_carry_over_id_mapper([]),
-        prev_chunk_entities=[],
-        graph_similar_entities=[],
-        extract_unchanged_uuids=frozenset(),
     )
     without_vocab, _ = build_fact_extract_messages(
         chunk_text="Chunk text.",
@@ -136,9 +130,6 @@ def test_fact_extract_omits_domain_hint_without_recommended_predicates():
         prev_chunk_facts=[],
         entity_id_mapper=entity_id_mapper,
         fact_id_mapper=build_fact_carry_over_id_mapper([]),
-        prev_chunk_entities=[],
-        graph_similar_entities=[],
-        extract_unchanged_uuids=frozenset(),
         recommended_predicates=None,
     )
     assert baseline[0].content == without_vocab[0].content
