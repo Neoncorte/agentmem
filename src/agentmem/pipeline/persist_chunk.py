@@ -18,6 +18,7 @@ from agentmem.models.extraction import (
     CarryOverFact,
     ClassifiedEntityChange,
     ClassifiedFactChange,
+    EntitySummaryChange,
 )
 from agentmem.models.fact import Fact
 from agentmem.pipeline.normalize import compute_fact_hash
@@ -43,14 +44,37 @@ def mention_entity_uuids_from_classified(
     return [item.uuid for item in classified]
 
 
-def build_entity_writes_for_classified(
+def _summary_by_uuid(
+        summary_changes: list[EntitySummaryChange],
+) -> dict[str, EntitySummaryChange]:
+    return {change.uuid: change for change in summary_changes}
+
+
+def _resolved_summary(
+        entity_uuid: str,
+        *,
+        fallback: str,
+        summary_changes: dict[str, EntitySummaryChange],
+) -> str:
+    change = summary_changes.get(entity_uuid)
+    if change is None or change.action == "unchanged":
+        return fallback
+    if change.action == "update" and change.summary is not None:
+        return change.summary
+    return fallback
+
+
+def build_entity_writes_with_summaries(
         classified: list[ClassifiedEntityChange],
+        summary_changes: list[EntitySummaryChange],
         *,
         existing_by_uuid: dict[str, Entity],
 ) -> tuple[list[EntityWrite], int, int]:
     entity_writes: list[EntityWrite] = []
     entities_created = 0
     entities_merged = 0
+    summaries = _summary_by_uuid(summary_changes)
+    classified_uuids = {item.uuid for item in classified}
 
     for item in classified:
         raw_name = item.name.strip()
@@ -63,7 +87,11 @@ def build_entity_writes_for_classified(
                     entity_uuid=item.uuid,
                     canonical_name=raw_name,
                     qualifier=qualifier,
-                    summary="",
+                    summary=_resolved_summary(
+                        item.uuid,
+                        fallback="",
+                        summary_changes=summaries,
+                    ),
                     entity_type=item.entity_type,
                     aliases=[],
                     name_embedding=None,
@@ -73,6 +101,24 @@ def build_entity_writes_for_classified(
             continue
 
         if item.action == "unchanged":
+            summary_change = summaries.get(item.uuid)
+            if summary_change is None or summary_change.action != "update":
+                continue
+
+            existing = existing_by_uuid[item.uuid]
+            entity_writes.append(
+                EntityWrite(
+                    action="update",
+                    entity_uuid=existing.uuid,
+                    canonical_name=existing.canonical_name,
+                    qualifier=existing.qualifier,
+                    summary=summary_change.summary or existing.summary,
+                    entity_type=existing.entity_type,
+                    aliases=[],
+                    name_embedding=None,
+                ),
+            )
+            entities_merged += 1
             continue
 
         existing = existing_by_uuid[item.uuid]
@@ -94,7 +140,11 @@ def build_entity_writes_for_classified(
                 entity_uuid=existing.uuid,
                 canonical_name=canonical_name,
                 qualifier=qualifier,
-                summary=existing.summary,
+                summary=_resolved_summary(
+                    item.uuid,
+                    fallback=existing.summary,
+                    summary_changes=summaries,
+                ),
                 entity_type=item.entity_type,
                 aliases=new_aliases,
                 name_embedding=None,
@@ -102,7 +152,40 @@ def build_entity_writes_for_classified(
         )
         entities_merged += 1
 
+    for entity_uuid, summary_change in summaries.items():
+        if entity_uuid in classified_uuids:
+            continue
+        if summary_change.action != "update":
+            continue
+
+        existing = existing_by_uuid[entity_uuid]
+        entity_writes.append(
+            EntityWrite(
+                action="update",
+                entity_uuid=existing.uuid,
+                canonical_name=existing.canonical_name,
+                qualifier=existing.qualifier,
+                summary=summary_change.summary or existing.summary,
+                entity_type=existing.entity_type,
+                aliases=[],
+                name_embedding=None,
+            ),
+        )
+        entities_merged += 1
+
     return entity_writes, entities_created, entities_merged
+
+
+def build_entity_writes_for_classified(
+        classified: list[ClassifiedEntityChange],
+        *,
+        existing_by_uuid: dict[str, Entity],
+) -> tuple[list[EntityWrite], int, int]:
+    return build_entity_writes_with_summaries(
+        classified,
+        [],
+        existing_by_uuid=existing_by_uuid,
+    )
 
 
 def build_fact_writes_for_classified(
@@ -238,6 +321,7 @@ async def build_chunk_persist_plan(
         promoted_metadata: dict[str, object],
         classified: list[ClassifiedEntityChange],
         target_entities: list[CarryOverEntity],
+        summary_changes: list[EntitySummaryChange],
         classified_facts: list[ClassifiedFactChange],
         target_facts: list[CarryOverFact],
         embedder_client: EmbedderClient,
@@ -246,12 +330,33 @@ async def build_chunk_persist_plan(
     warnings: list[str] = []
 
     existing_entities: dict[str, Entity] = {}
+    summary_by_uuid = _summary_by_uuid(summary_changes)
+    classified_uuids = {item.uuid for item in classified}
     for item in classified:
         if item.action == "update":
             existing_entities[item.uuid] = await graph_entities.get_entity(
                 session,
                 tenant_id,
                 item.uuid,
+            )
+            continue
+        if item.action == "unchanged":
+            summary_change = summary_by_uuid.get(item.uuid)
+            if summary_change is not None and summary_change.action == "update":
+                existing_entities[item.uuid] = await graph_entities.get_entity(
+                    session,
+                    tenant_id,
+                    item.uuid,
+                )
+
+    for entity_uuid, summary_change in summary_by_uuid.items():
+        if entity_uuid in classified_uuids:
+            continue
+        if summary_change.action == "update":
+            existing_entities[entity_uuid] = await graph_entities.get_entity(
+                session,
+                tenant_id,
+                entity_uuid,
             )
 
     existing_facts: dict[str, Fact] = {}
@@ -263,8 +368,9 @@ async def build_chunk_persist_plan(
                 item.uuid,
             )
 
-    entity_writes, entities_created, entities_merged = build_entity_writes_for_classified(
+    entity_writes, entities_created, entities_merged = build_entity_writes_with_summaries(
         classified,
+        summary_changes,
         existing_by_uuid=existing_entities,
     )
     fact_writes, facts_created, facts_merged = build_fact_writes_for_classified(

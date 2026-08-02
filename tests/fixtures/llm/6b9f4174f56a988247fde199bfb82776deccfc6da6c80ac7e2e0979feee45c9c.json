@@ -1,0 +1,12 @@
+{
+  "response": {
+    "facts": [
+      {
+        "fact": "Acme Corp operates in North America through North America Operations.",
+        "id": null,
+        "source": "e1",
+        "target": "e2"
+      }
+    ]
+  }
+}

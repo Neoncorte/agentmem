@@ -88,6 +88,29 @@ class EntityClassifyResult(BaseModel):
     warnings: list[str] = Field(default_factory=list)
 
 
+class EntitySummaryGenLLMItem(_LLMJsonBase):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    action: Literal["unchanged", "update"]
+    summary: str | None = None
+
+
+class EntitySummaryGenLLMResponse(_LLMJsonBase):
+    entities: list[EntitySummaryGenLLMItem] = Field(default_factory=list)
+
+
+class EntitySummaryChange(BaseModel):
+    uuid: str
+    action: Literal["unchanged", "update"]
+    summary: str | None = None
+
+
+class EntitySummaryGenResult(BaseModel):
+    changes: list[EntitySummaryChange] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+
 class CarryOverFact(BaseModel):
     uuid: str
     fact: str
