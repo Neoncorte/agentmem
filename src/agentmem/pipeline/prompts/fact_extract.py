@@ -16,6 +16,9 @@ _TARGET_ENTITIES_INTRO = (
     "Target entities for this chunk (endpoints must come from this set):"
 )
 _PREV_CHUNK_FACTS_SECTION_TITLE = "Facts from the previous chunk (use id only for updates):"
+_SECTION_PATH_SECTION_TITLE = (
+    "Section path (use to restore context for deictic references):"
+)
 
 _FACT_RULES = """
 FACT RULES:
@@ -38,6 +41,9 @@ Endpoints
 - source and target MUST reference entities from the target entity set (use id or name).
 - Each fact is a directed edge source → target. Write the fact sentence first, then set
   source and target to match it (grammatical subject → source, recipient/object → target).
+- When a section path is present, use it together with the target entity set to resolve
+  deictic references in the chunk (we, our, us, our team, our company) to the correct
+  source/target endpoints — typically the org or page subject named in the path.
 
 Self-loops vs directed edges
 - Self-loop (source = target) ONLY for a scalar attribute naming no other target-set entity.
@@ -103,6 +109,12 @@ This hint does not override chunk-only extraction, endpoint rules, carry-over po
 """
 
 
+def format_section_path_block(section_path: str | None) -> str:
+    if not section_path:
+        return ""
+    return f"{_SECTION_PATH_SECTION_TITLE}\n{section_path}\n\n"
+
+
 def build_fact_extract_messages(
         chunk_text: str,
         target_entities: list[CarryOverEntity],
@@ -111,6 +123,7 @@ def build_fact_extract_messages(
         fact_id_mapper: CarryOverIdMapper,
         *,
         recommended_predicates: list[str] | None = None,
+        section_path: str | None = None,
 ) -> tuple[list[ChatMessage], list[str]]:
     warnings: list[str] = []
 
@@ -173,6 +186,7 @@ def build_fact_extract_messages(
     user = (
         f"{entity_section}"
         f"{prev_facts_section}"
+        f"{format_section_path_block(section_path)}"
         f"{format_current_chunk_text_block(chunk_text)}\n\n"
         "Return structured fact changes extracted from this chunk only."
     )

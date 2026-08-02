@@ -1,0 +1,24 @@
+{
+  "response": {
+    "facts": [
+      {
+        "action": "unchanged",
+        "fact": "Dr. Oh-Jin Park operates 3PLINK International as a consulting platform for science-based businesses.",
+        "id": "e1",
+        "predicate": "OPERATES_CONSULTING_PLATFORM"
+      },
+      {
+        "action": "insert",
+        "fact": "Dr. Oh-Jin Park operates from Daejeon, South Korea.",
+        "id": null,
+        "predicate": "OPERATING_LOCATION"
+      },
+      {
+        "action": "insert",
+        "fact": "3PLINK International is located in Daejeon, South Korea.",
+        "id": null,
+        "predicate": "COMPANY_LOCATION"
+      }
+    ]
+  }
+}

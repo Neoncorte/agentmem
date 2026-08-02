@@ -8,31 +8,37 @@
         "target": "e2"
       },
       {
-        "fact": "Neoncorte Bio is a member of the NVIDIA Inception program.",
+        "fact": "Neoncorte Bio sits at the intersection of artificial intelligence and protein & enzyme engineering.",
+        "id": null,
+        "source": "e1",
+        "target": "e3"
+      },
+      {
+        "fact": "Neoncorte Bio is a member of NVIDIA Inception.",
         "id": null,
         "source": "e1",
         "target": "e4"
       },
       {
-        "fact": "Neoncorte Bio is a member of the Nebius for Startups program.",
+        "fact": "Neoncorte Bio is a member of Nebius for Startups.",
         "id": null,
         "source": "e1",
         "target": "e5"
       },
       {
-        "fact": "Neoncorte Bio authored the publication Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI-driven Multiparametric Rational Design.",
+        "fact": "Neoncorte Bio published 'Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI-driven Multiparametric Rational Design'.",
         "id": null,
         "source": "e1",
         "target": "e6"
       },
       {
-        "fact": "Neoncorte Bio authored the publication Rectangular Knot Diagrams Classification with Deep Learning.",
+        "fact": "Neoncorte Bio published 'Rectangular Knot Diagrams Classification with Deep Learning'.",
         "id": null,
         "source": "e1",
         "target": "e7"
       },
       {
-        "fact": "Neoncorte Bio's publications are available on ResearchGate.",
+        "fact": "Neoncorte Bio's publications are hosted on ResearchGate.",
         "id": null,
         "source": "e1",
         "target": "e8"

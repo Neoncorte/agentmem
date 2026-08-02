@@ -237,6 +237,7 @@ async def run_add_document(
                         target_entities=classify_result.target_entities,
                         prev_chunk_facts=prev_chunk_facts,
                         domain_vocabulary=domain_vocabulary,
+                        section_path=draft.section_path,
                     )
                     async with graph.session() as session:
                         classify_result_local = await classify_facts_from_chunk(

@@ -4,9 +4,17 @@ from agentmem.pipeline.chunking import (
 )
 from agentmem.pipeline.prompts.entity_extract import (
     build_entity_extract_messages,
-    format_section_path_block,
+    format_section_path_block as format_entity_section_path_block,
 )
-from agentmem.pipeline.short_id import build_carry_over_id_mapper
+from agentmem.pipeline.prompts.fact_extract import (
+    build_fact_extract_messages,
+    format_section_path_block as format_fact_section_path_block,
+)
+from agentmem.pipeline.short_id import (
+    build_carry_over_id_mapper,
+    build_entity_id_mapper,
+    build_fact_carry_over_id_mapper,
+)
 
 
 def test_format_section_breadcrumb_joins_titles():
@@ -38,8 +46,10 @@ def test_compute_section_breadcrumbs_uses_first_heading_in_chunk():
 
 
 def test_format_section_path_block_omits_when_empty():
-    assert format_section_path_block(None) == ""
-    assert format_section_path_block("") == ""
+    assert format_entity_section_path_block(None) == ""
+    assert format_entity_section_path_block("") == ""
+    assert format_fact_section_path_block(None) == ""
+    assert format_fact_section_path_block("") == ""
 
 
 def test_entity_extract_system_includes_deictic_carry_over_rules():
@@ -64,3 +74,32 @@ def test_entity_extract_system_includes_deictic_carry_over_rules():
     user = messages[1].content
     assert user.index("Section path (background only") < user.index("Current chunk text:")
     assert "About > Platform" in user
+
+
+def test_fact_extract_user_includes_section_path_before_chunk_text():
+    from agentmem.models.extraction import CarryOverEntity
+
+    target_entities = [
+        CarryOverEntity(
+            uuid="a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+            name="Acme Corp",
+            qualifier="Technology company.",
+            summary="Technology company.",
+        ),
+    ]
+    entity_id_mapper = build_entity_id_mapper(target_entities)
+    fact_id_mapper = build_fact_carry_over_id_mapper([])
+    messages, _ = build_fact_extract_messages(
+        "We expanded our platform.",
+        target_entities,
+        [],
+        entity_id_mapper,
+        fact_id_mapper,
+        section_path="About > Platform",
+    )
+    user = messages[1].content
+    assert user.index("Section path (use to restore context") < user.index("<current_chunk_text>")
+    assert "About > Platform" in user
+    system = messages[0].content
+    assert "When a section path is present" in system
+    assert "resolve" in system and "deictic" in system

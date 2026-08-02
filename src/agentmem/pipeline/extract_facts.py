@@ -24,6 +24,7 @@ async def extract_facts_from_chunk(
         target_entities: list[CarryOverEntity],
         prev_chunk_facts: list[CarryOverFact],
         domain_vocabulary: DomainVocabulary | None = None,
+        section_path: str | None = None,
 ) -> FactExtractResult:
     entity_id_mapper = build_entity_id_mapper(target_entities)
     fact_id_mapper = build_fact_carry_over_id_mapper(prev_chunk_facts)
@@ -39,6 +40,7 @@ async def extract_facts_from_chunk(
         entity_id_mapper,
         fact_id_mapper,
         recommended_predicates=recommended_predicates,
+        section_path=section_path,
     )
     response = await llm_client.complete_json(
         messages,
