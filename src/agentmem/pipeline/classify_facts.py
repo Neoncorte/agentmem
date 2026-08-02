@@ -245,6 +245,7 @@ async def classify_facts_from_chunk(
         prev_chunk_facts: list[CarryOverFact],
         target_entities: list[CarryOverEntity],
         domain_vocabulary: DomainVocabulary | None = None,
+        candidates_by_change: list[list[FactClassifyCandidate]] | None = None,
 ) -> FactClassifyResult:
     if not changes:
         return FactClassifyResult(
@@ -252,13 +253,18 @@ async def classify_facts_from_chunk(
             classified=[],
         )
 
-    candidates_by_change = await retrieve_candidates_for_changes(
-        session,
-        graph,
-        embedder_client,
-        tenant_id,
-        changes,
-    )
+    if candidates_by_change is None:
+        candidates_by_change = await retrieve_candidates_for_changes(
+            session,
+            graph,
+            embedder_client,
+            tenant_id,
+            changes,
+        )
+    elif len(candidates_by_change) != len(changes):
+        raise ValueError(
+            "candidates_by_change length must match changes",
+        )
     flat_candidates = [
         candidate
         for candidates in candidates_by_change
