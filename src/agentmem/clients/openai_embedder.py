@@ -1,3 +1,4 @@
+from agentmem.models.errors import AgentMemValidationError
 from openai import AsyncOpenAI
 
 
@@ -10,16 +11,35 @@ class OpenAIEmbedderClient:
             api_key: str,
             base_url: str | None = None,
             embedding_model: str,
+            embedding_dimensions: int | None = None,
     ) -> None:
         self._client = AsyncOpenAI(api_key=api_key, base_url=base_url)
         self._embedding_model = embedding_model
+        self._embedding_dimensions = embedding_dimensions
+
+    def apply_embedding_dimensions(self, embedding_dimensions: int) -> None:
+        """Set expected vector size and pass `dimensions` to the embeddings API."""
+        self._embedding_dimensions = embedding_dimensions
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
         if not texts:
             return []
-        response = await self._client.embeddings.create(
-            model=self._embedding_model,
-            input=texts,
-        )
+        create_kwargs: dict[str, object] = {
+            "model": self._embedding_model,
+            "input": texts,
+        }
+        if self._embedding_dimensions is not None:
+            create_kwargs["dimensions"] = self._embedding_dimensions
+        response = await self._client.embeddings.create(**create_kwargs)
         ordered = sorted(response.data, key=lambda item: item.index)
-        return [item.embedding for item in ordered]
+        vectors = [item.embedding for item in ordered]
+        if self._embedding_dimensions is not None:
+            for index, vector in enumerate(vectors):
+                if len(vector) != self._embedding_dimensions:
+                    raise AgentMemValidationError(
+                        "Embedding API returned vector of length "
+                        f"{len(vector)} for input index {index}, expected "
+                        f"{self._embedding_dimensions}. Ensure embedding_dimensions "
+                        "matches the model output size and the Neo4j vector index.",
+                    )
+        return vectors

@@ -43,10 +43,13 @@ async def main() -> None:
         model="your-extraction-model",
         small_llm_model="your-chunking-model",      # used by the text chunker
     )
+    embedding_dimensions = 1536  # must match model output and Neo4j vector index
+
     embedder_client = OpenAIEmbedderClient(
         api_key="...",
         base_url="https://openrouter.ai/api/v1",
         embedding_model="your-embedding-model",
+        embedding_dimensions=embedding_dimensions,
     )
 
     driver = AsyncGraphDatabase.driver(
@@ -58,7 +61,7 @@ async def main() -> None:
         driver=driver,
         llm_client=llm_client,
         embedder_client=embedder_client,
-        embedding_dimensions=1536,  # must match your embedding model output size
+        embedding_dimensions=embedding_dimensions,
         domain_vocabulary=DomainVocabulary(
             recommended_entity_types=["Person", "Company", "Location"],
             recommended_predicates=["WORKS_AT", "LOCATED_IN"],
@@ -79,7 +82,7 @@ asyncio.run(main())
 | `driver` | `AsyncDriver` | *(required)* | Connected Neo4j async driver. |
 | `llm_client` | `LLMClient` | *(required)* | Client for extraction, classification, and chunking LLM calls during ingest. Must implement `complete_json` and `complete_text`. |
 | `embedder_client` | `EmbedderClient` | *(required)* | Client for embedding text during ingest and search. Must implement `embed(texts) -> list[list[float]]`. |
-| `embedding_dimensions` | `int` | `1536` | Vector index dimensionality. Must match the output size of your embedding model. |
+| `embedding_dimensions` | `int` | `1536` | Vector index dimensionality. Must match the output size of your embedding model. When using `OpenAIEmbedderClient`, this value is also passed as the API `dimensions` parameter (required for MRL models such as Qwen3 Embedding). |
 | `database` | `str \| None` | `None` | Neo4j database name. `None` uses the server default. |
 | `domain_vocabulary` | `DomainVocabulary \| None` | `None` | Optional hints for entity types and predicates passed to LLM prompts during ingest. Empty or omitted vocabulary is ignored. |
 
@@ -88,9 +91,11 @@ asyncio.run(main())
 | Client | Purpose |
 |---|---|
 | `OpenAIJsonObjectClient` | OpenAI-compatible chat completions with JSON object responses for structured extraction. |
-| `OpenAIEmbedderClient` | OpenAI-compatible embeddings API. |
+| `OpenAIEmbedderClient` | OpenAI-compatible embeddings API. Accepts optional `embedding_dimensions` to request a specific vector size from MRL models. |
 
 Both accept an optional `base_url` for proxies and third-party providers.
+
+`create_knowledge_base` applies `embedding_dimensions` to an `OpenAIEmbedderClient` automatically, so the Neo4j vector index and the embeddings API stay aligned even if you omit `embedding_dimensions` on the client constructor.
 
 ### Direct construction (advanced)
 
