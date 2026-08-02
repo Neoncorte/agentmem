@@ -6,6 +6,12 @@
         "id": "e1",
         "name": null,
         "qualifier": null
+      },
+      {
+        "action": "unchanged",
+        "id": "e2",
+        "name": null,
+        "qualifier": null
       }
     ]
   }

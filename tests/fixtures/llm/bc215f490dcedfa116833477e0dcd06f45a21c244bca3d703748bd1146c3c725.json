@@ -1,0 +1,11 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "update",
+        "id": "e1",
+        "summary": "Acme Corp is a company that operates in North America through its regional operations unit, North America Operations, which manages distribution centers across Canada and the United States. The company also operates in the European expansion domain and the Customer Success domain, with activities referenced across multiple regions and product lines."
+      }
+    ]
+  }
+}

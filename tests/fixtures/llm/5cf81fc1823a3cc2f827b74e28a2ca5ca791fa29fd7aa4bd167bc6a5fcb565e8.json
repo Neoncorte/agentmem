@@ -1,0 +1,26 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "update",
+        "id": "e1",
+        "summary": "Acme Corp is a company that operates in North America through its regional operations unit, North America Operations. This unit manages distribution centers across Canada and the United States for Acme Corp."
+      },
+      {
+        "action": "update",
+        "id": "e2",
+        "summary": "North America Operations is a regional operations unit of Acme Corp. It manages distribution centers across Canada and the United States for the company, serving as Acme Corp's operational arm in North America."
+      },
+      {
+        "action": "update",
+        "id": "e3",
+        "summary": "Canada is a country where Acme Corp, through its North America Operations unit, manages distribution centers as part of its regional operations."
+      },
+      {
+        "action": "update",
+        "id": "e4",
+        "summary": "The United States is a country where Acme Corp, through its North America Operations unit, manages distribution centers as part of its regional operations."
+      }
+    ]
+  }
+}

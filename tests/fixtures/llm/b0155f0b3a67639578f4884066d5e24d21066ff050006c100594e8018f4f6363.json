@@ -1,0 +1,36 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "update",
+        "id": "e1",
+        "summary": "Neoncorte Bio is a company at the intersection of artificial intelligence and protein & enzyme engineering. Its team of computational biologists, bioinformaticians, and machine-learning experts provides AI-powered solutions for enzyme engineering, protein engineering, aptamer design, and antibody discovery. The company serves biotech and pharma companies, academic labs, diagnostics developers, CROs, and industrial manufacturers, offering flexible pricing models and collaborative experimental validation support."
+      },
+      {
+        "action": "update",
+        "id": "e2",
+        "summary": "NVIDIA Inception is a global AI program that offers members access to cutting-edge GPU technologies, expert guidance, and a global AI ecosystem. Neoncorte Bio is listed as a proud member."
+      },
+      {
+        "action": "update",
+        "id": "e3",
+        "summary": "Nebius for Startups is a program providing high-performance compute infrastructure optimized for large-scale AI workloads and technical support. Neoncorte Bio is listed as a proud member."
+      },
+      {
+        "action": "update",
+        "id": "e4",
+        "summary": "Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI\u2011driven Multiparametric Rational Design is a publication from July 2024 by Neoncorte Bio. It is available to read on ResearchGate."
+      },
+      {
+        "action": "update",
+        "id": "e5",
+        "summary": "Rectangular Knot Diagrams Classification with Deep Learning is a publication from October 2022 by Neoncorte Bio. It is available to read on ResearchGate."
+      },
+      {
+        "action": "update",
+        "id": "e6",
+        "summary": "ResearchGate is an online platform that hosts Neoncorte Bio's publications and research profile. The company's publications, including 'Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI\u2011driven Multiparametric Rational Design' and 'Rectangular Knot Diagrams Classification with Deep Learning,' are accessible there."
+      }
+    ]
+  }
+}

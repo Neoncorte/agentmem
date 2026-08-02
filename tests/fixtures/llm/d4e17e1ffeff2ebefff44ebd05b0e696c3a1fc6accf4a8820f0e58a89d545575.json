@@ -1,0 +1,36 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "update",
+        "id": "e1",
+        "summary": "Lignum Inc. is a biomaterials company based in Daejeon, South Korea, with approximately 10 employees. It has raised around $500K and is building a demo plant. The company's core technology is SSEIF\u00ae Biofiller, a chemical/physical processing method for lignin used in automotive plastics. Its wet-lab infrastructure is focused on materials science, such as polymer characterization and injection molding."
+      },
+      {
+        "action": "update",
+        "id": "e2",
+        "summary": "SSEIF\u00ae Biofiller is the core technology of Lignum Inc. It is a chemical and physical processing method for lignin, a biomaterial, developed for application in automotive plastics. The technology represents Lignum's focus on industrial biotech applications rather than protein engineering or traditional biotech R&D."
+      },
+      {
+        "action": "update",
+        "id": "e3",
+        "summary": "Dr. Oh-Jin Park is an individual associated with Lignum Inc. in Daejeon, South Korea. He has an impressive publication history in biocatalysis, including work on enzyme-catalyzed synthesis and chiral lactones, though this expertise is not currently applied at Lignum. He operates 3PLINK International as a consulting platform and maintains an academic position with international collaborations, such as within the ExpandFibre ecosystem."
+      },
+      {
+        "action": "update",
+        "id": "e4",
+        "summary": "3PLINK International is a consulting platform for 'science-based businesses' operated by Dr. Oh-Jin Park. It serves as a potential networking intermediary, as Dr. Park could use it to broker introductions to biotech clients or identify opportunities where other technologies, like those from Neoncorte, could apply to biorefinery enzyme optimization."
+      },
+      {
+        "action": "update",
+        "id": "e5",
+        "summary": "The ExpandFibre ecosystem is an international collaboration network. Dr. Oh-Jin Park, who is associated with Lignum Inc. in Daejeon, South Korea, maintains an academic position that includes participation in this ecosystem, indicating his connections to international research and industry networks."
+      },
+      {
+        "action": "update",
+        "id": "e6",
+        "summary": "Neoncorte is a company whose technology is mentioned as a potential area of application. It is speculated that Dr. Oh-Jin Park, through his consulting platform 3PLINK International, could identify opportunities where Neoncorte's technology might be applied to biorefinery enzyme optimization, though this is considered a speculative networking possibility."
+      }
+    ]
+  }
+}
