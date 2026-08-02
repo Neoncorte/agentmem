@@ -51,7 +51,7 @@ def test_entity_extract_system_includes_deictic_carry_over_rules():
     )
     system = messages[0].content
     assert "deictic or generic organizational reference" in system
-    assert "unchanged e1 — deictic" in system
+    assert 'id=e12 "Acme Corp" — unchanged' in system
     assert "Acme Corp team" in system
 
     messages = build_entity_extract_messages(

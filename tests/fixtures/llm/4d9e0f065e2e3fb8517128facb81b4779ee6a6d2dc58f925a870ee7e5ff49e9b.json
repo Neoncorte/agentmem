@@ -1,0 +1,12 @@
+{
+  "response": {
+    "facts": [
+      {
+        "fact": "Acme Corp now operates across twelve U.S. states through its expanded North America Operations network.",
+        "id": "e1",
+        "source": "e1",
+        "target": "e2"
+      }
+    ]
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "insert",
+        "entity_type": "Organization",
+        "id": null,
+        "name": "Lignum Inc.",
+        "qualifier": "Biomaterials company in Daejeon, South Korea, developing SSEIF\u00ae Biofiller technology for automotive plastics."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Technology",
+        "id": null,
+        "name": "SSEIF\u00ae Biofiller",
+        "qualifier": "Lignum's chemical/physical processing technology for lignin, used in automotive plastics."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Person",
+        "id": null,
+        "name": "Dr. Oh-Jin Park",
+        "qualifier": "Individual with a biocatalysis publication history who operates 3PLINK International and maintains an academic position."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Organization",
+        "id": null,
+        "name": "3PLINK International",
+        "qualifier": "Consulting platform for 'science-based businesses' operated by Dr. Oh-Jin Park."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Organization",
+        "id": null,
+        "name": "ExpandFibre ecosystem",
+        "qualifier": "International collaboration ecosystem associated with Dr. Oh-Jin Park's academic position."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Organization",
+        "id": null,
+        "name": "Neoncorte",
+        "qualifier": "Company whose technology is mentioned as potentially applicable to biorefinery enzyme optimization."
+      }
+    ]
+  }
+}

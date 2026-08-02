@@ -1,0 +1,138 @@
+{
+  "response": {
+    "facts": [
+      {
+        "fact": "Neoncorte Bio sits at the intersection of artificial intelligence and protein & enzyme engineering.",
+        "id": null,
+        "source": "e1",
+        "target": "e2"
+      },
+      {
+        "fact": "Neoncorte Bio is a member of the NVIDIA Inception program.",
+        "id": null,
+        "source": "e1",
+        "target": "e4"
+      },
+      {
+        "fact": "Neoncorte Bio is a member of the Nebius for Startups program.",
+        "id": null,
+        "source": "e1",
+        "target": "e5"
+      },
+      {
+        "fact": "Neoncorte Bio authored the publication Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI-driven Multiparametric Rational Design.",
+        "id": null,
+        "source": "e1",
+        "target": "e6"
+      },
+      {
+        "fact": "Neoncorte Bio authored the publication Rectangular Knot Diagrams Classification with Deep Learning.",
+        "id": null,
+        "source": "e1",
+        "target": "e7"
+      },
+      {
+        "fact": "Neoncorte Bio's publications are available on ResearchGate.",
+        "id": null,
+        "source": "e1",
+        "target": "e8"
+      },
+      {
+        "fact": "Neoncorte Bio provides AI-powered solutions for enzyme engineering.",
+        "id": null,
+        "source": "e1",
+        "target": "e9"
+      },
+      {
+        "fact": "Neoncorte Bio provides protein engineering services.",
+        "id": null,
+        "source": "e1",
+        "target": "e10"
+      },
+      {
+        "fact": "Neoncorte Bio provides aptamer design services.",
+        "id": null,
+        "source": "e1",
+        "target": "e11"
+      },
+      {
+        "fact": "Neoncorte Bio provides antibody discovery services.",
+        "id": null,
+        "source": "e1",
+        "target": "e12"
+      },
+      {
+        "fact": "Biotech and pharma companies can benefit from Neoncorte Bio's solutions.",
+        "id": null,
+        "source": "e1",
+        "target": "e13"
+      },
+      {
+        "fact": "Academic labs can benefit from Neoncorte Bio's solutions.",
+        "id": null,
+        "source": "e1",
+        "target": "e14"
+      },
+      {
+        "fact": "Diagnostics developers can benefit from Neoncorte Bio's solutions.",
+        "id": null,
+        "source": "e1",
+        "target": "e15"
+      },
+      {
+        "fact": "CROs can benefit from Neoncorte Bio's solutions.",
+        "id": null,
+        "source": "e1",
+        "target": "e16"
+      },
+      {
+        "fact": "Industrial manufacturers can benefit from Neoncorte Bio's solutions.",
+        "id": null,
+        "source": "e1",
+        "target": "e17"
+      },
+      {
+        "fact": "Neoncorte Bio's AI platform integrates deep learning.",
+        "id": null,
+        "source": "e18",
+        "target": "e19"
+      },
+      {
+        "fact": "Neoncorte Bio's AI platform integrates molecular dynamics.",
+        "id": null,
+        "source": "e18",
+        "target": "e20"
+      },
+      {
+        "fact": "Neoncorte Bio's AI platform integrates data-driven predictive modeling.",
+        "id": null,
+        "source": "e18",
+        "target": "e21"
+      },
+      {
+        "fact": "Neoncorte Bio can engineer enzymes.",
+        "id": null,
+        "source": "e1",
+        "target": "e22"
+      },
+      {
+        "fact": "Neoncorte Bio can engineer therapeutic proteins.",
+        "id": null,
+        "source": "e1",
+        "target": "e23"
+      },
+      {
+        "fact": "Neoncorte Bio can engineer aptamers.",
+        "id": null,
+        "source": "e1",
+        "target": "e24"
+      },
+      {
+        "fact": "Neoncorte Bio can engineer antibodies, including bispecific formats.",
+        "id": null,
+        "source": "e1",
+        "target": "e25"
+      }
+    ]
+  }
+}

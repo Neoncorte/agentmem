@@ -2,7 +2,7 @@
 
 ## North America Operations
 
-This is paragraph 1 in North America Operations. It contains enough filler text to contribute to the chunk size budget. Acme Corp operates in this domain and is referenced for entity extraction across multiple regions and product lines.
+This is paragraph 1 in North America Operations. It contains enough filler text to contribute to the chunk size budget. Acme Corp operates in North America through North America Operations, its regional operations unit. North America Operations manages distribution centers across Canada and the United States for Acme Corp.
 
 This is paragraph 2 in North America Operations. It contains enough filler text to contribute to the chunk size budget. Acme Corp operates in this domain and is referenced for entity extraction across multiple regions and product lines.
 

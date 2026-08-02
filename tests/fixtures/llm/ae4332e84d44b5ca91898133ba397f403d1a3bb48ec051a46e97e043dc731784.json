@@ -1,0 +1,138 @@
+{
+  "response": {
+    "facts": [
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio sits at the intersection of artificial intelligence and protein & enzyme engineering.",
+        "id": null,
+        "predicate": "OPERATES_AT_INTERSECTION"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio is a member of the NVIDIA Inception program.",
+        "id": null,
+        "predicate": "MEMBER_OF_PROGRAM"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio is a member of the Nebius for Startups program.",
+        "id": null,
+        "predicate": "MEMBER_OF_PROGRAM"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio authored the publication Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI-driven Multiparametric Rational Design.",
+        "id": null,
+        "predicate": "AUTHORED_PUBLICATION"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio authored the publication Rectangular Knot Diagrams Classification with Deep Learning.",
+        "id": null,
+        "predicate": "AUTHORED_PUBLICATION"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio's publications are available on ResearchGate.",
+        "id": null,
+        "predicate": "PUBLICATIONS_AVAILABLE_ON"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio provides AI-powered solutions for enzyme engineering.",
+        "id": null,
+        "predicate": "PROVIDES_SOLUTIONS"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio provides protein engineering services.",
+        "id": null,
+        "predicate": "PROVIDES_SERVICES"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio provides aptamer design services.",
+        "id": null,
+        "predicate": "PROVIDES_SERVICES"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio provides antibody discovery services.",
+        "id": null,
+        "predicate": "PROVIDES_SERVICES"
+      },
+      {
+        "action": "insert",
+        "fact": "Biotech and pharma companies can benefit from Neoncorte Bio's solutions.",
+        "id": null,
+        "predicate": "BENEFITS_FROM_SOLUTIONS"
+      },
+      {
+        "action": "insert",
+        "fact": "Academic labs can benefit from Neoncorte Bio's solutions.",
+        "id": null,
+        "predicate": "BENEFITS_FROM_SOLUTIONS"
+      },
+      {
+        "action": "insert",
+        "fact": "Diagnostics developers can benefit from Neoncorte Bio's solutions.",
+        "id": null,
+        "predicate": "BENEFITS_FROM_SOLUTIONS"
+      },
+      {
+        "action": "insert",
+        "fact": "CROs can benefit from Neoncorte Bio's solutions.",
+        "id": null,
+        "predicate": "BENEFITS_FROM_SOLUTIONS"
+      },
+      {
+        "action": "insert",
+        "fact": "Industrial manufacturers can benefit from Neoncorte Bio's solutions.",
+        "id": null,
+        "predicate": "BENEFITS_FROM_SOLUTIONS"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio's AI platform integrates deep learning.",
+        "id": null,
+        "predicate": "AI_PLATFORM_INTEGRATES"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio's AI platform integrates molecular dynamics.",
+        "id": null,
+        "predicate": "AI_PLATFORM_INTEGRATES"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio's AI platform integrates data-driven predictive modeling.",
+        "id": null,
+        "predicate": "AI_PLATFORM_INTEGRATES"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio can engineer enzymes.",
+        "id": null,
+        "predicate": "CAN_ENGINEER"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio can engineer therapeutic proteins.",
+        "id": null,
+        "predicate": "CAN_ENGINEER"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio can engineer aptamers.",
+        "id": null,
+        "predicate": "CAN_ENGINEER"
+      },
+      {
+        "action": "insert",
+        "fact": "Neoncorte Bio can engineer antibodies, including bispecific formats.",
+        "id": null,
+        "predicate": "CAN_ENGINEER"
+      }
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "response": {
+    "facts": [
+      {
+        "fact": "Acme Corp operates in North America through North America Operations.",
+        "id": null,
+        "source": "e1",
+        "target": "e2"
+      },
+      {
+        "fact": "North America Operations manages distribution centers across Canada for Acme Corp.",
+        "id": null,
+        "source": "e2",
+        "target": "e3"
+      },
+      {
+        "fact": "North America Operations manages distribution centers across the United States for Acme Corp.",
+        "id": null,
+        "source": "e2",
+        "target": "e4"
+      }
+    ]
+  }
+}

@@ -32,13 +32,12 @@ async def test_entity_extract_hint_search_warm_graph(
     )
 
     chunk_text = load_document("lignum_followup.md")
-    async with neo4j_driver.session() as session:
-        hits = await search_entity_extract_hint(
-            session,
-            tenant_id=tenant_id,
-            chunk_text=chunk_text,
-            embedder_client=replay_embedder,
-        )
+    hits = await search_entity_extract_hint(
+        knowledge_base._graph,
+        tenant_id=tenant_id,
+        chunk_text=chunk_text,
+        embedder_client=replay_embedder,
+    )
 
     assert hits
     names = {hit.entity.canonical_name for hit in hits}
@@ -127,14 +126,13 @@ async def test_entity_extract_hint_carry_over_includes_graph_entities(
         load_document("lignum_followup.md"),
         ContentType.MARKDOWN,
     )
-    async with neo4j_driver.session() as session:
-        hits = await search_entity_extract_hint(
-            session,
-            tenant_id=tenant_id,
-            chunk_text=chunk_text,
-            embedder_client=replay_embedder,
-        )
-        hint = build_entity_extract_carry_over_hint([], hits)
+    hits = await search_entity_extract_hint(
+        knowledge_base._graph,
+        tenant_id=tenant_id,
+        chunk_text=chunk_text,
+        embedder_client=replay_embedder,
+    )
+    hint = build_entity_extract_carry_over_hint([], hits)
 
     assert hint
     hint_names = {entity.name for entity in hint}

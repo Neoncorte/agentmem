@@ -1,0 +1,181 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "insert",
+        "entity_type": "Company",
+        "id": null,
+        "name": "Neoncorte Bio",
+        "qualifier": "Company at the intersection of AI and protein/enzyme engineering."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Field",
+        "id": null,
+        "name": "artificial intelligence",
+        "qualifier": "Discipline or field mentioned as part of Neoncorte Bio's focus."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Field",
+        "id": null,
+        "name": "protein & enzyme engineering",
+        "qualifier": "Discipline or field mentioned as part of Neoncorte Bio's focus."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Program",
+        "id": null,
+        "name": "NVIDIA Inception",
+        "qualifier": "Named global AI program the company is a member of."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Program",
+        "id": null,
+        "name": "Nebius for Startups",
+        "qualifier": "Named global AI program the company is a member of."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Publication",
+        "id": null,
+        "name": "Enhancing the Reverse Transcriptase Function in Taq Polymerase via AI-driven Multiparametric Rational Design",
+        "qualifier": "Publication by Neoncorte Bio from July 2024."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Publication",
+        "id": null,
+        "name": "Rectangular Knot Diagrams Classification with Deep Learning",
+        "qualifier": "Publication from October 2022."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Platform",
+        "id": null,
+        "name": "ResearchGate",
+        "qualifier": "Platform where the company's publications are hosted."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Service",
+        "id": null,
+        "name": "AI-powered solutions for enzyme engineering",
+        "qualifier": "Service provided by Neoncorte Bio for enzyme engineering."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Service",
+        "id": null,
+        "name": "protein engineering",
+        "qualifier": "Service or field of focus for Neoncorte Bio."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Service",
+        "id": null,
+        "name": "aptamer design",
+        "qualifier": "Service or field of focus for Neoncorte Bio."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Service",
+        "id": null,
+        "name": "antibody discovery",
+        "qualifier": "Service or field of focus for Neoncorte Bio."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Customer Type",
+        "id": null,
+        "name": "Biotech and pharma companies",
+        "qualifier": "Customer type that can benefit from Neoncorte Bio's solutions."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Customer Type",
+        "id": null,
+        "name": "academic labs",
+        "qualifier": "Customer type that can benefit from Neoncorte Bio's solutions."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Customer Type",
+        "id": null,
+        "name": "diagnostics developers",
+        "qualifier": "Customer type that can benefit from Neoncorte Bio's solutions."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Customer Type",
+        "id": null,
+        "name": "CROs",
+        "qualifier": "Customer type that can benefit from Neoncorte Bio's solutions."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Customer Type",
+        "id": null,
+        "name": "industrial manufacturers",
+        "qualifier": "Customer type that can benefit from Neoncorte Bio's solutions."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Platform",
+        "id": null,
+        "name": "AI platform",
+        "qualifier": "Platform by Neoncorte Bio that integrates deep learning, molecular dynamics, and predictive modeling."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Technology",
+        "id": null,
+        "name": "deep learning",
+        "qualifier": "Technology integrated into Neoncorte Bio's AI platform."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Technology",
+        "id": null,
+        "name": "molecular dynamics",
+        "qualifier": "Technology integrated into Neoncorte Bio's AI platform."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Technology",
+        "id": null,
+        "name": "data-driven predictive modeling",
+        "qualifier": "Technology integrated into Neoncorte Bio's AI platform."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Molecule Type",
+        "id": null,
+        "name": "Enzymes",
+        "qualifier": "Type of molecule that can be engineered by Neoncorte Bio."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Molecule Type",
+        "id": null,
+        "name": "therapeutic proteins",
+        "qualifier": "Type of molecule that can be engineered by Neoncorte Bio."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Molecule Type",
+        "id": null,
+        "name": "aptamers",
+        "qualifier": "Type of molecule that can be engineered by Neoncorte Bio."
+      },
+      {
+        "action": "insert",
+        "entity_type": "Molecule Type",
+        "id": null,
+        "name": "antibodies",
+        "qualifier": "Type of molecule that can be engineered by Neoncorte Bio, including bispecific formats."
+      }
+    ]
+  }
+}

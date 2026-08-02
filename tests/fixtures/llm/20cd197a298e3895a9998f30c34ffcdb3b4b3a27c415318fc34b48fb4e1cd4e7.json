@@ -1,0 +1,30 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": null,
+        "id": null,
+        "name": "Acme Corp",
+        "qualifier": "Company operating in North America through its regional operations unit"
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "North America Operations",
+        "qualifier": "Acme Corp's regional operations unit managing distribution centers in Canada and the United States"
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "Canada",
+        "qualifier": "Country where Acme Corp manages distribution centers"
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "United States",
+        "qualifier": "Country where Acme Corp manages distribution centers"
+      }
+    ]
+  }
+}
