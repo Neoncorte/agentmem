@@ -51,6 +51,43 @@ Do not extract
 - Do not assign predicates, temporal fields, or evidence quotes.
 """
 
+_FACT_NEGATIVE_EXAMPLES = """
+NEGATIVE EXAMPLES (illustrative — apply the same logic to the current chunk):
+
+<EXAMPLE>
+Chunk text: "Horizon Systems provides Data Migration Suite and Audit Portal to enterprise clients."
+Target entities: e1 Horizon Systems (Company), e2 Data Migration Suite (Product), e3 Audit Portal (Product)
+Good: directed facts e1→e2 and e1→e3 ("Horizon Systems provides Data Migration Suite…").
+Do NOT: self-loop on e2 or e3 ("Data Migration Suite is an enterprise product") when the chunk names the
+provider org and a provide/offering relation — use directed edges between the two distinct entities.
+</EXAMPLE>
+
+<EXAMPLE>
+Chunk text: "Dr. Ana Morales – Director of Research at Cedar Institute. 18 years in structural biology."
+Target entities: e1 Dr. Ana Morales (Person), e2 Cedar Institute (Organization)
+Good: directed e1→e2 "Dr. Ana Morales is Director of Research at Cedar Institute" (role title names a
+second target-set entity).
+Do NOT: only a self-loop e1→e1 about years of experience while omitting the role-at-org edge in the
+same line — when the chunk states a person's role at another target-set entity, source and target must
+be those two distinct entities, not a self-loop.
+</EXAMPLE>
+
+<EXAMPLE>
+Previous-chunk facts: f1 fact="Lakeside Manufacturing is headquartered in Portland." source=e1 target=e2
+Chunk text: "Lakeside Manufacturing moved its headquarters to Chicago."
+Good: update f1 (include id) with revised fact text and/or endpoints reflecting the move.
+Do NOT: re-emit f1 unchanged — carry-over facts with no material change must be omitted from output.
+Do NOT: output f1 unchanged and also add a new duplicate fact for the same relationship.
+</EXAMPLE>
+
+<EXAMPLE>
+Chunk text: "Pioneer Analytics joined the Open Science Consortium."
+Target entities: e1 Pioneer Analytics (Company), e2 Open Science Consortium (Program)
+Good: e1→e2 "Pioneer Analytics joined the Open Science Consortium" (grammatical subject → source).
+Do NOT: e2→e1 with swapped endpoints unless the chunk states the relationship in that direction.
+</EXAMPLE>
+"""
+
 _OUTPUT_DISCIPLINE = """
 OUTPUT DISCIPLINE:
 - Per fact item, output fields in order: fact, source, target (id only for carry-over updates).
@@ -120,7 +157,7 @@ def build_fact_extract_messages(
             f"{json.dumps(carry_over_payload, ensure_ascii=False, indent=2)}\n\n"
         )
 
-    rules_block = _FACT_RULES.strip()
+    rules_block = f"{_FACT_RULES.strip()}\n\n{_FACT_NEGATIVE_EXAMPLES.strip()}"
     if recommended_predicates:
         hint_labels = format_predicates_for_extract_hint(recommended_predicates)
         rules_block = (
