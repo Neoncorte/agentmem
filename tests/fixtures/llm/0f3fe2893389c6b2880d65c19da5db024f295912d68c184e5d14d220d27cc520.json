@@ -1,0 +1,18 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "unchanged",
+        "id": "e1",
+        "name": null,
+        "qualifier": null
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "Customer Success",
+        "qualifier": "Business domain that Acme Corp operates in across multiple regions and product lines"
+      }
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "unchanged",
+        "id": "e1",
+        "name": null,
+        "qualifier": null
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "Product Roadmap",
+        "qualifier": "Acme Corp's product development plan or document"
+      }
+    ]
+  }
+}

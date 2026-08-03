@@ -1,0 +1,24 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "unchanged",
+        "id": "e1",
+        "name": null,
+        "qualifier": null
+      },
+      {
+        "action": "unchanged",
+        "id": "e2",
+        "name": null,
+        "qualifier": null
+      },
+      {
+        "action": null,
+        "id": null,
+        "name": "Daejeon",
+        "qualifier": "City in South Korea where Dr. Oh-Jin Park operates 3PLINK International."
+      }
+    ]
+  }
+}

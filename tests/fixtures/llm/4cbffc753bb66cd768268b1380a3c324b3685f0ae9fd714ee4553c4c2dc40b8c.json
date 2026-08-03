@@ -1,0 +1,12 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "unchanged",
+        "id": "e1",
+        "name": "Acme Corp",
+        "qualifier": "Company operating in North America through its regional operations unit"
+      }
+    ]
+  }
+}

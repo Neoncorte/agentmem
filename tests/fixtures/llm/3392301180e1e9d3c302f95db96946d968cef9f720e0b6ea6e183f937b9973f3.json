@@ -1,0 +1,16 @@
+{
+  "response": {
+    "entities": [
+      {
+        "action": "unchanged",
+        "id": "e1",
+        "summary": null
+      },
+      {
+        "action": "update",
+        "id": "e2",
+        "summary": "Customer Success is a business domain that Acme Corp operates in across multiple regions and product lines. It is referenced throughout the provided content, indicating it is a key area of focus for the company's regional operations."
+      }
+    ]
+  }
+}

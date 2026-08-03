@@ -21,9 +21,11 @@ from neo4j import AsyncGraphDatabase
 from pathlib import Path
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import LogMessageWaitStrategy
+from agentmem.devtools.openrouter_env import provider_from_env
 from tests.helpers import (
     REPLAY_EMBEDDING_DIMENSIONS,
     REPLAY_EMBEDDING_MODEL,
+    REPLAY_EMBEDDING_MODEL_PROVIDER,
     REPLAY_LLM_MODEL,
     REPLAY_LLM_MODEL_PROVIDER,
     REPLAY_SMALL_LLM_MODEL_PROVIDER,
@@ -145,8 +147,11 @@ def replay_llm():
         base_url=os.environ.get("OPENAI_BASE_URL"),
         model=model,
         small_llm_model=small_llm_model,
-        model_provider=REPLAY_LLM_MODEL_PROVIDER,
-        small_llm_model_provider=REPLAY_SMALL_LLM_MODEL_PROVIDER,
+        model_provider=provider_from_env("OPENAI_MODEL_PROVIDER", REPLAY_LLM_MODEL_PROVIDER),
+        small_llm_model_provider=provider_from_env(
+            "OPENAI_SMALL_LLM_MODEL_PROVIDER",
+            REPLAY_SMALL_LLM_MODEL_PROVIDER,
+        ),
     )
     return ReplayLLMClient(live, model=model, small_llm_model=small_llm_model)
 
@@ -177,6 +182,10 @@ def replay_embedder():
         api_key=os.environ.get("OPENAI_API_KEY", "test-key"),
         base_url=os.environ.get("OPENAI_BASE_URL"),
         embedding_model=os.environ.get("OPENAI_EMBEDDING_MODEL", REPLAY_EMBEDDING_MODEL),
+        embedding_model_provider=provider_from_env(
+            "OPENAI_EMBEDDING_MODEL_PROVIDER",
+            REPLAY_EMBEDDING_MODEL_PROVIDER,
+        ),
     )
     return ReplayEmbedderClient(
         live,

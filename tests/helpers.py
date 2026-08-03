@@ -31,16 +31,23 @@ EXPECTED_DIR = FIXTURES_ROOT / "expected"
 # Fixed reference time keeps LLM replay fingerprints stable across runs.
 REFERENCE_TIME = datetime(2025, 6, 1, 12, 0, 0, tzinfo=UTC)
 
+from agentmem.devtools.openrouter_env import (
+    DEFAULT_EMBEDDING_DIMENSIONS,
+    DEFAULT_EMBEDDING_MODEL,
+    DEFAULT_EMBEDDING_MODEL_PROVIDER,
+    DEFAULT_LLM_MODEL,
+    DEFAULT_LLM_MODEL_PROVIDER,
+    DEFAULT_SMALL_LLM_MODEL_PROVIDER,
+)
+
 # Models/dimensions for record/replay fixture fingerprints. Must match committed
 # fixtures and .env.example; CI has no .env and uses these defaults via conftest.
-REPLAY_LLM_MODEL = "xiaomi/mimo-v2.5-pro"
-REPLAY_LLM_MODEL_PROVIDER = {
-    "order": ["xiaomi/fp8"],
-    "allow_fallbacks": True,
-}
-REPLAY_SMALL_LLM_MODEL_PROVIDER = None
-REPLAY_EMBEDDING_MODEL = "qwen/qwen3-embedding-8b"
-REPLAY_EMBEDDING_DIMENSIONS = 4096
+REPLAY_LLM_MODEL = DEFAULT_LLM_MODEL
+REPLAY_LLM_MODEL_PROVIDER = DEFAULT_LLM_MODEL_PROVIDER
+REPLAY_SMALL_LLM_MODEL_PROVIDER = DEFAULT_SMALL_LLM_MODEL_PROVIDER
+REPLAY_EMBEDDING_MODEL = DEFAULT_EMBEDDING_MODEL
+REPLAY_EMBEDDING_MODEL_PROVIDER = DEFAULT_EMBEDDING_MODEL_PROVIDER
+REPLAY_EMBEDDING_DIMENSIONS = DEFAULT_EMBEDDING_DIMENSIONS
 
 # Carry-over after chunk 0 of multi_section_long.md (integration UUID sequence).
 MULTI_SECTION_CARRY_OVER_ENTITIES = [
