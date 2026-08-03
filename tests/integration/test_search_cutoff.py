@@ -1,6 +1,9 @@
 import pytest
 
-from agentmem.config import MIN_FUZZY_SCORE
+from agentmem.config import (
+    MIN_FUZZY_SCORE,
+    RELATIVE_CUTOFF,
+)
 from agentmem.models.enums import (
     ContentType,
     SourceType,
@@ -52,10 +55,10 @@ async def test_search_relative_cutoff_excludes_weak_tail(knowledge_base, tenant_
 
     if results.entities:
         top_score = results.entities[0].score
-        assert all(hit.score >= top_score * 0.35 for hit in results.entities)
+        assert all(hit.score >= top_score * RELATIVE_CUTOFF for hit in results.entities)
     if results.facts:
         top_score = results.facts[0].score
-        assert all(hit.score >= top_score * 0.35 for hit in results.facts)
+        assert all(hit.score >= top_score * RELATIVE_CUTOFF for hit in results.facts)
 
 
 @pytest.mark.integration
@@ -85,4 +88,4 @@ async def test_search_chunks_only_uses_fuzzy_scores_and_cutoff(
         assert 0.0 <= hit.score <= 1.0
         assert hit.score >= MIN_FUZZY_SCORE
     top_score = results.chunks[0].score
-    assert all(hit.score >= top_score * 0.35 for hit in results.chunks)
+    assert all(hit.score >= top_score * RELATIVE_CUTOFF for hit in results.chunks)

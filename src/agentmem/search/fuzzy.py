@@ -8,7 +8,7 @@ T = TypeVar("T")
 def fuzzy_token_set_score(query: str, text: str) -> float:
     if not query.strip() or not text.strip():
         return 0.0
-    return fuzz.token_set_ratio(query, text) / 100.0
+    return fuzz.partial_token_set_ratio(query, text) / 100.0
 
 
 def entity_text_for_fuzzy(

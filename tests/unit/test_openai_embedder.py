@@ -9,6 +9,24 @@ from unittest.mock import (
 
 
 @pytest.mark.asyncio
+async def test_openai_embedder_passes_embedding_model_provider_via_extra_body():
+    embedding_model_provider = {"order": ["siliconflow/fp8"], "allow_fallbacks": False}
+    client = OpenAIEmbedderClient(
+        api_key="test-key",
+        embedding_model="qwen/qwen3-embedding-8b",
+        embedding_model_provider=embedding_model_provider,
+    )
+    mock_item = MagicMock(index=0, embedding=[0.1] * 1536)
+    mock_response = MagicMock(data=[mock_item])
+    create = AsyncMock(return_value=mock_response)
+
+    with patch.object(client._client.embeddings, "create", create):
+        await client.embed(["hello"])
+
+    assert create.await_args.kwargs["extra_body"] == {"provider": embedding_model_provider}
+
+
+@pytest.mark.asyncio
 async def test_openai_embedder_passes_dimensions_to_api():
     client = OpenAIEmbedderClient(
         api_key="test-key",

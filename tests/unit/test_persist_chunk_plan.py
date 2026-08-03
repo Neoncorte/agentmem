@@ -8,7 +8,10 @@ from agentmem.models.extraction import (
     ClassifiedFactChange,
 )
 from agentmem.models.fact import Fact
-from agentmem.pipeline.normalize import compute_fact_hash
+from agentmem.pipeline.normalize import (
+    compute_fact_hash,
+    entity_embedding_text,
+)
 from agentmem.pipeline.persist_chunk import (
     build_entity_writes_for_classified,
     build_fact_writes_for_classified,
@@ -261,6 +264,16 @@ def test_collect_embedding_batch_unified_indexing():
             aliases=[],
             name_embedding=None,
         ),
+        EntityWrite(
+            action="update",
+            entity_uuid="00000009-0000-4000-8000-000000000009",
+            canonical_name="Same Name",
+            qualifier="Updated qualifier.",
+            summary="Summary.",
+            entity_type=None,
+            aliases=[],
+            name_embedding=None,
+        ),
     ]
     fact_writes = [
         FactWrite(
@@ -304,6 +317,11 @@ def test_collect_embedding_batch_unified_indexing():
                 "00000006-0000-4000-8000-000000000006",
                 "Same Name",
             ),
+            "00000009-0000-4000-8000-000000000009": _entity(
+                "00000009-0000-4000-8000-000000000009",
+                "Same Name",
+                qualifier="Old qualifier.",
+            ),
         },
         existing_facts={
             fact_uuid: _fact(
@@ -316,14 +334,16 @@ def test_collect_embedding_batch_unified_indexing():
     )
 
     assert texts == [
-        "New Entity",
-        "Renamed Entity",
+        entity_embedding_text("New Entity", "Qualifier."),
+        entity_embedding_text("Renamed Entity", "Qualifier."),
+        entity_embedding_text("Same Name", "Updated qualifier."),
         "New fact text.",
         "Updated fact text.",
     ]
     assert indices == [
         ("entity", 0, "name_embedding"),
         ("entity", 1, "name_embedding"),
+        ("entity", 3, "name_embedding"),
         ("fact", 0, "fact_embedding"),
         ("fact", 1, "fact_embedding"),
     ]

@@ -49,18 +49,18 @@ class _FtsHit:
 
 def test_gate_and_sort_fts_by_fuzzy_filters_and_sorts():
     hits = [
-        _FtsHit("low", "unrelated text", score=9.0),
+        _FtsHit("low", "blue boat", score=9.0),
         _FtsHit("high", "red sports car", score=1.0),
     ]
     gated = gate_and_sort_fts_by_fuzzy(
         hits,
         query="red car",
         text_fn=lambda hit: hit.text,
-        min_fuzzy_score=0.5,
+        min_fuzzy_score=0.65,
         score_fn=lambda hit, fs: _FtsHit(hit.key, hit.text, fs),
     )
     assert [hit.key for hit in gated] == ["high"]
-    assert gated[0].score > 0.5
+    assert gated[0].score >= 0.65
 
 
 def test_build_alignment_snippet_returns_none_when_content_fits():

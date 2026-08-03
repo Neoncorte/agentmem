@@ -21,7 +21,10 @@ from agentmem.models.extraction import (
     EntitySummaryChange,
 )
 from agentmem.models.fact import Fact
-from agentmem.pipeline.normalize import compute_fact_hash
+from agentmem.pipeline.normalize import (
+    compute_fact_hash,
+    entity_embedding_text,
+)
 from dataclasses import dataclass
 from datetime import datetime
 from neo4j import AsyncSession
@@ -262,14 +265,16 @@ def collect_embedding_batch(
 
     for write_index, entity in enumerate(entity_writes):
         if entity.action == "create":
-            texts.append(entity.canonical_name.strip())
+            texts.append(entity_embedding_text(entity.canonical_name, entity.qualifier))
             indices.append(("entity", write_index, "name_embedding"))
             continue
 
         if entity.action == "update":
-            prior = existing_entities[entity.entity_uuid].canonical_name
-            if entity.canonical_name.strip() != prior.strip():
-                texts.append(entity.canonical_name.strip())
+            prior = existing_entities[entity.entity_uuid]
+            next_text = entity_embedding_text(entity.canonical_name, entity.qualifier)
+            prior_text = entity_embedding_text(prior.canonical_name, prior.qualifier)
+            if next_text != prior_text:
+                texts.append(next_text)
                 indices.append(("entity", write_index, "name_embedding"))
 
     for write_index, fact in enumerate(fact_writes):

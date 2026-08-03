@@ -127,6 +127,15 @@ def normalize_entity_name(name: str) -> str:
     return collapsed.lower()
 
 
+def entity_embedding_text(canonical_name: str, qualifier: str = "") -> str:
+    """Text embedded into ``Entity.name_embedding``: name plus optional qualifier."""
+    name = canonical_name.strip()
+    qualifier_text = qualifier.strip()
+    if name and qualifier_text:
+        return f"{name} {qualifier_text}"
+    return name or qualifier_text
+
+
 def normalize_predicate(raw: str) -> str:
     return raw.strip().upper()
 

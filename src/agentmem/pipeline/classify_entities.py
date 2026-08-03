@@ -23,7 +23,10 @@ from agentmem.pipeline.classify_candidates import (
     select_classify_candidates,
 )
 from agentmem.pipeline.domain_vocabulary import merge_recommended_vocab
-from agentmem.pipeline.normalize import normalize_entity_name
+from agentmem.pipeline.normalize import (
+    entity_embedding_text,
+    normalize_entity_name,
+)
 from agentmem.pipeline.prompts.entity_classify import build_entity_classify_messages
 from agentmem.pipeline.short_id import (
     build_classify_id_mapper,
@@ -157,14 +160,19 @@ async def retrieve_candidates_for_changes(
                 ),
             ]
         else:
-            embed_queue.append((index, name))
+            embed_queue.append(
+                (
+                    index,
+                    entity_embedding_text(name, change.qualifier or ""),
+                ),
+            )
 
-    for index, name in embed_queue:
+    for index, query_text in embed_queue:
         candidates_by_change[index] = await _vector_entity_candidates(
             graph,
             embedder_client,
             tenant_id,
-            name,
+            query_text,
             k=k,
         )
 

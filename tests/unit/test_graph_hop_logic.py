@@ -100,4 +100,4 @@ def test_merge_graph_facts_preserves_hybrid_and_adds_graph_only():
 
 
 def test_graph_hop_max_edges_constant():
-    assert GRAPH_HOP_MAX_EDGES == 25
+    assert GRAPH_HOP_MAX_EDGES == 5
