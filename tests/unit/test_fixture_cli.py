@@ -1,6 +1,6 @@
 import pytest
 
-from agentmem.devtools.fixture_cli import (
+from tests.testutils.fixture_cli import (
     build_parser,
     main,
 )

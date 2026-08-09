@@ -2,16 +2,16 @@ from agentmem.clients.protocols import (
     ChatMessage,
     LLMClient,
 )
-from agentmem.clients.replay import (
+from agentmem.models.llm_coerce import normalize_llm_null_sentinels
+from agentmem.pipeline.prompts.chunk_split import split_prompt_version
+from pydantic import BaseModel
+from tests.testutils.replay import (
     fingerprint_request,
     fixture_miss_message,
     fixture_mode,
     load_fixture,
     save_fixture,
 )
-from agentmem.models.llm_coerce import normalize_llm_null_sentinels
-from agentmem.pipeline.prompts.chunk_split import split_prompt_version
-from pydantic import BaseModel
 from typing import TypeVar
 
 T = TypeVar("T", bound=BaseModel)

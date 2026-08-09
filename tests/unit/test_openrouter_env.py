@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from agentmem.devtools.openrouter_env import (
+from tests.testutils.openrouter_env import (
     DEFAULT_LLM_MODEL_PROVIDER,
     provider_from_env,
 )

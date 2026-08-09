@@ -69,7 +69,7 @@ Do not commit new `documents/` or `expected/` files without a test that loads th
 
 ## conftest Responsibilities
 
-- Provide `ReplayLLMClient`, `ReplayEmbedder`, shared fingerprint helper
+- Provide `ReplayLLMClient`, `ReplayEmbedder`, shared fingerprint helper (`tests/testutils/`)
 - Fixture miss → fail with actionable message (prompt_version, local `record-missing` hint)
 
 ## Record / Replay Workflow

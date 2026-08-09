@@ -54,7 +54,7 @@ def fixture_mode() -> str:
 
 
 def fixtures_root() -> Path:
-    return Path(__file__).resolve().parents[3] / "tests" / "fixtures"
+    return Path(__file__).resolve().parents[1] / "fixtures"
 
 
 def fingerprint_request(

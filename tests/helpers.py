@@ -31,7 +31,7 @@ EXPECTED_DIR = FIXTURES_ROOT / "expected"
 # Fixed reference time keeps LLM replay fingerprints stable across runs.
 REFERENCE_TIME = datetime(2025, 6, 1, 12, 0, 0, tzinfo=UTC)
 
-from agentmem.devtools.openrouter_env import (
+from tests.testutils.openrouter_env import (
     DEFAULT_EMBEDDING_DIMENSIONS,
     DEFAULT_EMBEDDING_MODEL,
     DEFAULT_EMBEDDING_MODEL_PROVIDER,
@@ -40,8 +40,8 @@ from agentmem.devtools.openrouter_env import (
     DEFAULT_SMALL_LLM_MODEL_PROVIDER,
 )
 
-# Models/dimensions for record/replay fixture fingerprints. Must match committed
-# fixtures and .env.example; CI has no .env and uses these defaults via conftest.
+# Models/dimensions for record/replay fixture fingerprints. Pinned in conftest —
+# local .env must not override them (prod may use a different embedder/dims).
 REPLAY_LLM_MODEL = DEFAULT_LLM_MODEL
 REPLAY_LLM_MODEL_PROVIDER = DEFAULT_LLM_MODEL_PROVIDER
 REPLAY_SMALL_LLM_MODEL_PROVIDER = DEFAULT_SMALL_LLM_MODEL_PROVIDER

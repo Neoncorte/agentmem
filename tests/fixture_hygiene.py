@@ -5,15 +5,15 @@ from __future__ import annotations
 import json
 import re
 import shutil
-from agentmem.clients.replay import (
-    read_replay_access_log,
-    replay_accessed,
-)
 from datetime import (
     UTC,
     datetime,
 )
 from pathlib import Path
+from tests.testutils.replay import (
+    read_replay_access_log,
+    replay_accessed,
+)
 from typing import Any
 
 TESTS_ROOT = Path(__file__).resolve().parent
@@ -26,7 +26,7 @@ PRUNE_TRASH_ROOT = FIXTURES_ROOT / ".prune-trash"
 
 def install_replay_access_tracker() -> None:
     """Enable fixture access tracking for hygiene (called from conftest)."""
-    from agentmem.clients.replay import enable_replay_access_tracking
+    from tests.testutils.replay import enable_replay_access_tracking
 
     enable_replay_access_tracking()
 

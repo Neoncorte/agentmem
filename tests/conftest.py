@@ -9,9 +9,6 @@ from tests.fixture_hygiene import install_replay_access_tracker
 install_replay_access_tracker()
 
 from agentmem import create_knowledge_base
-from agentmem.clients.replay import fixture_mode
-from agentmem.clients.replay_embedder import ReplayEmbedderClient
-from agentmem.clients.replay_llm import ReplayLLMClient
 from datetime import (
     UTC,
     datetime,
@@ -21,7 +18,6 @@ from neo4j import AsyncGraphDatabase
 from pathlib import Path
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import LogMessageWaitStrategy
-from agentmem.devtools.openrouter_env import provider_from_env
 from tests.helpers import (
     REPLAY_EMBEDDING_DIMENSIONS,
     REPLAY_EMBEDDING_MODEL,
@@ -31,6 +27,9 @@ from tests.helpers import (
     REPLAY_SMALL_LLM_MODEL_PROVIDER,
     REFERENCE_TIME,
 )
+from tests.testutils.replay import fixture_mode
+from tests.testutils.replay_embedder import ReplayEmbedderClient
+from tests.testutils.replay_llm import ReplayLLMClient
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
@@ -49,24 +48,24 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
-    from agentmem.clients.replay import (
+    from tests.fixture_hygiene import is_full_suite_run
+    from tests.testutils.replay import (
         fixture_mode,
         reset_replay_access_log,
     )
-    from tests.fixture_hygiene import is_full_suite_run
 
     if is_full_suite_run(session.config) and fixture_mode() == "replay":
         reset_replay_access_log()
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
-    from agentmem.clients.replay import (
-        read_replay_access_log,
-        replay_accessed,
-    )
     from tests.fixture_hygiene import (
         is_full_suite_run,
         save_replay_access_manifest,
+    )
+    from tests.testutils.replay import (
+        read_replay_access_log,
+        replay_accessed,
     )
 
     accessed = replay_accessed() | read_replay_access_log()
@@ -140,18 +139,17 @@ def reference_time() -> datetime:
 def replay_llm():
     from agentmem.clients.openai_llm import OpenAIJsonObjectClient
 
-    model = os.environ.get("OPENAI_MODEL", REPLAY_LLM_MODEL)
-    small_llm_model = os.environ.get("OPENAI_SMALL_LLM_MODEL", model)
+    # Pin models to REPLAY_* so fingerprints match committed fixtures even when
+    # local .env points at a different prod model. Only credentials come from env.
+    model = REPLAY_LLM_MODEL
+    small_llm_model = REPLAY_LLM_MODEL
     live = OpenAIJsonObjectClient(
         api_key=os.environ.get("OPENAI_API_KEY", "test-key"),
         base_url=os.environ.get("OPENAI_BASE_URL"),
         model=model,
         small_llm_model=small_llm_model,
-        model_provider=provider_from_env("OPENAI_MODEL_PROVIDER", REPLAY_LLM_MODEL_PROVIDER),
-        small_llm_model_provider=provider_from_env(
-            "OPENAI_SMALL_LLM_MODEL_PROVIDER",
-            REPLAY_SMALL_LLM_MODEL_PROVIDER,
-        ),
+        model_provider=REPLAY_LLM_MODEL_PROVIDER,
+        small_llm_model_provider=REPLAY_SMALL_LLM_MODEL_PROVIDER,
     )
     return ReplayLLMClient(live, model=model, small_llm_model=small_llm_model)
 
@@ -178,29 +176,26 @@ def no_entity_extract_hint_for_replay(request, monkeypatch):
 def replay_embedder():
     from agentmem.clients.openai_embedder import OpenAIEmbedderClient
 
+    # Pin model/dims to REPLAY_* (fixtures are 8b/4096). Local .env may use a
+    # different prod embedder; that must not change replay fingerprints.
     live = OpenAIEmbedderClient(
         api_key=os.environ.get("OPENAI_API_KEY", "test-key"),
         base_url=os.environ.get("OPENAI_BASE_URL"),
-        embedding_model=os.environ.get("OPENAI_EMBEDDING_MODEL", REPLAY_EMBEDDING_MODEL),
-        embedding_model_provider=provider_from_env(
-            "OPENAI_EMBEDDING_MODEL_PROVIDER",
-            REPLAY_EMBEDDING_MODEL_PROVIDER,
-        ),
+        embedding_model=REPLAY_EMBEDDING_MODEL,
+        embedding_dimensions=REPLAY_EMBEDDING_DIMENSIONS,
+        embedding_model_provider=REPLAY_EMBEDDING_MODEL_PROVIDER,
     )
     return ReplayEmbedderClient(
         live,
-        embedding_model=os.environ.get("OPENAI_EMBEDDING_MODEL", REPLAY_EMBEDDING_MODEL),
+        embedding_model=REPLAY_EMBEDDING_MODEL,
     )
 
 
 @pytest.fixture
 async def knowledge_base(neo4j_driver, replay_llm, replay_embedder):
-    embedding_dimensions = int(
-        os.environ.get("AGENTMEM_EMBEDDING_DIMENSIONS", str(REPLAY_EMBEDDING_DIMENSIONS)),
-    )
     return await create_knowledge_base(
         driver=neo4j_driver,
         llm_client=replay_llm,
         embedder_client=replay_embedder,
-        embedding_dimensions=embedding_dimensions,
+        embedding_dimensions=REPLAY_EMBEDDING_DIMENSIONS,
     )

@@ -1,7 +1,7 @@
 import pytest
 from agentmem.api.factory import _configure_embedder_dimensions
 from agentmem.clients.openai_embedder import OpenAIEmbedderClient
-from agentmem.clients.replay_embedder import ReplayEmbedderClient
+from tests.testutils.replay_embedder import ReplayEmbedderClient
 
 
 def test_configure_embedder_dimensions_applies_to_openai_client():

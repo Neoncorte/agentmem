@@ -1,5 +1,5 @@
 from agentmem.clients.protocols import EmbedderClient
-from agentmem.clients.replay import (
+from tests.testutils.replay import (
     fingerprint_request,
     fixture_miss_message,
     fixture_mode,
@@ -14,6 +14,11 @@ class ReplayEmbedderClient:
     def __init__(self, live_client: EmbedderClient, *, embedding_model: str) -> None:
         self._live_client = live_client
         self._embedding_model = embedding_model
+
+    def apply_embedding_dimensions(self, embedding_dimensions: int) -> None:
+        apply = getattr(self._live_client, "apply_embedding_dimensions", None)
+        if callable(apply):
+            apply(embedding_dimensions)
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
         payload = {"texts": texts}

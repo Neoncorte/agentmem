@@ -1,13 +1,5 @@
 import json
-
 import pytest
-
-from agentmem.clients.replay import (
-    enable_replay_access_tracking,
-    load_fixture,
-    read_replay_access_log,
-    reset_replay_access_tracking,
-)
 from tests.fixture_hygiene import (
     REPLAY_ACCESS_MANIFEST,
     accessed_from_manifest,
@@ -16,6 +8,12 @@ from tests.fixture_hygiene import (
     restore_prune_trash_session,
     save_replay_access_manifest,
     unused_replay_fixtures,
+)
+from tests.testutils.replay import (
+    enable_replay_access_tracking,
+    load_fixture,
+    read_replay_access_log,
+    reset_replay_access_tracking,
 )
 
 
@@ -89,13 +87,13 @@ def test_load_fixture_tracks_access_with_direct_import(monkeypatch, tmp_path):
     llm_dir.mkdir()
     (llm_dir / "abc123.json").write_text('{"ok": true}', encoding="utf-8")
 
-    monkeypatch.setattr("agentmem.clients.replay.fixtures_root", lambda: tmp_path)
+    monkeypatch.setattr("tests.testutils.replay.fixtures_root", lambda: tmp_path)
     enable_replay_access_tracking()
 
-    from agentmem.clients.replay import load_fixture as direct_load_fixture
+    from tests.testutils.replay import load_fixture as direct_load_fixture
 
     direct_load_fixture("llm", "abc123")
-    from agentmem.clients import replay as replay_mod
+    from tests.testutils import replay as replay_mod
 
     assert ("llm", "abc123") in replay_mod.replay_accessed()
 
@@ -129,7 +127,7 @@ def test_read_replay_access_log_dedupes(monkeypatch, tmp_path):
         '{"kind":"llm","fingerprint":"abc"}\n{"kind":"llm","fingerprint":"abc"}\n',
         encoding="utf-8",
     )
-    monkeypatch.setattr("agentmem.clients.replay.replay_access_log_path", lambda: log_path)
+    monkeypatch.setattr("tests.testutils.replay.replay_access_log_path", lambda: log_path)
 
     assert read_replay_access_log() == {("llm", "abc")}
 

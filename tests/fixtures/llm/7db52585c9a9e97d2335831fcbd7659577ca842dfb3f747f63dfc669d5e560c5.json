@@ -2,10 +2,10 @@
   "response": {
     "entities": [
       {
-        "action": "unchanged",
+        "action": "update",
         "id": "e1",
-        "name": null,
-        "qualifier": null
+        "name": "Dr. Oh-Jin Park",
+        "qualifier": "Individual who operates 3PLINK International from Daejeon, South Korea."
       },
       {
         "action": "unchanged",

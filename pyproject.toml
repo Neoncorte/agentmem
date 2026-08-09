@@ -15,10 +15,14 @@ dependencies = [
 ]
 
 [project.scripts]
-record-fixtures = "agentmem.devtools.fixture_cli:record_main"
-prune-fixtures = "agentmem.devtools.fixture_cli:prune_main"
-verify-fixtures = "agentmem.devtools.fixture_cli:verify_main"
-restore-fixtures = "agentmem.devtools.fixture_cli:restore_main"
+record-fixtures = "tests.testutils.fixture_cli:record_main"
+prune-fixtures = "tests.testutils.fixture_cli:prune_main"
+verify-fixtures = "tests.testutils.fixture_cli:verify_main"
+restore-fixtures = "tests.testutils.fixture_cli:restore_main"
+
+# Editable installs: src/ for the library package, repo root for tests.testutils CLIs.
+[tool.hatch.build]
+dev-mode-dirs = ["src", "."]
 
 [build-system]
 requires = ["hatchling"]

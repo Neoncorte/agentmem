@@ -1,11 +1,9 @@
 from agentmem.api.ingest_lock import TenantIngestLock
 from agentmem.api.knowledge_base import KnowledgeBase
-from agentmem.clients.openai_embedder import OpenAIEmbedderClient
 from agentmem.clients.protocols import (
     EmbedderClient,
     LLMClient,
 )
-from agentmem.clients.replay_embedder import ReplayEmbedderClient
 from agentmem.config import DEFAULT_EMBEDDING_DIMENSIONS
 from agentmem.graph.driver import GraphSessionFactory
 from agentmem.graph.schema import apply_schema
@@ -17,10 +15,9 @@ def _configure_embedder_dimensions(
         embedder_client: EmbedderClient,
         embedding_dimensions: int,
 ) -> None:
-    if isinstance(embedder_client, OpenAIEmbedderClient):
-        embedder_client.apply_embedding_dimensions(embedding_dimensions)
-    elif isinstance(embedder_client, ReplayEmbedderClient):
-        _configure_embedder_dimensions(embedder_client._live_client, embedding_dimensions)
+    apply = getattr(embedder_client, "apply_embedding_dimensions", None)
+    if callable(apply):
+        apply(embedding_dimensions)
 
 
 async def create_knowledge_base(
