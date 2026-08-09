@@ -4,7 +4,7 @@ from agentmem.search.entities import search_entities_hybrid
 
 
 @pytest.mark.asyncio
-async def test_search_entities_hybrid_respects_limit_after_rrf_merge(monkeypatch):
+async def test_search_entities_hybrid_respects_limit_after_hybrid_rank(monkeypatch):
     from agentmem.search.entities import _EntityChannelHit
 
     fts_hits = [
@@ -19,6 +19,7 @@ async def test_search_entities_hybrid_respects_limit_after_rrf_merge(monkeypatch
         )
         for index in range(10)
     ]
+    # Cosine-like scores above MIN_VECTOR_SCORE so the vector channel survives.
     vector_hits = [
         _EntityChannelHit(
             uuid=f"vec-{index:02d}",
@@ -27,7 +28,7 @@ async def test_search_entities_hybrid_respects_limit_after_rrf_merge(monkeypatch
             qualifier="",
             summary="",
             entity_type=None,
-            score=10.0 - index,
+            score=0.95 - index * 0.01,
         )
         for index in range(10)
     ]
@@ -49,7 +50,6 @@ async def test_search_entities_hybrid_respects_limit_after_rrf_merge(monkeypatch
         query="query",
         query_embedding=[0.0],
         limit=10,
-        min_fuzzy_score=0.0,
     )
 
     assert len(hits) == 10

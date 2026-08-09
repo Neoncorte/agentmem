@@ -4,11 +4,27 @@ from typing import TypeVar
 
 T = TypeVar("T")
 
+FUZZY_TOKEN_MATCH_THRESHOLD = 85
 
-def fuzzy_token_set_score(query: str, text: str) -> float:
+
+def fuzzy_gate_score(query: str, text: str) -> float:
+    """Permissive FTS channel gate (recall-oriented)."""
     if not query.strip() or not text.strip():
         return 0.0
     return fuzz.partial_token_set_ratio(query, text) / 100.0
+
+
+def fuzzy_token_set_score(query: str, text: str) -> float:
+    """FTS / chunk fuzzy score in [0, 1] (same as gate score)."""
+    return fuzzy_gate_score(query, text)
+
+
+def fuzzy_token_matches(query_token: str, text_token: str) -> bool:
+    if query_token == text_token:
+        return True
+    if len(query_token) < 3 or len(text_token) < 3:
+        return False
+    return fuzz.ratio(query_token, text_token) >= FUZZY_TOKEN_MATCH_THRESHOLD
 
 
 def entity_text_for_fuzzy(
@@ -31,6 +47,21 @@ def entity_text_for_fuzzy(
     return " ".join(parts)
 
 
+def gate_fts_by_fuzzy(
+        hits: list[T],
+        *,
+        query: str,
+        text_fn: Callable[[T], str],
+        min_fuzzy_score: float,
+) -> list[T]:
+    """Drop FTS hits below the fuzzy gate; preserve Lucene/BM25 order and scores."""
+    return [
+        hit
+        for hit in hits
+        if fuzzy_gate_score(query, text_fn(hit)) >= min_fuzzy_score
+    ]
+
+
 def gate_and_sort_fts_by_fuzzy(
         hits: list[T],
         *,
@@ -39,9 +70,10 @@ def gate_and_sort_fts_by_fuzzy(
         min_fuzzy_score: float,
         score_fn: Callable[[T, float], T],
 ) -> list[T]:
+    """Gate FTS hits and replace channel score with fuzzy (chunks path)."""
     gated: list[T] = []
     for hit in hits:
-        fuzzy_score = fuzzy_token_set_score(query, text_fn(hit))
+        fuzzy_score = fuzzy_gate_score(query, text_fn(hit))
         if fuzzy_score < min_fuzzy_score:
             continue
         gated.append(score_fn(hit, fuzzy_score))

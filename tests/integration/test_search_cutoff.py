@@ -1,6 +1,7 @@
 import pytest
 
 from agentmem.config import (
+    HYBRID_ABSOLUTE_FLOOR,
     MIN_FUZZY_SCORE,
     RELATIVE_CUTOFF,
 )
@@ -38,7 +39,7 @@ async def test_search_total_candidates_counts_pre_cutoff_pool(knowledge_base, te
 
 
 @pytest.mark.integration
-async def test_search_relative_cutoff_excludes_weak_tail(knowledge_base, tenant_id):
+async def test_search_hybrid_scores_are_ordered_and_non_negative(knowledge_base, tenant_id):
     await knowledge_base.add_document(
         load_document("company_info.json"),
         tenant_id=tenant_id,
@@ -53,12 +54,14 @@ async def test_search_relative_cutoff_excludes_weak_tail(knowledge_base, tenant_
         limit=20,
     )
 
-    if results.entities:
-        top_score = results.entities[0].score
-        assert all(hit.score >= top_score * RELATIVE_CUTOFF for hit in results.entities)
-    if results.facts:
-        top_score = results.facts[0].score
-        assert all(hit.score >= top_score * RELATIVE_CUTOFF for hit in results.facts)
+    for hits in (results.entities, results.facts):
+        if not hits:
+            continue
+        scores = [hit.score for hit in hits]
+        assert scores == sorted(scores, reverse=True)
+        assert all(score >= 0.0 for score in scores)
+        # Absolute floor applies unless lexical rescue kept a hit; top must clear floor.
+        assert scores[0] >= HYBRID_ABSOLUTE_FLOOR
 
 
 @pytest.mark.integration

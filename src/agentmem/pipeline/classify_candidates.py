@@ -1,7 +1,7 @@
 from agentmem.config import (
     CLASSIFY_CANDIDATE_FETCH_MULTIPLIER,
-    MIN_RRF_SCORE,
-    RELATIVE_CUTOFF,
+    HYBRID_ABSOLUTE_FLOOR,
+    HYBRID_RELATIVE_CUTOFF,
 )
 from agentmem.search.merge import (
     apply_list_cutoff,
@@ -24,8 +24,8 @@ def select_classify_candidates(
         *,
         score_fn: Callable[[T], float],
         k: int,
-        min_score: float = MIN_RRF_SCORE,
-        relative_cutoff: float = RELATIVE_CUTOFF,
+        min_score: float = HYBRID_ABSOLUTE_FLOOR,
+        relative_cutoff: float = HYBRID_RELATIVE_CUTOFF,
 ) -> list[T]:
     if not hits:
         return []

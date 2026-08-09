@@ -56,15 +56,11 @@ async def search(
         limit: int = 20,
         filters: SearchFilters | None = None,
         search_scope: list[SearchScope] | None = None,
-        center_entity_uuid: str | None = None,
-        expand_adjacent_chunks: bool = False,
         snippet_max_chars: int = 400,
         graph_hop_seed_k: int = DEFAULT_GRAPH_HOP_SEED_K,
         min_fuzzy_score: float | None = None,
         materialize_chunk_hits: bool = True,
 ) -> SearchResults:
-    del center_entity_uuid, expand_adjacent_chunks
-
     tenant_id = require_tenant_id(tenant_id)
     effective_min_fuzzy = MIN_FUZZY_SCORE if min_fuzzy_score is None else min_fuzzy_score
     validate_search_params(
@@ -123,7 +119,6 @@ async def search(
                 query_embedding=query_embedding,
                 limit=limit,
                 allowed_chunk_uuids=allowed_chunk_uuids,
-                min_fuzzy_score=effective_min_fuzzy,
             )
 
         if "facts" in scopes and query_embedding is not None:
@@ -134,7 +129,6 @@ async def search(
                 query_embedding=query_embedding,
                 limit=limit,
                 allowed_chunk_uuids=allowed_chunk_uuids,
-                min_fuzzy_score=effective_min_fuzzy,
             )
             fact_pool = hybrid_fact_pool
 
@@ -206,30 +200,12 @@ async def search(
 
         if not materialize_chunk_hits:
             entities_out = (
-                cap_list(
-                    apply_list_cutoff(
-                        entity_pool,
-                        score_fn=lambda hit: hit.score,
-                        min_rrf_score=MIN_RRF_SCORE,
-                        relative_cutoff=RELATIVE_CUTOFF,
-                        apply_absolute_floor=True,
-                    ),
-                    limit,
-                )
+                cap_list(entity_pool, limit)
                 if "entities" in scopes
                 else []
             )
             facts_out = (
-                cap_list(
-                    apply_list_cutoff(
-                        fact_pool,
-                        score_fn=lambda hit: hit.score,
-                        min_rrf_score=MIN_RRF_SCORE,
-                        relative_cutoff=RELATIVE_CUTOFF,
-                        apply_absolute_floor=True,
-                    ),
-                    limit,
-                )
+                cap_list(fact_pool, limit)
                 if "facts" in scopes
                 else []
             )
@@ -301,31 +277,13 @@ async def search(
         )
 
         entities_out = (
-            cap_list(
-                apply_list_cutoff(
-                    entity_pool,
-                    score_fn=lambda hit: hit.score,
-                    min_rrf_score=MIN_RRF_SCORE,
-                    relative_cutoff=RELATIVE_CUTOFF,
-                    apply_absolute_floor=True,
-                ),
-                limit,
-            )
+            cap_list(entity_pool, limit)
             if "entities" in scopes
             else []
         )
 
         facts_out = (
-            cap_list(
-                apply_list_cutoff(
-                    fact_pool,
-                    score_fn=lambda hit: hit.score,
-                    min_rrf_score=MIN_RRF_SCORE,
-                    relative_cutoff=RELATIVE_CUTOFF,
-                    apply_absolute_floor=True,
-                ),
-                limit,
-            )
+            cap_list(fact_pool, limit)
             if "facts" in scopes
             else []
         )

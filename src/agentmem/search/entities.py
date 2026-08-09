@@ -3,19 +3,15 @@ from agentmem.models.search import (
     EntityHit,
     EntitySummary,
 )
-from agentmem.search.fuzzy import (
-    entity_text_for_fuzzy,
-    gate_and_sort_fts_by_fuzzy,
+from agentmem.search.fuzzy import entity_text_for_fuzzy
+from agentmem.search.hybrid_rank import (
+    HybridCandidate,
+    HybridRankConfig,
+    rank_hybrid_candidates,
+    union_channel_candidates,
 )
 from agentmem.search.lucene import escape_lucene_query
-from agentmem.search.merge import (
-    cap_list,
-    merge_hybrid_hits,
-)
-from dataclasses import (
-    dataclass,
-    replace,
-)
+from dataclasses import dataclass
 from neo4j import AsyncSession
 
 
@@ -69,7 +65,6 @@ async def _entity_fts_hits(
         query: str,
         limit: int,
         allowed_chunk_uuids: frozenset[str] | None,
-        min_fuzzy_score: float,
 ) -> list[_EntityChannelHit]:
     params: dict[str, object] = {
         "search_query": escape_lucene_query(query),
@@ -92,22 +87,10 @@ async def _entity_fts_hits(
         params,
     )
     records = await result.data()
-    hits = [
+    return [
         _channel_hit_from_node(node_to_dict(record["e"]), float(record["score"]))
         for record in records
     ]
-    return gate_and_sort_fts_by_fuzzy(
-        hits,
-        query=query,
-        text_fn=lambda hit: entity_text_for_fuzzy(
-            canonical_name=hit.canonical_name,
-            aliases=list(hit.aliases),
-            qualifier=hit.qualifier,
-            summary=hit.summary,
-        ),
-        min_fuzzy_score=min_fuzzy_score,
-        score_fn=lambda hit, fs: replace(hit, score=fs),
-    )
 
 
 async def _entity_vector_hits(
@@ -173,7 +156,6 @@ async def search_entities_hybrid(
         query_embedding: list[float],
         limit: int,
         allowed_chunk_uuids: frozenset[str] | None = None,
-        min_fuzzy_score: float,
 ) -> list[EntityHit]:
     fts_hits = await _entity_fts_hits(
         session,
@@ -181,7 +163,6 @@ async def search_entities_hybrid(
         query=query,
         limit=limit,
         allowed_chunk_uuids=allowed_chunk_uuids,
-        min_fuzzy_score=min_fuzzy_score,
     )
     vector_hits = await _entity_vector_hits(
         session,
@@ -190,24 +171,52 @@ async def search_entities_hybrid(
         limit=limit,
         allowed_chunk_uuids=allowed_chunk_uuids,
     )
-    merged, filtered_vector_hits = merge_hybrid_hits(
-        fts_hits,
-        vector_hits,
-        key_fn=lambda hit: hit.uuid,
-        fts_score_fn=lambda hit: hit.score,
-        vector_score_fn=lambda hit: hit.score,
+    fts_by_uuid = {hit.uuid: hit for hit in fts_hits}
+    vector_by_uuid = {hit.uuid: hit for hit in vector_hits}
+    candidates = union_channel_candidates(
+        fts=[
+            HybridCandidate(
+                key=hit.uuid,
+                text=entity_text_for_fuzzy(
+                    canonical_name=hit.canonical_name,
+                    aliases=list(hit.aliases),
+                    qualifier=hit.qualifier,
+                    summary=hit.summary,
+                ),
+                bm25_score=hit.score,
+            )
+            for hit in fts_hits
+        ],
+        vector=[
+            HybridCandidate(
+                key=hit.uuid,
+                text=entity_text_for_fuzzy(
+                    canonical_name=hit.canonical_name,
+                    aliases=list(hit.aliases),
+                    qualifier=hit.qualifier,
+                    summary=hit.summary,
+                ),
+                vector_score=hit.score,
+            )
+            for hit in vector_hits
+        ],
     )
-    vector_scores = {hit.uuid: hit.score for hit in filtered_vector_hits}
+    ranked = rank_hybrid_candidates(
+        query,
+        candidates,
+        HybridRankConfig(limit=limit),
+    )
 
-    return cap_list(
-        [
+    results: list[EntityHit] = []
+    for uuid, score, matched_via in ranked:
+        channel_hit = fts_by_uuid.get(uuid) or vector_by_uuid[uuid]
+        vector_hit = vector_by_uuid.get(uuid)
+        results.append(
             _entity_hit_from_channel(
-                hit,
+                channel_hit,
                 score,
                 matched_via,
-                vector_score=vector_scores.get(hit.uuid),
-            )
-            for hit, score, matched_via in merged
-        ],
-        limit,
-    )
+                vector_score=vector_hit.score if vector_hit is not None else None,
+            ),
+        )
+    return results

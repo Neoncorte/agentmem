@@ -10,13 +10,14 @@ from agentmem.models.search import (
     SourceCitation,
 )
 from agentmem.search.citation import format_source_citation
-from agentmem.search.fuzzy import gate_and_sort_fts_by_fuzzy
-from agentmem.search.lucene import escape_lucene_query
-from agentmem.search.merge import merge_hybrid_hits
-from dataclasses import (
-    dataclass,
-    replace,
+from agentmem.search.hybrid_rank import (
+    HybridCandidate,
+    HybridRankConfig,
+    rank_hybrid_candidates,
+    union_channel_candidates,
 )
+from agentmem.search.lucene import escape_lucene_query
+from dataclasses import dataclass
 from neo4j import AsyncSession
 
 
@@ -65,7 +66,6 @@ async def _fact_fts_hits(
         query: str,
         limit: int,
         allowed_chunk_uuids: frozenset[str] | None,
-        min_fuzzy_score: float,
 ) -> list[_FactChannelHit]:
     params: dict[str, object] = {
         "search_query": escape_lucene_query(query),
@@ -88,7 +88,7 @@ async def _fact_fts_hits(
         params,
     )
     records = await result.data()
-    hits = [
+    return [
         _FactChannelHit(
             fact_uuid=record["fact_uuid"],
             fact=record["fact"],
@@ -96,13 +96,6 @@ async def _fact_fts_hits(
         )
         for record in records
     ]
-    return gate_and_sort_fts_by_fuzzy(
-        hits,
-        query=query,
-        text_fn=lambda hit: hit.fact,
-        min_fuzzy_score=min_fuzzy_score,
-        score_fn=lambda hit, fs: replace(hit, score=fs),
-    )
 
 
 async def _fact_vector_hits(
@@ -246,7 +239,6 @@ async def search_facts_hybrid(
         query_embedding: list[float],
         limit: int,
         allowed_chunk_uuids: frozenset[str] | None = None,
-        min_fuzzy_score: float,
 ) -> list[FactHit]:
     fetch_limit = limit
     fts_hits = await _fact_fts_hits(
@@ -255,7 +247,6 @@ async def search_facts_hybrid(
         query=query,
         limit=fetch_limit,
         allowed_chunk_uuids=allowed_chunk_uuids,
-        min_fuzzy_score=min_fuzzy_score,
     )
     vector_hits = await _fact_vector_hits(
         session,
@@ -264,24 +255,44 @@ async def search_facts_hybrid(
         limit=fetch_limit,
         allowed_chunk_uuids=allowed_chunk_uuids,
     )
-    merged, filtered_vector_hits = merge_hybrid_hits(
-        fts_hits,
-        vector_hits,
-        key_fn=lambda hit: hit.fact_uuid,
-        fts_score_fn=lambda hit: hit.score,
-        vector_score_fn=lambda hit: hit.score,
+    candidates = union_channel_candidates(
+        fts=[
+            HybridCandidate(
+                key=hit.fact_uuid,
+                text=hit.fact,
+                bm25_score=hit.score,
+            )
+            for hit in fts_hits
+        ],
+        vector=[
+            HybridCandidate(
+                key=hit.fact_uuid,
+                text=hit.fact,
+                vector_score=hit.score,
+            )
+            for hit in vector_hits
+        ],
     )
-    vector_scores = {hit.fact_uuid: hit.score for hit in filtered_vector_hits}
+    ranked = rank_hybrid_candidates(
+        query,
+        candidates,
+        HybridRankConfig(limit=limit),
+    )
+    vector_scores = {
+        uid: c.vector_score
+        for uid, c in candidates.items()
+        if c.vector_score is not None
+    }
 
     hits: list[FactHit] = []
-    for channel_hit, score, matched_via in merged:
+    for fact_uuid, score, matched_via in ranked:
         hydrated = await _hydrate_fact_hit(
             session,
             tenant_id=tenant_id,
-            fact_uuid=channel_hit.fact_uuid,
+            fact_uuid=fact_uuid,
             score=score,
             matched_via=matched_via,
-            vector_score=vector_scores.get(channel_hit.fact_uuid),
+            vector_score=vector_scores.get(fact_uuid),
         )
         if hydrated is not None:
             hits.append(hydrated)
