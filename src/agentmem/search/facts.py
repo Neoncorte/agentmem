@@ -2,14 +2,10 @@ from agentmem.graph.utils import (
     node_to_dict,
     relationship_to_dict,
 )
-from agentmem.models.chunk import Chunk
-from agentmem.models.document import Document
 from agentmem.models.search import (
     EntitySummary,
     FactHit,
-    SourceCitation,
 )
-from agentmem.search.citation import format_source_citation
 from agentmem.search.hybrid_rank import (
     HybridCandidate,
     HybridRankConfig,
@@ -26,28 +22,6 @@ class _FactChannelHit:
     fact_uuid: str
     fact: str
     score: float
-
-
-async def _citation_for_chunk(
-        session: AsyncSession,
-        tenant_id: str,
-        chunk_uuid: str,
-) -> SourceCitation | None:
-    result = await session.run(
-        """
-        MATCH (c:Chunk {uuid: $chunk_uuid, tenant_id: $tenant_id})
-        MATCH (d:Document {uuid: c.document_uuid, tenant_id: $tenant_id})
-        RETURN c, d
-        """,
-        chunk_uuid=chunk_uuid,
-        tenant_id=tenant_id,
-    )
-    record = await result.single()
-    if record is None:
-        return None
-    chunk = Chunk.model_validate(node_to_dict(record["c"]))
-    document = Document.model_validate(node_to_dict(record["d"]))
-    return format_source_citation(document, chunk)
 
 
 def _fact_allowed_clause(allowed_chunk_uuids: frozenset[str] | None) -> str:
@@ -180,31 +154,6 @@ async def _hydrate_fact_hit(
     rel = relationship_to_dict(record["r"])
     source_data = node_to_dict(record["a"])
     target_data = node_to_dict(record["b"])
-    source_chunks = rel.get("source_chunk_uuids") or []
-    citation: SourceCitation
-    if source_chunks:
-        found = await _citation_for_chunk(session, tenant_id, source_chunks[0])
-        citation = found or SourceCitation(
-            document_uuid="",
-            document_title=None,
-            source_type="file",
-            source_actor=None,
-            chunk_uuid=source_chunks[0],
-            chunk_index=0,
-            chunk_total=1,
-            label=source_chunks[0],
-        )
-    else:
-        citation = SourceCitation(
-            document_uuid="",
-            document_title=None,
-            source_type="file",
-            source_actor=None,
-            chunk_uuid="",
-            chunk_index=0,
-            chunk_total=1,
-            label="",
-        )
     return FactHit(
         fact_uuid=rel["uuid"],
         fact=rel["fact"],
@@ -226,7 +175,6 @@ async def _hydrate_fact_hit(
         score=score,
         matched_via=matched_via,
         vector_score=vector_score,
-        source=citation,
         source_chunk=None,
     )
 

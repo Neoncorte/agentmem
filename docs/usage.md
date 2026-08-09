@@ -322,8 +322,7 @@ class SearchResults:
 | `score` | `float` | Fused relevance score. |
 | `matched_via` | `list[str]` | e.g. `fulltext`, `vector`, `graph_hop`. |
 | `vector_score` | `float \| None` | Raw vector similarity when the vector channel matched. |
-| `source` | `SourceCitation` | Provenance of the fact's source chunk. |
-| `source_chunk` | `ChunkHit \| None` | Best chunk for UI display; populated when `"facts"` is in search scope. |
+| `source_chunk` | `ChunkHit \| None` | Best provenance chunk (includes `citation`); populated when `"facts"` is in search scope. |
 
 ### `EntitySummary`
 
@@ -393,7 +392,6 @@ class SearchResults:
       "score": 0.031,
       "matched_via": ["vector"],
       "vector_score": 0.78,
-      "source": { "…": "SourceCitation fields" },
       "source_chunk": { "…": "ChunkHit fields or null" }
     }
   ],

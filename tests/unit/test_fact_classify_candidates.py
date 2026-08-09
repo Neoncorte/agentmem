@@ -4,7 +4,6 @@ from agentmem.models.search import (
     EntitySummary,
     FactHit,
     SearchResults,
-    SourceCitation,
 )
 from agentmem.pipeline.classify_facts import (
     _vector_fact_candidates,
@@ -23,16 +22,6 @@ def _fact_hit(
         target_uuid: str,
         target_name: str,
 ) -> FactHit:
-    citation = SourceCitation(
-        document_uuid="doc-1",
-        document_title="Title",
-        source_type="file",
-        source_actor=None,
-        chunk_uuid="chunk-1",
-        chunk_index=0,
-        chunk_total=1,
-        label="chunk-1",
-    )
     return FactHit(
         fact_uuid=fact_uuid,
         fact=fact,
@@ -42,7 +31,6 @@ def _fact_hit(
         score=0.9,
         matched_via=["vector"],
         vector_score=0.9,
-        source=citation,
     )
 
 

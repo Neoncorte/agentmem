@@ -81,7 +81,6 @@ async def _fact_source_chunk_uuids(
         *,
         tenant_id: str,
         fact_uuid: str,
-        fallback_chunk_uuid: str = "",
 ) -> list[str]:
     fact_result = await session.run(
         """
@@ -92,10 +91,7 @@ async def _fact_source_chunk_uuids(
         tenant_id=tenant_id,
     )
     record = await fact_result.single()
-    source_chunks = record["source_chunk_uuids"] or [] if record else []
-    if not source_chunks and fallback_chunk_uuid:
-        source_chunks = [fallback_chunk_uuid]
-    return source_chunks
+    return list(record["source_chunk_uuids"] or []) if record else []
 
 
 async def _build_source_chunk_hit(
@@ -190,7 +186,6 @@ async def materialize_fact_hits(
             session,
             tenant_id=tenant_id,
             fact_uuid=hit.fact_uuid,
-            fallback_chunk_uuid=hit.source.chunk_uuid,
         )
         if not source_chunks:
             continue
@@ -233,7 +228,6 @@ async def populate_fact_source_chunks(
             session,
             tenant_id=tenant_id,
             fact_uuid=hit.fact_uuid,
-            fallback_chunk_uuid=hit.source.chunk_uuid,
         )
         if not source_chunks:
             populated.append(hit)

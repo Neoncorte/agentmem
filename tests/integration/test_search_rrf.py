@@ -80,7 +80,7 @@ async def test_search_fact_hit_source_chunk_populated(knowledge_base, tenant_id)
     for hit in results.facts:
         assert hit.source_chunk is not None
         assert hit.source_chunk.content or hit.source_chunk.snippet
-        assert hit.source_chunk.citation.chunk_uuid == hit.source.chunk_uuid
+        assert hit.source_chunk.citation.chunk_uuid == hit.source_chunk.chunk_uuid
         assert "fact_provenance" in hit.source_chunk.matched_via
 
 

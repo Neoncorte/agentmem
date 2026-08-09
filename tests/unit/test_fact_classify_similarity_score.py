@@ -3,22 +3,11 @@ import pytest
 from agentmem.models.search import (
     EntitySummary,
     FactHit,
-    SourceCitation,
 )
 from agentmem.pipeline.classify_facts import _fact_hit_to_classify_candidate
 
 
 def _fact_hit(*, rrf_score: float, vector_score: float | None) -> FactHit:
-    citation = SourceCitation(
-        document_uuid="doc-1",
-        document_title="Title",
-        source_type="file",
-        source_actor=None,
-        chunk_uuid="chunk-1",
-        chunk_index=0,
-        chunk_total=1,
-        label="chunk-1",
-    )
     entity = EntitySummary(uuid="entity-1", canonical_name="Entity")
     return FactHit(
         fact_uuid="00000001-0000-4000-8000-000000000001",
@@ -29,7 +18,6 @@ def _fact_hit(*, rrf_score: float, vector_score: float | None) -> FactHit:
         score=rrf_score,
         matched_via=["vector"],
         vector_score=vector_score,
-        source=citation,
     )
 
 

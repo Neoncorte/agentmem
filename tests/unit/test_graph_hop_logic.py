@@ -3,7 +3,6 @@ from agentmem.models.search import (
     EntityHit,
     EntitySummary,
     FactHit,
-    SourceCitation,
 )
 from agentmem.search.graph_hop import (
     GraphHopEdge,
@@ -22,16 +21,6 @@ def _entity_hit(uuid: str, score: float) -> EntityHit:
 
 
 def _fact_hit(uuid: str, score: float) -> FactHit:
-    citation = SourceCitation(
-        document_uuid="doc-1",
-        document_title="Title",
-        source_type="file",
-        source_actor=None,
-        chunk_uuid="chunk-1",
-        chunk_index=0,
-        chunk_total=1,
-        label="chunk-1",
-    )
     entity = EntitySummary(uuid="entity-1", canonical_name="Entity")
     return FactHit(
         fact_uuid=uuid,
@@ -41,7 +30,6 @@ def _fact_hit(uuid: str, score: float) -> FactHit:
         target_entity=entity,
         score=score,
         matched_via=["fulltext"],
-        source=citation,
     )
 
 
