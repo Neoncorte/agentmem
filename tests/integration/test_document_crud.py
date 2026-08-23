@@ -15,7 +15,7 @@ from agentmem.models.errors import (
 
 
 @pytest.mark.integration
-async def test_create_and_read_document(knowledge_base, tenant_id):
+async def test_create_and_read_document(graph_store, tenant_id):
     data = DocumentCreate(
         title="Test Doc",
         content_type=ContentType.MARKDOWN,
@@ -23,9 +23,9 @@ async def test_create_and_read_document(knowledge_base, tenant_id):
         content_hash="hash-create-read",
         chunk_count=1,
     )
-    created = await knowledge_base.create_document(tenant_id, data)
+    created = await graph_store.create_document(tenant_id, data)
 
-    fetched = await knowledge_base.get_document(tenant_id, created.uuid)
+    fetched = await graph_store.get_document(tenant_id, created.uuid)
     assert fetched.uuid == created.uuid
     assert fetched.title == "Test Doc"
     assert fetched.content_type == ContentType.MARKDOWN
@@ -35,33 +35,33 @@ async def test_create_and_read_document(knowledge_base, tenant_id):
 
 
 @pytest.mark.integration
-async def test_update_and_delete_document(knowledge_base, tenant_id):
-    created = await knowledge_base.create_document(
+async def test_update_and_delete_document(graph_store, tenant_id):
+    created = await graph_store.create_document(
         tenant_id,
         DocumentCreate(content_hash="hash-update-delete"),
     )
-    updated = await knowledge_base.update_document(
+    updated = await graph_store.update_document(
         tenant_id,
         created.uuid,
         DocumentUpdate(title="Updated"),
     )
     assert updated.title == "Updated"
 
-    await knowledge_base.delete_document(tenant_id, created.uuid)
+    await graph_store.delete_document(tenant_id, created.uuid)
     with pytest.raises(NotFoundError):
-        await knowledge_base.get_document(tenant_id, created.uuid)
+        await graph_store.get_document(tenant_id, created.uuid)
 
 
 @pytest.mark.integration
-async def test_create_document_rejects_empty_tenant_id(knowledge_base):
+async def test_create_document_rejects_empty_tenant_id(graph_store):
     with pytest.raises(AgentMemValidationError, match="tenant_id is required"):
-        await knowledge_base.create_document("", DocumentCreate(content_hash="x"))
+        await graph_store.create_document("", DocumentCreate(content_hash="x"))
 
 
 @pytest.mark.integration
-async def test_create_document_rejects_message_without_source_actor(knowledge_base, tenant_id):
+async def test_create_document_rejects_message_without_source_actor(graph_store, tenant_id):
     with pytest.raises(AgentMemValidationError, match="source_actor is required"):
-        await knowledge_base.create_document(
+        await graph_store.create_document(
             tenant_id,
             DocumentCreate(
                 content_hash="hash-no-actor",

@@ -13,7 +13,7 @@ from tests.helpers import (
 
 @pytest.mark.integration
 async def test_add_document_invokes_fact_extract_per_chunk(
-        knowledge_base,
+        knowledge_base, graph_store,
         tenant_id,
         monkeypatch,
 ):
@@ -38,7 +38,7 @@ async def test_add_document_invokes_fact_extract_per_chunk(
         reference_time=REFERENCE_TIME,
     )
 
-    doc = await knowledge_base.get_document(tenant_id, report.document_uuid)
+    doc = await graph_store.get_document(tenant_id, report.document_uuid)
     assert len(calls) == doc.chunk_count
     assert doc.chunk_count >= 2
     assert report.facts_created >= 1 or report.facts_merged >= 1

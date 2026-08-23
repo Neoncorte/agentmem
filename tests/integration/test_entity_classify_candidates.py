@@ -19,13 +19,13 @@ from tests.helpers import (
 
 @pytest.mark.integration
 async def test_entity_classify_exact_short_circuit_skips_hybrid_search(
-        knowledge_base,
+        knowledge_base, graph_store,
         tenant_id,
         neo4j_driver,
         replay_embedder,
         monkeypatch,
 ):
-    entity = await knowledge_base.create_entity(
+    entity = await graph_store.create_entity(
         tenant_id,
         EntityCreate(
             canonical_name="Acme Corporation",
@@ -65,7 +65,7 @@ async def test_entity_classify_exact_short_circuit_skips_hybrid_search(
 
 @pytest.mark.integration
 async def test_entity_classify_hybrid_matches_search_entities_scope(
-        knowledge_base,
+        knowledge_base, graph_store,
         tenant_id,
         replay_embedder,
         neo4j_driver,

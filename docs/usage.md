@@ -7,13 +7,17 @@ This guide covers:
 1. Initializing a `KnowledgeBase`
 2. Ingesting documents with `add_document`
 3. Searching with `search` and interpreting results
+4. Materializing details with `get_entity`, `get_fact`, `get_chunk`, and `get_document`
+5. Deleting documents with `delete_document`
+
+The public `KnowledgeBase` API is intentionally small: **ingest**, **search**, **read-by-UUID**, and **delete document**. Low-level graph CRUD (`create_entity`, `create_chunk`, …) lives in the internal `GraphStore` class used by tests and tooling — not part of the agent-facing surface.
 
 ---
 
 ## Prerequisites
 
 - **Python** ≥ 3.12
-- **Neo4j** 5.x with Bolt access (see `code_samples/docker-compose-neo4jdev.yml` for a local dev instance)
+- **Neo4j** 5.x with Bolt access (local dev: `docker-compose.agentmem-test.yml` in the repo root)
 - **LLM and embedding providers** — any OpenAI-compatible HTTP API (OpenAI, OpenRouter, etc.)
 
 Install the library from the repository root:
@@ -192,7 +196,7 @@ During ingest the library:
 2. Extracts entities and facts from each chunk via LLM
 3. Classifies and resolves entities/facts against the existing graph
 4. Generates or updates entity summaries
-5. Embeds chunks, entities, and facts for later search
+5. Embeds entities and facts for later search (chunk retrieval uses full-text index on `Chunk.content`, not embeddings)
 
 ### `IngestReport` (return value)
 
@@ -212,7 +216,7 @@ class IngestReport:
 
 ## Search
 
-Use `KnowledgeBase.search` for hybrid retrieval across chunks, entities, and facts. Search uses BM25 full-text, vector similarity, reciprocal rank fusion (RRF), and optional graph-hop expansion — **no LLM calls on the read path**.
+Use `KnowledgeBase.search` for hybrid retrieval across chunks, entities, and facts. Search uses full-text and fuzzy matching on chunks, a hybrid BM25 + vector ranker on entities and facts, cross-scope RRF to fuse provenance chunks, and optional graph-hop expansion — **no LLM calls on the read path**.
 
 ```python
 from agentmem.models.search import DateRange, SearchFilters
@@ -249,8 +253,8 @@ for entity in results.entities:
 | `filters` | `SearchFilters \| None` | `None` | Optional pre-filters on document provenance and structured constraints. See below. |
 | `search_scope` | `list[SearchScope] \| None` | all three | Which result channels to populate. Values: `"chunks"`, `"facts"`, `"entities"`. `None` searches all three. Must not be an empty list. |
 | `snippet_max_chars` | `int` | `400` | Maximum length of query-highlighted snippets on chunk hits. |
-| `graph_hop_seed_k` | `int` | `3` | Number of top entity hits used as seeds for graph-hop fact expansion. Set to `0` to disable graph hop. Must be non-negative. |
-| `min_fuzzy_score` | `float \| None` | `0.5` | Minimum fuzzy/full-text match score for chunk and entity/fact FTS channels. Override with a value in `[0.0, 1.0]`, or pass `None` to use the library default. |
+| `graph_hop_seed_k` | `int` | `0` | Number of top entity hits used as seeds for graph-hop fact expansion. Set to a positive value to enable graph hop. Must be non-negative. |
+| `min_fuzzy_score` | `float \| None` | `0.65` | Minimum fuzzy/full-text match score for chunk and entity/fact FTS channels. Override with a value in `[0.0, 1.0]`, or pass `None` to use the library default (`MIN_FUZZY_SCORE`). |
 
 ### `SearchFilters`
 
@@ -271,7 +275,8 @@ All filter fields are optional. When multiple fields are set they are combined w
 ### Search behavior notes
 
 - **Chunks-only scope** (`search_scope=["chunks"]`): returns full-text/fuzzy chunk hits only; no entity or fact channels, no provenance materialization.
-- **Entity/fact scopes**: hybrid BM25 + vector search with RRF fusion. Results below relative and absolute score cutoffs are dropped.
+- **Entity/fact scopes**: hybrid BM25 + vector search with score-aware fusion and cutoff (see `docs/hybrid-search-reranker.md`). Results below relative and absolute score floors are dropped.
+- **Cross-scope chunk list**: when entities and/or facts are in scope, matching hits are materialized into provenance `ChunkHit` rows and merged with direct chunk hits via RRF.
 - **Graph hop**: when entities are in scope and `graph_hop_seed_k > 0`, facts connected to top entity seeds may appear even if they did not match the query directly (`matched_via: ["graph_hop"]`).
 - **Provenance chunks**: when `"facts"` is in scope, each `FactHit` may include a `source_chunk` field pointing to the best display chunk for that fact.
 
@@ -416,24 +421,226 @@ class SearchResults:
 
 ---
 
+## Read API (materialize by UUID)
+
+`search` returns compact hits (UUIDs, scores, short summaries). Use the read methods below to **materialize** full details on demand — a progressive-disclosure pattern suited to agent tools.
+
+Typical flow:
+
+```text
+search(query) → pick UUIDs from hits
+  → get_entity(uuid)     # entity profile + top facts
+  → get_fact(fact_uuid)  # fact + endpoints + source citations
+  → get_chunk(chunk_uuid)   # chunk text + document context
+  → get_document(document_uuid)  # full document body (all chunks concatenated)
+```
+
+All read methods require `tenant_id` and raise `NotFoundError` when the UUID is missing or belongs to another tenant.
+
+### `get_entity`
+
+```python
+entity = await kb.get_entity(
+    "my-tenant",
+    entity_uuid,
+    facts_limit=20,  # default: DEFAULT_ENTITY_FACTS_LIMIT (20)
+)
+```
+
+Returns `EntityWithFacts`:
+
+| Field | Type | Description |
+|---|---|---|
+| `uuid` | `str` | Entity UUID. |
+| `canonical_name` | `str` | Resolved canonical name. |
+| `qualifier` | `str` | Disambiguating qualifier (empty string when none). |
+| `summary` | `str` | LLM-generated entity summary. |
+| `entity_type` | `str \| None` | Entity type label, if set. |
+| `aliases` | `list[str]` | Known aliases. |
+| `facts` | `list[EntityFactSummary]` | Up to `facts_limit` incident facts, newest first. |
+
+Each `EntityFactSummary`:
+
+| Field | Type | Description |
+|---|---|---|
+| `fact_uuid` | `str` | Fact UUID (use with `get_fact`). |
+| `fact` | `str` | Natural-language fact statement. |
+| `predicate` | `str` | Structured predicate name. |
+| `source_entity` | `EntitySummary` | Subject entity (compact). |
+| `target_entity` | `EntitySummary` | Object entity (compact). |
+
+No embeddings or temporal fields (`valid_at` / `invalid_at`) — temporal fact filtering is not implemented on the read path.
+
+### `get_fact`
+
+```python
+fact = await kb.get_fact("my-tenant", fact_uuid)
+```
+
+Returns `FactWithProvenance`:
+
+| Field | Type | Description |
+|---|---|---|
+| `fact_uuid` | `str` | Fact UUID. |
+| `fact` | `str` | Natural-language fact statement. |
+| `predicate` | `str` | Structured predicate name. |
+| `source_entity` | `EntitySummary` | Subject entity. |
+| `target_entity` | `EntitySummary` | Object entity. |
+| `created_at` | `datetime` | UTC timestamp when the fact was persisted. |
+| `source_citations` | `list[SourceCitation]` | One citation per provenance chunk (see Search result format). Use `chunk_uuid` from a citation with `get_chunk` to read source text. |
+
+### `get_chunk`
+
+```python
+chunk = await kb.get_chunk("my-tenant", chunk_uuid)
+```
+
+Returns `ChunkDetail`:
+
+| Field | Type | Description |
+|---|---|---|
+| `chunk_uuid` | `str` | Chunk UUID. |
+| `chunk_index` | `int` | Zero-based index within the document. |
+| `chunk_total` | `int` | Total chunks in the document. |
+| `label` | `str` | Human-readable citation label (includes `part N of M` when the document has multiple chunks). |
+| `content` | `str` | Full chunk text. |
+| `document` | `DocumentReference` | Parent document context (no duplicate chunk fields). |
+
+`DocumentReference`:
+
+| Field | Type | Description |
+|---|---|---|
+| `document_uuid` | `str` | Parent document UUID. |
+| `document_title` | `str \| None` | Document title, if set at ingest. |
+| `source_type` | `str` | Document `source_type` value. |
+| `source_actor` | `str \| None` | Document `source_actor`, if set. |
+
+### `get_document`
+
+```python
+doc = await kb.get_document("my-tenant", document_uuid)
+```
+
+Returns `DocumentWithContent` — metadata plus the **full document body** as a single string. Individual chunk UUIDs are not included; use `get_chunk` when you need a specific chunk.
+
+| Field | Type | Description |
+|---|---|---|
+| `uuid` | `str` | Document UUID. |
+| `title` | `str \| None` | Document title. |
+| `content_type` | `ContentType` | `markdown` or `json`. |
+| `source_type` | `SourceType` | Provenance category. |
+| `source_actor` | `str \| None` | Actor name when required by `source_type`. |
+| `ingested_at` | `datetime` | UTC ingest timestamp. |
+| `reference_time` | `datetime` | UTC document anchor time (from ingest or default). |
+| `metadata` | `dict` | Arbitrary document metadata. |
+| `chunk_count` | `int` | Number of chunks the document was split into. |
+| `content` | `str` | All chunk texts joined with `\n\n`, ordered by chunk index. |
+
+Internal fields such as `content_hash` are not exposed on the public read DTO.
+
+### Example read JSON shapes
+
+See the JSON examples below. Integration tests in `tests/integration/test_read_api.py` exercise the full read flow against Neo4j.
+
+```json
+{
+  "uuid": "…",
+  "canonical_name": "Neoncorte Bio",
+  "summary": "…",
+  "facts": [
+    {
+      "fact_uuid": "…",
+      "fact": "Neoncorte Bio provides Aptamer Design & Discovery.",
+      "predicate": "PROVIDES_SERVICE",
+      "source_entity": { "uuid": "…", "canonical_name": "Neoncorte Bio", "…": "…" },
+      "target_entity": { "uuid": "…", "canonical_name": "Aptamer Design & Discovery", "…": "…" }
+    }
+  ]
+}
+```
+
+```json
+{
+  "chunk_uuid": "…",
+  "chunk_index": 0,
+  "chunk_total": 2,
+  "label": "1 bio.neoncorte.com, part 1 of 2",
+  "content": "# Section …",
+  "document": {
+    "document_uuid": "…",
+    "document_title": "1 bio.neoncorte.com",
+    "source_type": "file",
+    "source_actor": null
+  }
+}
+```
+
+---
+
+## Deleting documents
+
+```python
+await kb.delete_document("my-tenant", document_uuid)
+```
+
+Hard-deletes the document and its chunks. Facts that cite only those chunks are removed; multi-provenance facts have the deleted chunk UUIDs trimmed from `source_chunk_uuids`. Orphan entities (no remaining `MENTIONS` or incident facts) are removed. Raises `NotFoundError` when the document does not exist in the tenant scope.
+
+---
+
 ## Errors
 
 | Exception | When |
 |---|---|
-| `AgentMemValidationError` | Invalid parameters (empty `tenant_id`, missing `source_actor`, bad `index_keys`, etc.). |
+| `AgentMemValidationError` | Invalid parameters (empty `tenant_id`, missing `source_actor`, bad `index_keys`, `facts_limit <= 0`, bad `search_scope`, etc.). |
 | `TenantIngestBusyError` | Another `add_document` is already running for the same `tenant_id`. |
-| `NotFoundError` | CRUD lookup of a missing node. |
+| `NotFoundError` | `get_entity`, `get_fact`, `get_chunk`, `get_document`, or `delete_document` target a missing UUID (or wrong tenant). |
 
 ---
 
-## End-to-end sample
+## End-to-end workflow
 
-See `code_samples/ingest_document.py` for a complete CLI workflow that connects to Neo4j, ingests a file, and prints an `IngestReport`.
+### 1. Start Neo4j
 
 ```bash
-# Start Neo4j (from repo root)
-docker compose -f code_samples/docker-compose-neo4jdev.yml up -d
-
-# Ingest a sample document
-uv run python code_samples/ingest_document.py code_samples/docs_samples/1_bio.neoncorte.com.md
+docker compose -f docker-compose.agentmem-test.yml up -d
 ```
+
+Bolt URL: `bolt://localhost:7687`, auth: `neo4j` / `password` (see the compose file).
+
+### 2. Ingest and read (application code)
+
+Wire `create_knowledge_base` as in [Initializing KnowledgeBase](#initializing-knowledgebase), then:
+
+```python
+from pathlib import Path
+
+from agentmem.models.enums import ContentType, SourceType
+
+content = Path("tests/fixtures/documents/neoncorte_about.md").read_text(encoding="utf-8")
+
+report = await kb.add_document(
+    content,
+    tenant_id="my-tenant",
+    content_type=ContentType.MARKDOWN,
+    source_type=SourceType.FILE,
+    title="Neoncorte about",
+)
+
+results = await kb.search("aptamer design", tenant_id="my-tenant", limit=5)
+entity = await kb.get_entity("my-tenant", results.entities[0].entity.uuid)
+fact = await kb.get_fact("my-tenant", results.facts[0].fact_uuid)
+chunk = await kb.get_chunk("my-tenant", results.chunks[0].chunk_uuid)
+doc = await kb.get_document("my-tenant", report.document_uuid)
+```
+
+Fixture documents live under `tests/fixtures/documents/`.
+
+### 3. Run the integration suite
+
+With Neo4j running, the library's ingest and read paths are covered by:
+
+```bash
+uv run pytest -m integration tests/integration/test_add_document_ingest.py tests/integration/test_read_api.py
+```
+
+Replay fixtures supply LLM/embedder I/O — no live API keys required for these tests.

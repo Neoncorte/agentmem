@@ -55,6 +55,13 @@ from agentmem.models.fact import (
     FactUpdate,
 )
 from agentmem.models.ingest import IngestReport
+from agentmem.models.read import (
+    ChunkDetail,
+    DocumentWithContent,
+    EntityFactSummary,
+    EntityWithFacts,
+    FactWithProvenance,
+)
 from agentmem.models.search import (
     ChunkHit,
     DateRange,
@@ -76,6 +83,7 @@ __all__ = [
     "ClassifiedFactChange",
     "Chunk",
     "ChunkCreate",
+    "ChunkDetail",
     "ChunkHit",
     "ChunkUpdate",
     "ContentType",
@@ -83,6 +91,7 @@ __all__ = [
     "Document",
     "DocumentCreate",
     "DocumentUpdate",
+    "DocumentWithContent",
     "Entity",
     "EntityCreate",
     "EntityClassifyCandidate",
@@ -93,6 +102,8 @@ __all__ = [
     "EntityExtractLLMItem",
     "EntityExtractLLMResponse",
     "EntityExtractResult",
+    "EntityFactSummary",
+    "EntityWithFacts",
     "FactExtractChange",
     "FactExtractLLMItem",
     "FactExtractLLMResponse",
@@ -108,6 +119,7 @@ __all__ = [
     "FactCreate",
     "FactHit",
     "FactUpdate",
+    "FactWithProvenance",
     "IngestReport",
     "NotFoundError",
     "SearchFilters",

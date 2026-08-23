@@ -13,8 +13,8 @@ from tests.helpers import (
 
 
 @pytest.mark.integration
-async def test_add_document_rolls_back_graph_on_persist_failure(knowledge_base, tenant_id, monkeypatch):
-    preexisting = await knowledge_base.create_entity(
+async def test_add_document_rolls_back_graph_on_persist_failure(knowledge_base, graph_store, tenant_id, monkeypatch):
+    preexisting = await graph_store.create_entity(
         tenant_id,
         EntityCreate(
             canonical_name="Preexisting Entity",
@@ -39,5 +39,5 @@ async def test_add_document_rolls_back_graph_on_persist_failure(knowledge_base, 
     assert await count_nodes(knowledge_base._graph, tenant_id, "Document") == 0
     assert await count_nodes(knowledge_base._graph, tenant_id, "Chunk") == 0
 
-    unchanged = await knowledge_base.get_entity(tenant_id, preexisting.uuid)
+    unchanged = await graph_store.get_entity(tenant_id, preexisting.uuid)
     assert unchanged.canonical_name == "Preexisting Entity"

@@ -17,11 +17,11 @@ from tests.helpers import (
 
 @pytest.mark.integration
 async def test_add_document_multi_chunk_compensating_rollback(
-        knowledge_base,
+        knowledge_base, graph_store,
         tenant_id,
         monkeypatch,
 ):
-    preexisting = await knowledge_base.create_entity(
+    preexisting = await graph_store.create_entity(
         tenant_id,
         EntityCreate(
             canonical_name="Preexisting Entity",
@@ -53,7 +53,7 @@ async def test_add_document_multi_chunk_compensating_rollback(
     assert await count_nodes(knowledge_base._graph, tenant_id, "Document") == 0
     assert await count_nodes(knowledge_base._graph, tenant_id, "Chunk") == 0
 
-    unchanged = await knowledge_base.get_entity(tenant_id, preexisting.uuid)
+    unchanged = await graph_store.get_entity(tenant_id, preexisting.uuid)
     assert unchanged.canonical_name == "Preexisting Entity"
 
     async with knowledge_base._graph.session() as session:
@@ -71,7 +71,7 @@ async def test_add_document_multi_chunk_compensating_rollback(
 
 @pytest.mark.integration
 async def test_add_document_multi_chunk_rollback_failure_preserves_original_error(
-        knowledge_base,
+        knowledge_base, graph_store,
         tenant_id,
         monkeypatch,
 ):

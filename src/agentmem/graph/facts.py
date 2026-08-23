@@ -18,7 +18,7 @@ from datetime import (
 from neo4j import AsyncSession
 
 
-def _relationship_to_fact(
+def relationship_to_fact(
         relationship: object,
         *,
         source_entity_uuid: str,
@@ -76,7 +76,7 @@ async def create_fact(
             resource_type="Entity",
             uuid=data.source_entity_uuid,
         )
-    return _relationship_to_fact(
+    return relationship_to_fact(
         record["r"],
         source_entity_uuid=record["source_entity_uuid"],
         target_entity_uuid=record["target_entity_uuid"],
@@ -101,7 +101,7 @@ async def get_fact(
             resource_type="Fact",
             uuid=fact_uuid,
         )
-    return _relationship_to_fact(
+    return relationship_to_fact(
         record["r"],
         source_entity_uuid=record["source_entity_uuid"],
         target_entity_uuid=record["target_entity_uuid"],
@@ -138,7 +138,7 @@ async def update_fact(
             resource_type="Fact",
             uuid=fact_uuid,
         )
-    return _relationship_to_fact(
+    return relationship_to_fact(
         record["r"],
         source_entity_uuid=record["source_entity_uuid"],
         target_entity_uuid=record["target_entity_uuid"],
@@ -188,7 +188,7 @@ async def find_fact_by_hash_in_group(
     record = await result.single()
     if record is None:
         return None
-    return _relationship_to_fact(
+    return relationship_to_fact(
         record["r"],
         source_entity_uuid=record["source_entity_uuid"],
         target_entity_uuid=record["target_entity_uuid"],
@@ -220,7 +220,7 @@ async def find_fact_by_dedup_key(
     record = await result.single()
     if record is None:
         return None
-    return _relationship_to_fact(
+    return relationship_to_fact(
         record["r"],
         source_entity_uuid=record["source_entity_uuid"],
         target_entity_uuid=record["target_entity_uuid"],
@@ -258,7 +258,7 @@ async def append_fact_provenance(
             resource_type="Fact",
             uuid=fact_uuid,
         )
-    return _relationship_to_fact(
+    return relationship_to_fact(
         record["r"],
         source_entity_uuid=record["source_entity_uuid"],
         target_entity_uuid=record["target_entity_uuid"],

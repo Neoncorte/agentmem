@@ -21,7 +21,7 @@ from tests.helpers import (
 
 @pytest.mark.integration
 async def test_add_document_invokes_fact_classify_per_chunk(
-        knowledge_base,
+        knowledge_base, graph_store,
         tenant_id,
         monkeypatch,
 ):
@@ -46,7 +46,7 @@ async def test_add_document_invokes_fact_classify_per_chunk(
         reference_time=REFERENCE_TIME,
     )
 
-    doc = await knowledge_base.get_document(tenant_id, report.document_uuid)
+    doc = await graph_store.get_document(tenant_id, report.document_uuid)
     assert len(calls) == doc.chunk_count
     assert doc.chunk_count >= 2
     assert report.facts_created >= 1 or report.facts_merged >= 1
@@ -55,16 +55,16 @@ async def test_add_document_invokes_fact_classify_per_chunk(
 
 @pytest.mark.integration
 async def test_fact_classify_candidate_retrieval_exact_match(
-        knowledge_base,
+        knowledge_base, graph_store,
         tenant_id,
         replay_embedder,
         neo4j_driver,
 ):
-    doc = await knowledge_base.create_document(
+    doc = await graph_store.create_document(
         tenant_id,
         DocumentCreate(content_hash="hash-fact-classify-exact"),
     )
-    chunk = await knowledge_base.create_chunk(
+    chunk = await graph_store.create_chunk(
         tenant_id,
         ChunkCreate(
             document_uuid=doc.uuid,
@@ -73,16 +73,16 @@ async def test_fact_classify_candidate_retrieval_exact_match(
             content="Alice works at Acme Corp.",
         ),
     )
-    source = await knowledge_base.create_entity(
+    source = await graph_store.create_entity(
         tenant_id,
         EntityCreate(canonical_name="Alice"),
     )
-    target = await knowledge_base.create_entity(
+    target = await graph_store.create_entity(
         tenant_id,
         EntityCreate(canonical_name="Acme Corp"),
     )
     fact_text = "Alice works at Acme Corporation."
-    existing = await knowledge_base.create_fact(
+    existing = await graph_store.create_fact(
         tenant_id,
         FactCreate(
             source_entity_uuid=source.uuid,
@@ -116,16 +116,16 @@ async def test_fact_classify_candidate_retrieval_exact_match(
 
 @pytest.mark.integration
 async def test_fact_classify_candidate_retrieval_vector_match(
-        knowledge_base,
+        knowledge_base, graph_store,
         tenant_id,
         replay_embedder,
         neo4j_driver,
 ):
-    doc = await knowledge_base.create_document(
+    doc = await graph_store.create_document(
         tenant_id,
         DocumentCreate(content_hash="hash-fact-classify-vector"),
     )
-    chunk = await knowledge_base.create_chunk(
+    chunk = await graph_store.create_chunk(
         tenant_id,
         ChunkCreate(
             document_uuid=doc.uuid,
@@ -134,18 +134,18 @@ async def test_fact_classify_candidate_retrieval_vector_match(
             content="Alice works at Acme Corp.",
         ),
     )
-    source = await knowledge_base.create_entity(
+    source = await graph_store.create_entity(
         tenant_id,
         EntityCreate(canonical_name="Alice"),
     )
-    target = await knowledge_base.create_entity(
+    target = await graph_store.create_entity(
         tenant_id,
         EntityCreate(canonical_name="Acme Corp"),
     )
     stored_fact = "Alice works at Acme Corporation."
     query_fact = "Alice is employed at Acme Corporation."
     embedding = (await replay_embedder.embed([stored_fact]))[0]
-    existing = await knowledge_base.create_fact(
+    existing = await graph_store.create_fact(
         tenant_id,
         FactCreate(
             source_entity_uuid=source.uuid,
@@ -179,16 +179,16 @@ async def test_fact_classify_candidate_retrieval_vector_match(
 
 @pytest.mark.integration
 async def test_fact_classify_candidate_retrieval_inverted_exact_match(
-        knowledge_base,
+        knowledge_base, graph_store,
         tenant_id,
         replay_embedder,
         neo4j_driver,
 ):
-    doc = await knowledge_base.create_document(
+    doc = await graph_store.create_document(
         tenant_id,
         DocumentCreate(content_hash="hash-fact-classify-inverted-exact"),
     )
-    chunk = await knowledge_base.create_chunk(
+    chunk = await graph_store.create_chunk(
         tenant_id,
         ChunkCreate(
             document_uuid=doc.uuid,
@@ -197,16 +197,16 @@ async def test_fact_classify_candidate_retrieval_inverted_exact_match(
             content="Vasya and Petya are friends.",
         ),
     )
-    vasya = await knowledge_base.create_entity(
+    vasya = await graph_store.create_entity(
         tenant_id,
         EntityCreate(canonical_name="Vasya"),
     )
-    petya = await knowledge_base.create_entity(
+    petya = await graph_store.create_entity(
         tenant_id,
         EntityCreate(canonical_name="Petya"),
     )
     fact_text = "Vasya and Petya are friends."
-    existing = await knowledge_base.create_fact(
+    existing = await graph_store.create_fact(
         tenant_id,
         FactCreate(
             source_entity_uuid=petya.uuid,

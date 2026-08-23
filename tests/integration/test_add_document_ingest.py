@@ -18,7 +18,7 @@ from tests.helpers import (
 
 
 @pytest.mark.integration
-async def test_add_document_ingests_json_happy_path(knowledge_base, tenant_id):
+async def test_add_document_ingests_json_happy_path(knowledge_base, graph_store, tenant_id):
     expected = load_expected("company_info.yaml")
     content = load_document("company_info.json")
 
@@ -38,11 +38,11 @@ async def test_add_document_ingests_json_happy_path(knowledge_base, tenant_id):
     assert report.facts_rejected == 0
     assert report.processing_time_ms >= 0
 
-    doc = await knowledge_base.get_document(tenant_id, report.document_uuid)
+    doc = await graph_store.get_document(tenant_id, report.document_uuid)
     assert doc.chunk_count == 1
     assert doc.title == "Lignum company profile"
 
-    chunks = await knowledge_base.list_chunks_for_document(tenant_id, report.document_uuid)
+    chunks = await graph_store.list_chunks_for_document(tenant_id, report.document_uuid)
     assert len(chunks) == 1
     assert chunks[0].index == 0
     assert chunks[0].chunk_total == 1
@@ -88,7 +88,7 @@ async def test_add_document_ingests_json_happy_path(knowledge_base, tenant_id):
 
 
 @pytest.mark.integration
-async def test_add_document_ingests_markdown_happy_path(knowledge_base, tenant_id):
+async def test_add_document_ingests_markdown_happy_path(knowledge_base, graph_store, tenant_id):
     content = load_document("neoncorte_about.md")
 
     report = await knowledge_base.add_document(
@@ -106,14 +106,14 @@ async def test_add_document_ingests_markdown_happy_path(knowledge_base, tenant_i
     assert report.facts_merged >= 0
     assert report.facts_rejected == 0
 
-    chunks = await knowledge_base.list_chunks_for_document(tenant_id, report.document_uuid)
+    chunks = await graph_store.list_chunks_for_document(tenant_id, report.document_uuid)
     assert len(chunks) == 1
     assert "Neoncorte Bio" in chunks[0].content
 
 
 @pytest.mark.integration
 async def test_add_document_empty_target_entity_set_skips_fact_branch(
-        knowledge_base,
+        knowledge_base, graph_store,
         tenant_id,
         monkeypatch,
 ):

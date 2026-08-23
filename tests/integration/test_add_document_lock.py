@@ -15,13 +15,13 @@ from tests.helpers import REFERENCE_TIME
 
 
 @pytest.mark.integration
-async def test_add_document_rejects_empty_tenant_id(knowledge_base):
+async def test_add_document_rejects_empty_tenant_id(knowledge_base, graph_store):
     with pytest.raises(AgentMemValidationError, match="tenant_id is required"):
         await knowledge_base.add_document("body", tenant_id="")
 
 
 @pytest.mark.integration
-async def test_add_document_completes_under_ingest_lock(knowledge_base, tenant_id):
+async def test_add_document_completes_under_ingest_lock(knowledge_base, graph_store, tenant_id):
     report = await knowledge_base.add_document(
         "Short markdown body for lock smoke test.",
         tenant_id=tenant_id,
@@ -30,12 +30,12 @@ async def test_add_document_completes_under_ingest_lock(knowledge_base, tenant_i
         reference_time=REFERENCE_TIME,
     )
     assert report.document_uuid
-    doc = await knowledge_base.get_document(tenant_id, report.document_uuid)
+    doc = await graph_store.get_document(tenant_id, report.document_uuid)
     assert doc.chunk_count == 1
 
 
 @pytest.mark.integration
-async def test_concurrent_add_document_same_tenant_raises_busy(knowledge_base, tenant_id):
+async def test_concurrent_add_document_same_tenant_raises_busy(knowledge_base, graph_store, tenant_id):
     hold = asyncio.Event()
     release = asyncio.Event()
 
@@ -72,7 +72,7 @@ async def test_concurrent_add_document_same_tenant_raises_busy(knowledge_base, t
 
 
 @pytest.mark.integration
-async def test_concurrent_add_document_different_tenants_allowed(knowledge_base):
+async def test_concurrent_add_document_different_tenants_allowed(knowledge_base, graph_store):
     hold_a = asyncio.Event()
     release = asyncio.Event()
 

@@ -8,7 +8,7 @@ from agentmem.models.ingest import IngestReport
 
 
 @pytest.mark.integration
-async def test_search_during_active_ingest_completes_without_lock(knowledge_base, tenant_id):
+async def test_search_during_active_ingest_completes_without_lock(knowledge_base, graph_store, tenant_id):
     hold = asyncio.Event()
     release = asyncio.Event()
 
@@ -31,7 +31,7 @@ async def test_search_during_active_ingest_completes_without_lock(knowledge_base
 
     knowledge_base.add_document = holding_add_document
     try:
-        await knowledge_base.create_document(
+        await graph_store.create_document(
             tenant_id,
             DocumentCreate(content_hash="hash-search-during-ingest"),
         )

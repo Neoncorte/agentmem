@@ -4,61 +4,48 @@ from agentmem.clients.protocols import (
     LLMClient,
 )
 from agentmem.config import (
+    DEFAULT_ENTITY_FACTS_LIMIT,
     DEFAULT_GRAPH_HOP_SEED_K,
     DEFAULT_SEARCH_LIMIT,
     DEFAULT_SNIPPET_MAX_CHARS,
 )
-from agentmem.graph import (
-    chunk_links,
-    chunks,
-    documents,
-    entities,
-    facts,
-)
+from agentmem.graph import documents
 from agentmem.graph.driver import GraphSessionFactory
-from agentmem.models.chunk import (
-    Chunk,
-    ChunkCreate,
-    ChunkUpdate,
-)
 from agentmem.models.common import (
     require_tenant_id,
     validate_source_actor,
 )
-from agentmem.models.document import (
-    Document,
-    DocumentCreate,
-    DocumentUpdate,
-)
 from agentmem.models.domain_vocabulary import DomainVocabulary
-from agentmem.models.entity import (
-    Entity,
-    EntityCreate,
-    EntityUpdate,
-)
 from agentmem.models.enums import (
     ContentType,
     SourceType,
 )
-from agentmem.models.fact import (
-    Fact,
-    FactCreate,
-    FactUpdate,
-)
 from agentmem.models.ingest import IngestReport
+from agentmem.models.read import (
+    ChunkDetail,
+    DocumentWithContent,
+    EntityWithFacts,
+    FactWithProvenance,
+)
 from agentmem.models.search import (
     SearchFilters,
     SearchResults,
     SearchScope,
 )
 from agentmem.pipeline.ingest import run_add_document
+from agentmem.read.service import (
+    get_chunk_detail,
+    get_document_with_content,
+    get_entity_with_facts,
+    get_fact_with_provenance,
+)
 from agentmem.search.service import search as run_search
 from datetime import datetime
 from typing import Any
 
 
 class KnowledgeBase:
-    """Public facade for tenant-scoped graph CRUD, ingest, and search."""
+    """Public facade for tenant-scoped ingest, search, and agent read APIs."""
 
     def __init__(
             self,
@@ -77,115 +64,6 @@ class KnowledgeBase:
             None if domain_vocabulary is None or domain_vocabulary.is_empty()
             else domain_vocabulary
         )
-
-    async def create_document(self, tenant_id: str, data: DocumentCreate) -> Document:
-        tenant_id = require_tenant_id(tenant_id)
-        async with self._graph.session() as session:
-            return await documents.create_document(session, tenant_id, data)
-
-    async def get_document(self, tenant_id: str, uuid: str) -> Document:
-        tenant_id = require_tenant_id(tenant_id)
-        async with self._graph.session() as session:
-            return await documents.get_document(session, tenant_id, uuid)
-
-    async def update_document(
-            self,
-            tenant_id: str,
-            uuid: str,
-            data: DocumentUpdate,
-    ) -> Document:
-        tenant_id = require_tenant_id(tenant_id)
-        async with self._graph.session() as session:
-            return await documents.update_document(session, tenant_id, uuid, data)
-
-    async def delete_document(self, tenant_id: str, uuid: str) -> None:
-        tenant_id = require_tenant_id(tenant_id)
-        async with self._graph.session() as session:
-            await documents.delete_document(session, tenant_id, uuid)
-
-    async def create_chunk(self, tenant_id: str, data: ChunkCreate) -> Chunk:
-        tenant_id = require_tenant_id(tenant_id)
-        async with self._graph.session() as session:
-            return await chunks.create_chunk(session, tenant_id, data)
-
-    async def get_chunk(self, tenant_id: str, uuid: str) -> Chunk:
-        tenant_id = require_tenant_id(tenant_id)
-        async with self._graph.session() as session:
-            return await chunks.get_chunk(session, tenant_id, uuid)
-
-    async def update_chunk(self, tenant_id: str, uuid: str, data: ChunkUpdate) -> Chunk:
-        tenant_id = require_tenant_id(tenant_id)
-        async with self._graph.session() as session:
-            return await chunks.update_chunk(session, tenant_id, uuid, data)
-
-    async def delete_chunk(self, tenant_id: str, uuid: str) -> None:
-        tenant_id = require_tenant_id(tenant_id)
-        async with self._graph.session() as session:
-            await chunks.delete_chunk(session, tenant_id, uuid)
-
-    async def link_document_chunks(
-            self,
-            tenant_id: str,
-            document_uuid: str,
-            chunk_uuids: list[str],
-    ) -> None:
-        tenant_id = require_tenant_id(tenant_id)
-        async with self._graph.session() as session:
-            await chunk_links.link_document_chunks(
-                session,
-                tenant_id,
-                document_uuid,
-                chunk_uuids,
-            )
-
-    async def list_chunks_for_document(
-            self,
-            tenant_id: str,
-            document_uuid: str,
-    ) -> list[Chunk]:
-        tenant_id = require_tenant_id(tenant_id)
-        async with self._graph.session() as session:
-            return await chunks.list_chunks_for_document(session, tenant_id, document_uuid)
-
-    async def create_entity(self, tenant_id: str, data: EntityCreate) -> Entity:
-        tenant_id = require_tenant_id(tenant_id)
-        async with self._graph.session() as session:
-            return await entities.create_entity(session, tenant_id, data)
-
-    async def get_entity(self, tenant_id: str, uuid: str) -> Entity:
-        tenant_id = require_tenant_id(tenant_id)
-        async with self._graph.session() as session:
-            return await entities.get_entity(session, tenant_id, uuid)
-
-    async def update_entity(self, tenant_id: str, uuid: str, data: EntityUpdate) -> Entity:
-        tenant_id = require_tenant_id(tenant_id)
-        async with self._graph.session() as session:
-            return await entities.update_entity(session, tenant_id, uuid, data)
-
-    async def delete_entity(self, tenant_id: str, uuid: str) -> None:
-        tenant_id = require_tenant_id(tenant_id)
-        async with self._graph.session() as session:
-            await entities.delete_entity(session, tenant_id, uuid)
-
-    async def create_fact(self, tenant_id: str, data: FactCreate) -> Fact:
-        tenant_id = require_tenant_id(tenant_id)
-        async with self._graph.session() as session:
-            return await facts.create_fact(session, tenant_id, data)
-
-    async def get_fact(self, tenant_id: str, uuid: str) -> Fact:
-        tenant_id = require_tenant_id(tenant_id)
-        async with self._graph.session() as session:
-            return await facts.get_fact(session, tenant_id, uuid)
-
-    async def update_fact(self, tenant_id: str, uuid: str, data: FactUpdate) -> Fact:
-        tenant_id = require_tenant_id(tenant_id)
-        async with self._graph.session() as session:
-            return await facts.update_fact(session, tenant_id, uuid, data)
-
-    async def delete_fact(self, tenant_id: str, uuid: str) -> None:
-        tenant_id = require_tenant_id(tenant_id)
-        async with self._graph.session() as session:
-            await facts.delete_fact(session, tenant_id, uuid)
 
     async def add_document(
             self,
@@ -228,6 +106,11 @@ class KnowledgeBase:
             reference_time=reference_time,
         )
 
+    async def delete_document(self, tenant_id: str, uuid: str) -> None:
+        tenant_id = require_tenant_id(tenant_id)
+        async with self._graph.session() as session:
+            await documents.delete_document(session, tenant_id, uuid)
+
     async def search(
             self,
             query: str,
@@ -252,3 +135,30 @@ class KnowledgeBase:
             graph_hop_seed_k=graph_hop_seed_k,
             min_fuzzy_score=min_fuzzy_score,
         )
+
+    async def get_entity(
+            self,
+            tenant_id: str,
+            uuid: str,
+            *,
+            facts_limit: int = DEFAULT_ENTITY_FACTS_LIMIT,
+    ) -> EntityWithFacts:
+        tenant_id = require_tenant_id(tenant_id)
+        return await get_entity_with_facts(
+            self._graph,
+            tenant_id,
+            uuid,
+            facts_limit=facts_limit,
+        )
+
+    async def get_fact(self, tenant_id: str, uuid: str) -> FactWithProvenance:
+        tenant_id = require_tenant_id(tenant_id)
+        return await get_fact_with_provenance(self._graph, tenant_id, uuid)
+
+    async def get_chunk(self, tenant_id: str, uuid: str) -> ChunkDetail:
+        tenant_id = require_tenant_id(tenant_id)
+        return await get_chunk_detail(self._graph, tenant_id, uuid)
+
+    async def get_document(self, tenant_id: str, uuid: str) -> DocumentWithContent:
+        tenant_id = require_tenant_id(tenant_id)
+        return await get_document_with_content(self._graph, tenant_id, uuid)

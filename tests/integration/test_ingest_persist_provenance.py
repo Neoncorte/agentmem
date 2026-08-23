@@ -19,15 +19,15 @@ from tests.helpers import REFERENCE_TIME
 
 @pytest.mark.integration
 async def test_persist_fact_update_unions_source_chunk_provenance(
-        knowledge_base,
+        knowledge_base, graph_store,
         tenant_id,
         neo4j_driver,
 ):
-    doc1 = await knowledge_base.create_document(
+    doc1 = await graph_store.create_document(
         tenant_id,
         DocumentCreate(content_hash="hash-provenance-doc1"),
     )
-    chunk1 = await knowledge_base.create_chunk(
+    chunk1 = await graph_store.create_chunk(
         tenant_id,
         ChunkCreate(
             document_uuid=doc1.uuid,
@@ -36,16 +36,16 @@ async def test_persist_fact_update_unions_source_chunk_provenance(
             content="Neoncorte provides AI screening.",
         ),
     )
-    source = await knowledge_base.create_entity(
+    source = await graph_store.create_entity(
         tenant_id,
         EntityCreate(canonical_name="Neoncorte"),
     )
-    target = await knowledge_base.create_entity(
+    target = await graph_store.create_entity(
         tenant_id,
         EntityCreate(canonical_name="AI Screening"),
     )
     fact_text = "Neoncorte provides AI-enhanced screening services."
-    existing = await knowledge_base.create_fact(
+    existing = await graph_store.create_fact(
         tenant_id,
         FactCreate(
             source_entity_uuid=source.uuid,
@@ -57,7 +57,7 @@ async def test_persist_fact_update_unions_source_chunk_provenance(
         ),
     )
 
-    doc2 = await knowledge_base.create_document(
+    doc2 = await graph_store.create_document(
         tenant_id,
         DocumentCreate(content_hash="hash-provenance-doc2"),
     )
@@ -102,7 +102,7 @@ async def test_persist_fact_update_unions_source_chunk_provenance(
     async with neo4j_driver.session() as session:
         await session.execute_write(_persist)
 
-    fetched = await knowledge_base.get_fact(tenant_id, existing.uuid)
+    fetched = await graph_store.get_fact(tenant_id, existing.uuid)
     assert fetched.fact == updated_text
     assert chunk1.uuid in fetched.source_chunk_uuids
     assert chunk2_uuid in fetched.source_chunk_uuids
@@ -111,15 +111,15 @@ async def test_persist_fact_update_unions_source_chunk_provenance(
 
 @pytest.mark.integration
 async def test_persist_fact_merge_unions_source_chunk_provenance(
-        knowledge_base,
+        knowledge_base, graph_store,
         tenant_id,
         neo4j_driver,
 ):
-    doc1 = await knowledge_base.create_document(
+    doc1 = await graph_store.create_document(
         tenant_id,
         DocumentCreate(content_hash="hash-merge-provenance-doc1"),
     )
-    chunk1 = await knowledge_base.create_chunk(
+    chunk1 = await graph_store.create_chunk(
         tenant_id,
         ChunkCreate(
             document_uuid=doc1.uuid,
@@ -128,16 +128,16 @@ async def test_persist_fact_merge_unions_source_chunk_provenance(
             content="Alice works at Acme.",
         ),
     )
-    source = await knowledge_base.create_entity(
+    source = await graph_store.create_entity(
         tenant_id,
         EntityCreate(canonical_name="Alice"),
     )
-    target = await knowledge_base.create_entity(
+    target = await graph_store.create_entity(
         tenant_id,
         EntityCreate(canonical_name="Acme Corp"),
     )
     fact_text = "Alice works at Acme Corporation."
-    existing = await knowledge_base.create_fact(
+    existing = await graph_store.create_fact(
         tenant_id,
         FactCreate(
             source_entity_uuid=source.uuid,
@@ -149,7 +149,7 @@ async def test_persist_fact_merge_unions_source_chunk_provenance(
         ),
     )
 
-    doc2 = await knowledge_base.create_document(
+    doc2 = await graph_store.create_document(
         tenant_id,
         DocumentCreate(content_hash="hash-merge-provenance-doc2"),
     )
@@ -193,7 +193,7 @@ async def test_persist_fact_merge_unions_source_chunk_provenance(
     async with neo4j_driver.session() as session:
         await session.execute_write(_persist)
 
-    fetched = await knowledge_base.get_fact(tenant_id, existing.uuid)
+    fetched = await graph_store.get_fact(tenant_id, existing.uuid)
     assert chunk1.uuid in fetched.source_chunk_uuids
     assert chunk2_uuid in fetched.source_chunk_uuids
     assert len(fetched.source_chunk_uuids) == 2
@@ -201,15 +201,15 @@ async def test_persist_fact_merge_unions_source_chunk_provenance(
 
 @pytest.mark.integration
 async def test_persist_fact_update_rewires_inverted_endpoints(
-        knowledge_base,
+        knowledge_base, graph_store,
         tenant_id,
         neo4j_driver,
 ):
-    doc1 = await knowledge_base.create_document(
+    doc1 = await graph_store.create_document(
         tenant_id,
         DocumentCreate(content_hash="hash-rewire-doc1"),
     )
-    chunk1 = await knowledge_base.create_chunk(
+    chunk1 = await graph_store.create_chunk(
         tenant_id,
         ChunkCreate(
             document_uuid=doc1.uuid,
@@ -218,16 +218,16 @@ async def test_persist_fact_update_rewires_inverted_endpoints(
             content="Partner support details.",
         ),
     )
-    company = await knowledge_base.create_entity(
+    company = await graph_store.create_entity(
         tenant_id,
         EntityCreate(canonical_name="Neoncorte Bio"),
     )
-    partner = await knowledge_base.create_entity(
+    partner = await graph_store.create_entity(
         tenant_id,
         EntityCreate(canonical_name="NVIDIA Inception"),
     )
     fact_text = "NVIDIA Inception provides GPU ecosystem support to Neoncorte Bio."
-    existing = await knowledge_base.create_fact(
+    existing = await graph_store.create_fact(
         tenant_id,
         FactCreate(
             source_entity_uuid=company.uuid,
@@ -239,7 +239,7 @@ async def test_persist_fact_update_rewires_inverted_endpoints(
         ),
     )
 
-    doc2 = await knowledge_base.create_document(
+    doc2 = await graph_store.create_document(
         tenant_id,
         DocumentCreate(content_hash="hash-rewire-doc2"),
     )
@@ -284,7 +284,7 @@ async def test_persist_fact_update_rewires_inverted_endpoints(
     async with neo4j_driver.session() as session:
         await session.execute_write(_persist)
 
-    fetched = await knowledge_base.get_fact(tenant_id, existing.uuid)
+    fetched = await graph_store.get_fact(tenant_id, existing.uuid)
     assert fetched.source_entity_uuid == partner.uuid
     assert fetched.target_entity_uuid == company.uuid
     assert chunk1.uuid in fetched.source_chunk_uuids

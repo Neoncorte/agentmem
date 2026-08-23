@@ -22,7 +22,7 @@ _CHUNK0_UUID = "00000003-0000-4000-8000-000000000003"
 
 
 @pytest.mark.integration
-async def test_add_document_multi_chunk_creates_chain(knowledge_base, tenant_id, neo4j_driver):
+async def test_add_document_multi_chunk_creates_chain(knowledge_base, graph_store, tenant_id, neo4j_driver):
     content = load_document("multi_section_long.md")
 
     report = await knowledge_base.add_document(
@@ -34,8 +34,8 @@ async def test_add_document_multi_chunk_creates_chain(knowledge_base, tenant_id,
         reference_time=REFERENCE_TIME,
     )
 
-    doc = await knowledge_base.get_document(tenant_id, report.document_uuid)
-    chunks = await knowledge_base.list_chunks_for_document(tenant_id, report.document_uuid)
+    doc = await graph_store.get_document(tenant_id, report.document_uuid)
+    chunks = await graph_store.list_chunks_for_document(tenant_id, report.document_uuid)
 
     assert doc.chunk_count >= 2
     assert len(chunks) == doc.chunk_count
@@ -78,7 +78,7 @@ async def test_add_document_multi_chunk_creates_chain(knowledge_base, tenant_id,
 
 
 @pytest.mark.integration
-async def test_add_document_multi_chunk_carry_through_persist(knowledge_base, tenant_id):
+async def test_add_document_multi_chunk_carry_through_persist(knowledge_base, graph_store, tenant_id):
     report = await knowledge_base.add_document(
         load_document("multi_section_long.md"),
         tenant_id=tenant_id,
@@ -87,7 +87,7 @@ async def test_add_document_multi_chunk_carry_through_persist(knowledge_base, te
         reference_time=REFERENCE_TIME,
     )
 
-    chunks = await knowledge_base.list_chunks_for_document(tenant_id, report.document_uuid)
+    chunks = await graph_store.list_chunks_for_document(tenant_id, report.document_uuid)
     assert len(chunks) >= 2
 
     chunk0 = next(chunk for chunk in chunks if chunk.index == 0)
@@ -113,7 +113,7 @@ async def test_add_document_multi_chunk_carry_through_persist(knowledge_base, te
 
 @pytest.mark.integration
 async def test_add_document_chunk_scoped_target_set_drops_unmentioned_entities(
-        knowledge_base,
+        knowledge_base, graph_store,
         tenant_id,
         monkeypatch,
 ):
@@ -147,7 +147,7 @@ async def test_add_document_chunk_scoped_target_set_drops_unmentioned_entities(
 
 @pytest.mark.integration
 async def test_add_document_entity_carry_through_skips_mentions(
-        knowledge_base,
+        knowledge_base, graph_store,
         tenant_id,
         monkeypatch,
 ):
@@ -175,7 +175,7 @@ async def test_add_document_entity_carry_through_skips_mentions(
         reference_time=REFERENCE_TIME,
     )
 
-    chunks = await knowledge_base.list_chunks_for_document(tenant_id, report.document_uuid)
+    chunks = await graph_store.list_chunks_for_document(tenant_id, report.document_uuid)
     chunk0 = next(chunk for chunk in chunks if chunk.index == 0)
     chunk1 = next(chunk for chunk in chunks if chunk.index == 1)
 

@@ -199,3 +199,11 @@ async def knowledge_base(neo4j_driver, replay_llm, replay_embedder):
         embedder_client=replay_embedder,
         embedding_dimensions=REPLAY_EMBEDDING_DIMENSIONS,
     )
+
+
+@pytest.fixture
+async def graph_store(neo4j_driver):
+    from agentmem.api.graph_store import GraphStore
+    from agentmem.graph.driver import GraphSessionFactory
+
+    return GraphStore(GraphSessionFactory(neo4j_driver))

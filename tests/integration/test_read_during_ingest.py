@@ -8,7 +8,7 @@ from agentmem.models.ingest import IngestReport
 
 
 @pytest.mark.integration
-async def test_read_during_active_ingest_does_not_wait(knowledge_base, tenant_id):
+async def test_read_during_active_ingest_does_not_wait(knowledge_base, graph_store, tenant_id):
     hold = asyncio.Event()
     release = asyncio.Event()
 
@@ -31,7 +31,7 @@ async def test_read_during_active_ingest_does_not_wait(knowledge_base, tenant_id
 
     knowledge_base.add_document = holding_add_document
     try:
-        doc = await knowledge_base.create_document(
+        doc = await graph_store.create_document(
             tenant_id,
             DocumentCreate(content_hash="hash-read-during-ingest"),
         )
@@ -42,7 +42,7 @@ async def test_read_during_active_ingest_does_not_wait(knowledge_base, tenant_id
         await asyncio.wait_for(hold.wait(), timeout=2.0)
 
         fetched = await asyncio.wait_for(
-            knowledge_base.get_document(tenant_id, doc.uuid),
+            graph_store.get_document(tenant_id, doc.uuid),
             timeout=0.5,
         )
         assert fetched.uuid == doc.uuid

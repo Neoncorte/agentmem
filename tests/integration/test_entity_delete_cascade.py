@@ -6,10 +6,10 @@ from agentmem.models.fact import FactCreate
 
 
 @pytest.mark.integration
-async def test_delete_entity_cascades_incident_facts(knowledge_base, tenant_id):
-    source = await knowledge_base.create_entity(tenant_id, EntityCreate(canonical_name="Alice"))
-    target = await knowledge_base.create_entity(tenant_id, EntityCreate(canonical_name="Bob"))
-    fact = await knowledge_base.create_fact(
+async def test_delete_entity_cascades_incident_facts(knowledge_base, graph_store, tenant_id):
+    source = await graph_store.create_entity(tenant_id, EntityCreate(canonical_name="Alice"))
+    target = await graph_store.create_entity(tenant_id, EntityCreate(canonical_name="Bob"))
+    fact = await graph_store.create_fact(
         tenant_id,
         FactCreate(
             source_entity_uuid=source.uuid,
@@ -20,12 +20,12 @@ async def test_delete_entity_cascades_incident_facts(knowledge_base, tenant_id):
         ),
     )
 
-    await knowledge_base.delete_entity(tenant_id, source.uuid)
+    await graph_store.delete_entity(tenant_id, source.uuid)
 
     with pytest.raises(NotFoundError):
-        await knowledge_base.get_entity(tenant_id, source.uuid)
+        await graph_store.get_entity(tenant_id, source.uuid)
     with pytest.raises(NotFoundError):
-        await knowledge_base.get_fact(tenant_id, fact.uuid)
+        await graph_store.get_fact(tenant_id, fact.uuid)
 
-    remaining_target = await knowledge_base.get_entity(tenant_id, target.uuid)
+    remaining_target = await graph_store.get_entity(tenant_id, target.uuid)
     assert remaining_target.canonical_name == "Bob"

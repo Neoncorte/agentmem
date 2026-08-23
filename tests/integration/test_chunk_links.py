@@ -8,14 +8,14 @@ from agentmem.models.errors import (
 )
 
 
-async def _create_document_with_chunks(knowledge_base, tenant_id, *, chunk_count: int):
-    doc = await knowledge_base.create_document(
+async def _create_document_with_chunks(graph_store, tenant_id, *, chunk_count: int):
+    doc = await graph_store.create_document(
         tenant_id,
         DocumentCreate(content_hash=f"hash-chunks-{chunk_count}", chunk_count=chunk_count),
     )
     chunks = []
     for index in range(chunk_count):
-        chunk = await knowledge_base.create_chunk(
+        chunk = await graph_store.create_chunk(
             tenant_id,
             ChunkCreate(
                 document_uuid=doc.uuid,
@@ -25,7 +25,7 @@ async def _create_document_with_chunks(knowledge_base, tenant_id, *, chunk_count
             ),
         )
         chunks.append(chunk)
-    await knowledge_base.link_document_chunks(
+    await graph_store.link_document_chunks(
         tenant_id,
         doc.uuid,
         [chunk.uuid for chunk in chunks],
@@ -34,8 +34,8 @@ async def _create_document_with_chunks(knowledge_base, tenant_id, *, chunk_count
 
 
 @pytest.mark.integration
-async def test_multi_chunk_document_has_has_chunk_and_next_chain(knowledge_base, tenant_id, neo4j_driver):
-    doc, chunks = await _create_document_with_chunks(knowledge_base, tenant_id, chunk_count=3)
+async def test_multi_chunk_document_has_has_chunk_and_next_chain(graph_store, tenant_id, neo4j_driver):
+    doc, chunks = await _create_document_with_chunks(graph_store, tenant_id, chunk_count=3)
 
     async with neo4j_driver.session() as session:
         has_chunk = await session.run(
@@ -70,14 +70,14 @@ async def test_multi_chunk_document_has_has_chunk_and_next_chain(knowledge_base,
         )
         assert (await next_chain_2.single())["count"] == 1
 
-    listed = await knowledge_base.list_chunks_for_document(tenant_id, doc.uuid)
+    listed = await graph_store.list_chunks_for_document(tenant_id, doc.uuid)
     assert [chunk.index for chunk in listed] == [0, 1, 2]
     assert [chunk.content for chunk in listed] == ["chunk-0", "chunk-1", "chunk-2"]
 
 
 @pytest.mark.integration
-async def test_single_chunk_document_has_no_next_chunk(knowledge_base, tenant_id, neo4j_driver):
-    doc, chunks = await _create_document_with_chunks(knowledge_base, tenant_id, chunk_count=1)
+async def test_single_chunk_document_has_no_next_chunk(graph_store, tenant_id, neo4j_driver):
+    doc, chunks = await _create_document_with_chunks(graph_store, tenant_id, chunk_count=1)
 
     async with neo4j_driver.session() as session:
         has_chunk = await session.run(
@@ -102,15 +102,15 @@ async def test_single_chunk_document_has_no_next_chunk(knowledge_base, tenant_id
 
 
 @pytest.mark.integration
-async def test_link_rejects_chunk_from_other_document(knowledge_base, tenant_id, neo4j_driver):
-    doc_a, chunks_a = await _create_document_with_chunks(knowledge_base, tenant_id, chunk_count=1)
-    doc_b = await knowledge_base.create_document(
+async def test_link_rejects_chunk_from_other_document(graph_store, tenant_id, neo4j_driver):
+    doc_a, chunks_a = await _create_document_with_chunks(graph_store, tenant_id, chunk_count=1)
+    doc_b = await graph_store.create_document(
         tenant_id,
         DocumentCreate(content_hash="hash-other-doc", chunk_count=1),
     )
 
     with pytest.raises(AgentMemValidationError, match="belongs to document"):
-        await knowledge_base.link_document_chunks(tenant_id, doc_b.uuid, [chunks_a[0].uuid])
+        await graph_store.link_document_chunks(tenant_id, doc_b.uuid, [chunks_a[0].uuid])
 
     async with neo4j_driver.session() as session:
         has_chunk = await session.run(
@@ -125,12 +125,12 @@ async def test_link_rejects_chunk_from_other_document(knowledge_base, tenant_id,
 
 
 @pytest.mark.integration
-async def test_delete_document_cascades_chunks(knowledge_base, tenant_id):
-    doc, chunks = await _create_document_with_chunks(knowledge_base, tenant_id, chunk_count=2)
-    await knowledge_base.delete_document(tenant_id, doc.uuid)
+async def test_delete_document_cascades_chunks(graph_store, tenant_id):
+    doc, chunks = await _create_document_with_chunks(graph_store, tenant_id, chunk_count=2)
+    await graph_store.delete_document(tenant_id, doc.uuid)
 
     with pytest.raises(NotFoundError):
-        await knowledge_base.get_document(tenant_id, doc.uuid)
+        await graph_store.get_document(tenant_id, doc.uuid)
     for chunk in chunks:
         with pytest.raises(NotFoundError):
-            await knowledge_base.get_chunk(tenant_id, chunk.uuid)
+            await graph_store.get_chunk(tenant_id, chunk.uuid)

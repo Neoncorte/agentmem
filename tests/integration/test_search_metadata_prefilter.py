@@ -22,7 +22,7 @@ SEARCH_QUERY = "Lignum biomaterials"
 
 
 async def _create_filtered_fixture(
-        knowledge_base,
+        graph_store,
         neo4j_driver,
         tenant_id: str,
 ):
@@ -53,7 +53,7 @@ async def _create_filtered_fixture(
             promoted_metadata={"session_id": "sess-99", "version": 1},
         )
 
-    chunk_a = await knowledge_base.create_chunk(
+    chunk_a = await graph_store.create_chunk(
         tenant_id,
         ChunkCreate(
             document_uuid=doc_a.uuid,
@@ -62,7 +62,7 @@ async def _create_filtered_fixture(
             content="Lignum biomaterials alpha project in Daejeon.",
         ),
     )
-    chunk_b = await knowledge_base.create_chunk(
+    chunk_b = await graph_store.create_chunk(
         tenant_id,
         ChunkCreate(
             document_uuid=doc_b.uuid,
@@ -72,18 +72,18 @@ async def _create_filtered_fixture(
         ),
     )
 
-    entity_a = await knowledge_base.create_entity(
+    entity_a = await graph_store.create_entity(
         tenant_id,
         EntityCreate(
             canonical_name="Lignum Alpha",
             summary="Lignum biomaterials alpha project",
         ),
     )
-    entity_b = await knowledge_base.create_entity(
+    entity_b = await graph_store.create_entity(
         tenant_id,
         EntityCreate(canonical_name="Beta Research", summary="Beta funding research"),
     )
-    shared = await knowledge_base.create_entity(
+    shared = await graph_store.create_entity(
         tenant_id,
         EntityCreate(
             canonical_name="Shared Org",
@@ -101,7 +101,7 @@ async def _create_filtered_fixture(
     fact_b_text = "Shared Org funded beta research."
     cross_text = "Shared Org collaborates on lignum biomaterials across projects."
 
-    fact_a = await knowledge_base.create_fact(
+    fact_a = await graph_store.create_fact(
         tenant_id,
         FactCreate(
             source_entity_uuid=shared.uuid,
@@ -112,7 +112,7 @@ async def _create_filtered_fixture(
             source_chunk_uuids=[chunk_a.uuid],
         ),
     )
-    await knowledge_base.create_fact(
+    await graph_store.create_fact(
         tenant_id,
         FactCreate(
             source_entity_uuid=shared.uuid,
@@ -123,7 +123,7 @@ async def _create_filtered_fixture(
             source_chunk_uuids=[chunk_b.uuid],
         ),
     )
-    cross_fact = await knowledge_base.create_fact(
+    cross_fact = await graph_store.create_fact(
         tenant_id,
         FactCreate(
             source_entity_uuid=shared.uuid,
@@ -162,11 +162,11 @@ def _fact_uuids(results) -> set[str]:
 
 @pytest.mark.integration
 async def test_search_prefilter_document_metadata_session_id(
-        knowledge_base,
+        knowledge_base, graph_store,
         tenant_id,
         neo4j_driver,
 ):
-    fixture = await _create_filtered_fixture(knowledge_base, neo4j_driver, tenant_id)
+    fixture = await _create_filtered_fixture(graph_store, neo4j_driver, tenant_id)
     filters = SearchFilters(document_metadata={"session_id": "sess-42"})
 
     results = await knowledge_base.search(
@@ -185,11 +185,11 @@ async def test_search_prefilter_document_metadata_session_id(
 
 @pytest.mark.integration
 async def test_search_prefilter_numeric_document_metadata(
-        knowledge_base,
+        knowledge_base, graph_store,
         tenant_id,
         neo4j_driver,
 ):
-    fixture = await _create_filtered_fixture(knowledge_base, neo4j_driver, tenant_id)
+    fixture = await _create_filtered_fixture(graph_store, neo4j_driver, tenant_id)
     filters = SearchFilters(document_metadata={"version": 2})
 
     results = await knowledge_base.search(
@@ -206,11 +206,11 @@ async def test_search_prefilter_numeric_document_metadata(
 
 @pytest.mark.integration
 async def test_search_prefilter_source_type_and_actor(
-        knowledge_base,
+        knowledge_base, graph_store,
         tenant_id,
         neo4j_driver,
 ):
-    fixture = await _create_filtered_fixture(knowledge_base, neo4j_driver, tenant_id)
+    fixture = await _create_filtered_fixture(graph_store, neo4j_driver, tenant_id)
     filters = SearchFilters(
         source_type=[SourceType.USER_MESSAGE.value],
         source_actor="alice",
@@ -230,11 +230,11 @@ async def test_search_prefilter_source_type_and_actor(
 
 @pytest.mark.integration
 async def test_search_prefilter_reference_time_range(
-        knowledge_base,
+        knowledge_base, graph_store,
         tenant_id,
         neo4j_driver,
 ):
-    fixture = await _create_filtered_fixture(knowledge_base, neo4j_driver, tenant_id)
+    fixture = await _create_filtered_fixture(graph_store, neo4j_driver, tenant_id)
     filters = SearchFilters(
         reference_time_range=DateRange(
             start=datetime(2024, 1, 1, tzinfo=UTC),
@@ -256,11 +256,11 @@ async def test_search_prefilter_reference_time_range(
 
 @pytest.mark.integration
 async def test_search_prefilter_empty_result_returns_zero_candidates(
-        knowledge_base,
+        knowledge_base, graph_store,
         tenant_id,
         neo4j_driver,
 ):
-    await _create_filtered_fixture(knowledge_base, neo4j_driver, tenant_id)
+    await _create_filtered_fixture(graph_store, neo4j_driver, tenant_id)
     filters = SearchFilters(document_metadata={"session_id": "missing"})
 
     results = await knowledge_base.search(
