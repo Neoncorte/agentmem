@@ -14,8 +14,8 @@ def format_predicates_for_extract_hint(predicates: list[str]) -> str:
 
 
 def merge_recommended_vocab(
-        recommended: list[str],
-        graph_vocab: list[str],
+    recommended: list[str],
+    graph_vocab: list[str],
 ) -> list[str]:
     """Return recommended labels first, then graph labels without exact duplicates."""
     return list(dict.fromkeys([*recommended, *graph_vocab]))

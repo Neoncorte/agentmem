@@ -1,4 +1,9 @@
 import pytest
+from tests.helpers import (
+    REFERENCE_TIME,
+    load_document,
+)
+
 from agentmem.models.chunk import ChunkCreate
 from agentmem.models.document import DocumentCreate
 from agentmem.models.entity import EntityCreate
@@ -13,17 +18,14 @@ from agentmem.pipeline.classify_facts import (
     retrieve_candidates_for_changes,
 )
 from agentmem.pipeline.normalize import compute_fact_hash
-from tests.helpers import (
-    REFERENCE_TIME,
-    load_document,
-)
 
 
 @pytest.mark.integration
 async def test_add_document_invokes_fact_classify_per_chunk(
-        knowledge_base, graph_store,
-        tenant_id,
-        monkeypatch,
+    knowledge_base,
+    graph_store,
+    tenant_id,
+    monkeypatch,
 ):
     calls: list[list] = []
 
@@ -55,10 +57,11 @@ async def test_add_document_invokes_fact_classify_per_chunk(
 
 @pytest.mark.integration
 async def test_fact_classify_candidate_retrieval_exact_match(
-        knowledge_base, graph_store,
-        tenant_id,
-        replay_embedder,
-        neo4j_driver,
+    knowledge_base,
+    graph_store,
+    tenant_id,
+    replay_embedder,
+    neo4j_driver,
 ):
     doc = await graph_store.create_document(
         tenant_id,
@@ -116,10 +119,11 @@ async def test_fact_classify_candidate_retrieval_exact_match(
 
 @pytest.mark.integration
 async def test_fact_classify_candidate_retrieval_vector_match(
-        knowledge_base, graph_store,
-        tenant_id,
-        replay_embedder,
-        neo4j_driver,
+    knowledge_base,
+    graph_store,
+    tenant_id,
+    replay_embedder,
+    neo4j_driver,
 ):
     doc = await graph_store.create_document(
         tenant_id,
@@ -179,10 +183,11 @@ async def test_fact_classify_candidate_retrieval_vector_match(
 
 @pytest.mark.integration
 async def test_fact_classify_candidate_retrieval_inverted_exact_match(
-        knowledge_base, graph_store,
-        tenant_id,
-        replay_embedder,
-        neo4j_driver,
+    knowledge_base,
+    graph_store,
+    tenant_id,
+    replay_embedder,
+    neo4j_driver,
 ):
     doc = await graph_store.create_document(
         tenant_id,

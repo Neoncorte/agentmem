@@ -1,3 +1,6 @@
+from datetime import datetime
+from typing import Any
+
 from agentmem.api.ingest_lock import TenantIngestLock
 from agentmem.clients.protocols import (
     EmbedderClient,
@@ -40,45 +43,42 @@ from agentmem.read.service import (
     get_fact_with_provenance,
 )
 from agentmem.search.service import search as run_search
-from datetime import datetime
-from typing import Any
 
 
 class KnowledgeBase:
     """Public facade for tenant-scoped ingest, search, and agent read APIs."""
 
     def __init__(
-            self,
-            *,
-            graph: GraphSessionFactory,
-            llm_client: LLMClient,
-            embedder_client: EmbedderClient,
-            ingest_lock: TenantIngestLock | None = None,
-            domain_vocabulary: DomainVocabulary | None = None,
+        self,
+        *,
+        graph: GraphSessionFactory,
+        llm_client: LLMClient,
+        embedder_client: EmbedderClient,
+        ingest_lock: TenantIngestLock | None = None,
+        domain_vocabulary: DomainVocabulary | None = None,
     ) -> None:
         self._graph = graph
         self.llm_client = llm_client
         self.embedder_client = embedder_client
         self._ingest_lock = ingest_lock or TenantIngestLock()
         self._domain_vocabulary = (
-            None if domain_vocabulary is None or domain_vocabulary.is_empty()
-            else domain_vocabulary
+            None if domain_vocabulary is None or domain_vocabulary.is_empty() else domain_vocabulary
         )
 
     async def add_document(
-            self,
-            content: str,
-            *,
-            tenant_id: str,
-            content_type: ContentType | str = ContentType.MARKDOWN,
-            source_type: SourceType | str = SourceType.FILE,
-            source_actor: str | None = None,
-            title: str | None = None,
-            metadata: dict[str, Any] | None = None,
-            index_keys: list[str] | None = None,
-            reference_time: datetime | None = None,
-            idempotency_key: str | None = None,
-            force: bool = False,
+        self,
+        content: str,
+        *,
+        tenant_id: str,
+        content_type: ContentType | str = ContentType.MARKDOWN,
+        source_type: SourceType | str = SourceType.FILE,
+        source_actor: str | None = None,
+        title: str | None = None,
+        metadata: dict[str, Any] | None = None,
+        index_keys: list[str] | None = None,
+        reference_time: datetime | None = None,
+        idempotency_key: str | None = None,
+        force: bool = False,
     ) -> IngestReport:
         del idempotency_key, force
 
@@ -112,16 +112,16 @@ class KnowledgeBase:
             await documents.delete_document(session, tenant_id, uuid)
 
     async def search(
-            self,
-            query: str,
-            *,
-            tenant_id: str,
-            limit: int = DEFAULT_SEARCH_LIMIT,
-            filters: SearchFilters | None = None,
-            search_scope: list[SearchScope] | None = None,
-            snippet_max_chars: int = DEFAULT_SNIPPET_MAX_CHARS,
-            graph_hop_seed_k: int = DEFAULT_GRAPH_HOP_SEED_K,
-            min_fuzzy_score: float | None = None,
+        self,
+        query: str,
+        *,
+        tenant_id: str,
+        limit: int = DEFAULT_SEARCH_LIMIT,
+        filters: SearchFilters | None = None,
+        search_scope: list[SearchScope] | None = None,
+        snippet_max_chars: int = DEFAULT_SNIPPET_MAX_CHARS,
+        graph_hop_seed_k: int = DEFAULT_GRAPH_HOP_SEED_K,
+        min_fuzzy_score: float | None = None,
     ) -> SearchResults:
         return await run_search(
             self._graph,
@@ -137,11 +137,11 @@ class KnowledgeBase:
         )
 
     async def get_entity(
-            self,
-            tenant_id: str,
-            uuid: str,
-            *,
-            facts_limit: int = DEFAULT_ENTITY_FACTS_LIMIT,
+        self,
+        tenant_id: str,
+        uuid: str,
+        *,
+        facts_limit: int = DEFAULT_ENTITY_FACTS_LIMIT,
     ) -> EntityWithFacts:
         tenant_id = require_tenant_id(tenant_id)
         return await get_entity_with_facts(

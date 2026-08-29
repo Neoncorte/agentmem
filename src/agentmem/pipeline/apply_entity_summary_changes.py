@@ -5,8 +5,8 @@ from agentmem.models.extraction import (
 
 
 def apply_summary_changes_to_target_entities(
-        target_entities: list[CarryOverEntity],
-        changes: list[EntitySummaryChange],
+    target_entities: list[CarryOverEntity],
+    changes: list[EntitySummaryChange],
 ) -> list[CarryOverEntity]:
     changes_by_uuid = {change.uuid: change for change in changes}
     updated: list[CarryOverEntity] = []

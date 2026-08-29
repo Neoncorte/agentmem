@@ -1,3 +1,8 @@
+from datetime import (
+    UTC,
+    datetime,
+)
+
 from agentmem.graph.ingest_persist import (
     EntityWrite,
     FactWrite,
@@ -18,22 +23,18 @@ from agentmem.pipeline.persist_chunk import (
     collect_embedding_batch,
     mention_entity_uuids_from_classified,
 )
-from datetime import (
-    UTC,
-    datetime,
-)
 
 _NOW = datetime(2025, 6, 1, 12, 0, 0, tzinfo=UTC)
 
 
 def _entity(
-        uuid: str,
-        name: str,
-        *,
-        qualifier: str = "Qualifier.",
-        summary: str = "Summary.",
-        entity_type: str | None = None,
-        aliases: list[str] | None = None,
+    uuid: str,
+    name: str,
+    *,
+    qualifier: str = "Qualifier.",
+    summary: str = "Summary.",
+    entity_type: str | None = None,
+    aliases: list[str] | None = None,
 ) -> Entity:
     return Entity(
         uuid=uuid,
@@ -49,12 +50,12 @@ def _entity(
 
 
 def _fact(
-        uuid: str,
-        fact_text: str,
-        *,
-        source_uuid: str,
-        target_uuid: str,
-        predicate: str = "PREDICATE",
+    uuid: str,
+    fact_text: str,
+    *,
+    source_uuid: str,
+    target_uuid: str,
+    predicate: str = "PREDICATE",
 ) -> Fact:
     return Fact(
         uuid=uuid,

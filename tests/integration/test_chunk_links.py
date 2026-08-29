@@ -34,7 +34,9 @@ async def _create_document_with_chunks(graph_store, tenant_id, *, chunk_count: i
 
 
 @pytest.mark.integration
-async def test_multi_chunk_document_has_has_chunk_and_next_chain(graph_store, tenant_id, neo4j_driver):
+async def test_multi_chunk_document_has_has_chunk_and_next_chain(
+    graph_store, tenant_id, neo4j_driver
+):
     doc, chunks = await _create_document_with_chunks(graph_store, tenant_id, chunk_count=3)
 
     async with neo4j_driver.session() as session:
@@ -103,7 +105,7 @@ async def test_single_chunk_document_has_no_next_chunk(graph_store, tenant_id, n
 
 @pytest.mark.integration
 async def test_link_rejects_chunk_from_other_document(graph_store, tenant_id, neo4j_driver):
-    doc_a, chunks_a = await _create_document_with_chunks(graph_store, tenant_id, chunk_count=1)
+    _doc_a, chunks_a = await _create_document_with_chunks(graph_store, tenant_id, chunk_count=1)
     doc_b = await graph_store.create_document(
         tenant_id,
         DocumentCreate(content_hash="hash-other-doc", chunk_count=1),

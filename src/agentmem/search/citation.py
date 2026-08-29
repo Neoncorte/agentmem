@@ -5,10 +5,10 @@ from agentmem.models.search import SourceCitation
 
 
 def format_source_citation(
-        document: Document,
-        chunk: Chunk,
-        *,
-        citation_format: str = "compact",
+    document: Document,
+    chunk: Chunk,
+    *,
+    citation_format: str = "compact",
 ) -> SourceCitation:
     part_suffix = ""
     if chunk.chunk_total > 1 or citation_format != "compact":

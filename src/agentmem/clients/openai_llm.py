@@ -1,18 +1,20 @@
 import json
 import logging
-from agentmem.clients.llm_json_schema import compact_llm_json_schema
-from agentmem.clients.protocols import ChatMessage
-from agentmem.config import LLM_MAX_RETRIES
-from agentmem.models.llm_coerce import normalize_llm_null_sentinels
+from typing import (
+    Any,
+    TypeVar,
+)
+
 from openai import AsyncOpenAI
 from pydantic import (
     BaseModel,
     ValidationError,
 )
-from typing import (
-    Any,
-    TypeVar,
-)
+
+from agentmem.clients.llm_json_schema import compact_llm_json_schema
+from agentmem.clients.protocols import ChatMessage
+from agentmem.config import LLM_MAX_RETRIES
+from agentmem.models.llm_coerce import normalize_llm_null_sentinels
 
 logger = logging.getLogger(__name__)
 
@@ -23,20 +25,20 @@ class OpenAIJsonObjectClient:
     """OpenAI-compatible client using json_object response format."""
 
     def __init__(
-            self,
-            *,
-            api_key: str,
-            base_url: str | None = None,
-            model: str,
-            small_llm_model: str,
-            temperature: float = 0.01,
-            top_p: float | None = None,
-            frequency_penalty: float | None = None,
-            presence_penalty: float | None = None,
-            seed: int | None = None,
-            max_retries: int = LLM_MAX_RETRIES,
-            model_provider: dict[str, Any] | None = None,
-            small_llm_model_provider: dict[str, Any] | None = None,
+        self,
+        *,
+        api_key: str,
+        base_url: str | None = None,
+        model: str,
+        small_llm_model: str,
+        temperature: float = 0.01,
+        top_p: float | None = None,
+        frequency_penalty: float | None = None,
+        presence_penalty: float | None = None,
+        seed: int | None = None,
+        max_retries: int = LLM_MAX_RETRIES,
+        model_provider: dict[str, Any] | None = None,
+        small_llm_model_provider: dict[str, Any] | None = None,
     ) -> None:
         if not small_llm_model.strip():
             raise ValueError("small_llm_model must be a non-empty model identifier")
@@ -61,14 +63,13 @@ class OpenAIJsonObjectClient:
         return self._small_llm_model
 
     async def complete_text(
-            self,
-            messages: list[ChatMessage],
-            *,
-            max_tokens: int | None = None,
+        self,
+        messages: list[ChatMessage],
+        *,
+        max_tokens: int | None = None,
     ) -> str:
         openai_messages = [
-            {"role": message.role, "content": message.content}
-            for message in messages
+            {"role": message.role, "content": message.content} for message in messages
         ]
         logger.debug(
             "LLM request model=%s messages=%s",
@@ -88,11 +89,11 @@ class OpenAIJsonObjectClient:
         return content
 
     async def complete_json(
-            self,
-            messages: list[ChatMessage],
-            response_model: type[T],
-            *,
-            max_tokens: int | None = None,
+        self,
+        messages: list[ChatMessage],
+        response_model: type[T],
+        *,
+        max_tokens: int | None = None,
     ) -> T:
         schema_suffix = self._schema_instruction_suffix(response_model)
         openai_messages = self._build_openai_messages(messages, schema_suffix)
@@ -152,10 +153,10 @@ class OpenAIJsonObjectClient:
         return {"extra_body": {"provider": provider}}
 
     def _completion_request_kwargs(
-            self,
-            provider: dict[str, Any] | None,
-            *,
-            max_tokens: int | None = None,
+        self,
+        provider: dict[str, Any] | None,
+        *,
+        max_tokens: int | None = None,
     ) -> dict[str, Any]:
         kwargs: dict[str, Any] = {
             "temperature": self._temperature,
@@ -194,11 +195,11 @@ class OpenAIJsonObjectClient:
         return str(error)
 
     def _append_schema_retry_messages(
-            self,
-            openai_messages: list[dict[str, str]],
-            *,
-            invalid_content: str,
-            error: Exception,
+        self,
+        openai_messages: list[dict[str, str]],
+        *,
+        invalid_content: str,
+        error: Exception,
     ) -> list[dict[str, str]]:
         messages = list(openai_messages)
         if invalid_content.strip():
@@ -223,9 +224,9 @@ class OpenAIJsonObjectClient:
         return messages
 
     def _build_openai_messages(
-            self,
-            messages: list[ChatMessage],
-            schema_suffix: str,
+        self,
+        messages: list[ChatMessage],
+        schema_suffix: str,
     ) -> list[dict[str, str]]:
         openai_messages: list[dict[str, str]] = []
         system_patched = False

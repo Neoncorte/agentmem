@@ -1,10 +1,13 @@
+from typing import TypeVar
+
+from pydantic import BaseModel
+
 from agentmem.clients.protocols import (
     ChatMessage,
     LLMClient,
 )
 from agentmem.models.llm_coerce import normalize_llm_null_sentinels
 from agentmem.pipeline.prompts.chunk_split import split_prompt_version
-from pydantic import BaseModel
 from tests.testutils.replay import (
     fingerprint_request,
     fixture_miss_message,
@@ -12,7 +15,6 @@ from tests.testutils.replay import (
     load_fixture,
     save_fixture,
 )
-from typing import TypeVar
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -21,11 +23,11 @@ class ReplayLLMClient:
     """Fingerprint-based LLM client for record/replay tests."""
 
     def __init__(
-            self,
-            live_client: LLMClient,
-            *,
-            model: str,
-            small_llm_model: str,
+        self,
+        live_client: LLMClient,
+        *,
+        model: str,
+        small_llm_model: str,
     ) -> None:
         self._live_client = live_client
         self._model = model
@@ -40,11 +42,11 @@ class ReplayLLMClient:
         return self._small_llm_model
 
     async def complete_json(
-            self,
-            messages: list[ChatMessage],
-            response_model: type[T],
-            *,
-            max_tokens: int | None = None,
+        self,
+        messages: list[ChatMessage],
+        response_model: type[T],
+        *,
+        max_tokens: int | None = None,
     ) -> T:
         payload = {
             "messages": [message.model_dump() for message in messages],
@@ -76,10 +78,10 @@ class ReplayLLMClient:
         return result
 
     async def complete_text(
-            self,
-            messages: list[ChatMessage],
-            *,
-            max_tokens: int | None = None,
+        self,
+        messages: list[ChatMessage],
+        *,
+        max_tokens: int | None = None,
     ) -> str:
         payload = {
             "messages": [message.model_dump() for message in messages],

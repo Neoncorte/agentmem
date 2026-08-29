@@ -1,4 +1,8 @@
 import pytest
+from tests.helpers import (
+    REFERENCE_TIME,
+    load_document,
+)
 
 from agentmem.models.enums import (
     ContentType,
@@ -10,18 +14,14 @@ from agentmem.pipeline.entity_extract_hint import (
     search_entity_extract_hint,
 )
 from agentmem.pipeline.normalize import normalize_content
-from tests.helpers import (
-    REFERENCE_TIME,
-    load_document,
-)
 
 
 @pytest.mark.integration
 async def test_entity_extract_hint_search_warm_graph(
-        knowledge_base,
-        tenant_id,
-        neo4j_driver,
-        replay_embedder,
+    knowledge_base,
+    tenant_id,
+    neo4j_driver,
+    replay_embedder,
 ):
     await knowledge_base.add_document(
         load_document("company_info.json"),
@@ -47,9 +47,9 @@ async def test_entity_extract_hint_search_warm_graph(
 
 @pytest.mark.integration
 async def test_classify_receives_insert_changes_only_not_carry_over_hint(
-        knowledge_base,
-        tenant_id,
-        monkeypatch,
+    knowledge_base,
+    tenant_id,
+    monkeypatch,
 ):
     hints: list[list] = []
     classify_calls: list[dict] = []
@@ -101,18 +101,15 @@ async def test_classify_receives_insert_changes_only_not_carry_over_hint(
     assert doc2_classify_calls
     assert len(doc2_hints[0]) > 0
     assert "prev_chunk_entities" not in doc2_classify_calls[0]
-    assert all(
-        change.action == "insert"
-        for change in doc2_classify_calls[0]["insert_changes"]
-    )
+    assert all(change.action == "insert" for change in doc2_classify_calls[0]["insert_changes"])
 
 
 @pytest.mark.integration
 async def test_entity_extract_hint_carry_over_includes_graph_entities(
-        knowledge_base,
-        tenant_id,
-        neo4j_driver,
-        replay_embedder,
+    knowledge_base,
+    tenant_id,
+    neo4j_driver,
+    replay_embedder,
 ):
     await knowledge_base.add_document(
         load_document("company_info.json"),

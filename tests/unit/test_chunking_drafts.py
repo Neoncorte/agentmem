@@ -1,4 +1,5 @@
 """Unit tests for ChunkDraft invariants."""
+
 import pytest
 
 from agentmem.pipeline.chunking import (

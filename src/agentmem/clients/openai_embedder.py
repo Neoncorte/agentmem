@@ -1,19 +1,21 @@
-from agentmem.models.errors import AgentMemValidationError
-from openai import AsyncOpenAI
 from typing import Any
+
+from openai import AsyncOpenAI
+
+from agentmem.models.errors import AgentMemValidationError
 
 
 class OpenAIEmbedderClient:
     """OpenAI-compatible embeddings client."""
 
     def __init__(
-            self,
-            *,
-            api_key: str,
-            base_url: str | None = None,
-            embedding_model: str,
-            embedding_dimensions: int | None = None,
-            embedding_model_provider: dict[str, Any] | None = None,
+        self,
+        *,
+        api_key: str,
+        base_url: str | None = None,
+        embedding_model: str,
+        embedding_dimensions: int | None = None,
+        embedding_model_provider: dict[str, Any] | None = None,
     ) -> None:
         self._client = AsyncOpenAI(api_key=api_key, base_url=base_url)
         self._embedding_model = embedding_model

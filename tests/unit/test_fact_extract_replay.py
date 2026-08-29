@@ -1,19 +1,20 @@
-import pytest
 import uuid
-from agentmem.models.enums import ContentType
-from agentmem.models.extraction import (
-    CarryOverEntity,
-    CarryOverFact,
-)
-from agentmem.pipeline.chunking import build_chunk_drafts
-from agentmem.pipeline.extract_facts import extract_facts_from_chunk
-from agentmem.pipeline.normalize import normalize_content
+
+import pytest
 from tests.helpers import (
     MULTI_SECTION_CARRY_OVER_ENTITIES,
     classify_entities_replay,
     extract_entities_replay,
     load_document,
 )
+
+from agentmem.models.enums import ContentType
+from agentmem.models.extraction import (
+    CarryOverFact,
+)
+from agentmem.pipeline.chunking import build_chunk_drafts
+from agentmem.pipeline.extract_facts import extract_facts_from_chunk
+from agentmem.pipeline.normalize import normalize_content
 
 _MULTI_SECTION_CARRY_OVER = MULTI_SECTION_CARRY_OVER_ENTITIES
 
@@ -76,7 +77,9 @@ async def _multi_section_chunk(replay_llm, index: int) -> str:
     return drafts[index].content
 
 
-async def _target_entities(replay_llm, replay_embedder, content_name: str, content_type: ContentType):
+async def _target_entities(
+    replay_llm, replay_embedder, content_name: str, content_type: ContentType
+):
     content = load_document(content_name)
     normalized = normalize_content(content, content_type)
     extract_result = await extract_entities_replay(
@@ -164,10 +167,7 @@ async def test_extract_carry_over_update_replay(replay_llm):
         prev_chunk_facts=_MULTI_SECTION_CARRY_OVER_FACTS,
     )
     assert result.changes
-    assert any(
-        change.uuid == _MULTI_SECTION_CARRY_OVER_FACTS[0].uuid
-        for change in result.changes
-    )
+    assert any(change.uuid == _MULTI_SECTION_CARRY_OVER_FACTS[0].uuid for change in result.changes)
     assert not any("Fact rejected:" in warning for warning in result.warnings)
 
 

@@ -1,8 +1,9 @@
+from dataclasses import dataclass
+
 from agentmem.models.search import (
     EntityHit,
     FactHit,
 )
-from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
@@ -13,10 +14,10 @@ class GraphHopEdge:
 
 
 def select_graph_seeds(
-        entity_hits: list[EntityHit],
-        *,
-        graph_hop_seed_k: int,
-        limit: int,
+    entity_hits: list[EntityHit],
+    *,
+    graph_hop_seed_k: int,
+    limit: int,
 ) -> list[str]:
     if graph_hop_seed_k == 0:
         return []
@@ -25,10 +26,10 @@ def select_graph_seeds(
 
 
 def compute_graph_edge_weights(
-        edges: list[GraphHopEdge],
-        *,
-        fact_scores: dict[str, float],
-        seed_scores: dict[str, float],
+    edges: list[GraphHopEdge],
+    *,
+    fact_scores: dict[str, float],
+    seed_scores: dict[str, float],
 ) -> list[tuple[GraphHopEdge, float]]:
     weighted: list[tuple[GraphHopEdge, float]] = []
     for edge in edges:
@@ -41,9 +42,10 @@ def compute_graph_edge_weights(
     best_by_fact: dict[str, tuple[GraphHopEdge, float]] = {}
     for edge, weight in weighted:
         existing = best_by_fact.get(edge.fact_uuid)
-        if existing is None or weight > existing[1] or (
-                weight == existing[1]
-                and edge.seed_entity_uuid < existing[0].seed_entity_uuid
+        if (
+            existing is None
+            or weight > existing[1]
+            or (weight == existing[1] and edge.seed_entity_uuid < existing[0].seed_entity_uuid)
         ):
             best_by_fact[edge.fact_uuid] = (edge, weight)
 
@@ -53,17 +55,17 @@ def compute_graph_edge_weights(
 
 
 def merge_graph_facts(
-        hybrid_facts: list[FactHit],
-        graph_hydrated: list[FactHit],
-        *,
-        edge_weights: dict[str, float],
+    hybrid_facts: list[FactHit],
+    graph_hydrated: list[FactHit],
+    *,
+    edge_weights: dict[str, float],
 ) -> list[FactHit]:
     by_uuid: dict[str, FactHit] = {fact.fact_uuid: fact for fact in hybrid_facts}
     for graph_fact in graph_hydrated:
         if graph_fact.fact_uuid in by_uuid:
             continue
         weight = edge_weights.get(graph_fact.fact_uuid, 0.0)
-        matched_via = list(dict.fromkeys(graph_fact.matched_via + ["graph_hop"]))
+        matched_via = list(dict.fromkeys([*graph_fact.matched_via, "graph_hop"]))
         by_uuid[graph_fact.fact_uuid] = graph_fact.model_copy(
             update={"score": weight, "matched_via": matched_via},
         )

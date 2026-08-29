@@ -1,7 +1,8 @@
+from tests.helpers import load_document
+
 from agentmem.pipeline.chunking import _chunk_algorithmic
 from agentmem.pipeline.normalize import normalize_markdown
 from agentmem.search.fuzzy import build_alignment_snippet
-from tests.helpers import load_document
 
 _LEADERSHIP_SECTION = """\
 #### Leadership Team

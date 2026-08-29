@@ -1,3 +1,6 @@
+from dataclasses import dataclass
+from typing import Literal
+
 from agentmem.models.extraction import (
     CarryOverEntity,
     EntityExtractChange,
@@ -5,8 +8,6 @@ from agentmem.models.extraction import (
 )
 from agentmem.pipeline.normalize import normalize_entity_name
 from agentmem.pipeline.short_id import CarryOverIdMapper
-from dataclasses import dataclass
-from typing import Literal
 
 
 @dataclass(frozen=True)
@@ -19,7 +20,7 @@ class _RemappedEntityExtractItem:
 
 
 def _resolve_action(
-        item: EntityExtractLLMItem,
+    item: EntityExtractLLMItem,
 ) -> Literal["insert", "update", "unchanged"] | None:
     if item.id is None and item.action is None:
         return "insert"
@@ -31,8 +32,8 @@ def _resolve_action(
 
 
 def remap_llm_ids(
-        items: list[EntityExtractLLMItem],
-        id_mapper: CarryOverIdMapper,
+    items: list[EntityExtractLLMItem],
+    id_mapper: CarryOverIdMapper,
 ) -> list[_RemappedEntityExtractItem]:
     remapped: list[_RemappedEntityExtractItem] = []
     for item in items:
@@ -57,10 +58,10 @@ def _strip_optional(value: str | None) -> str | None:
 
 
 def validate_entity_extract_batch(
-        items: list[_RemappedEntityExtractItem],
-        *,
-        id_mapper: CarryOverIdMapper,
-        carry_over: list[CarryOverEntity],
+    items: list[_RemappedEntityExtractItem],
+    *,
+    id_mapper: CarryOverIdMapper,
+    carry_over: list[CarryOverEntity],
 ) -> tuple[list[EntityExtractChange], list[str]]:
     del id_mapper, carry_over
 

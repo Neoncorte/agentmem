@@ -8,7 +8,9 @@ from agentmem.models.ingest import IngestReport
 
 
 @pytest.mark.integration
-async def test_search_during_active_ingest_completes_without_lock(knowledge_base, graph_store, tenant_id):
+async def test_search_during_active_ingest_completes_without_lock(
+    knowledge_base, graph_store, tenant_id
+):
     hold = asyncio.Event()
     release = asyncio.Event()
 

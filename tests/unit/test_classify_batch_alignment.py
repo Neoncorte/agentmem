@@ -1,6 +1,6 @@
 from agentmem.models.extraction import (
-    EntityExtractChange,
     EntityClassifyLLMItem,
+    EntityExtractChange,
 )
 from agentmem.pipeline.classify_entities import _align_classify_response
 

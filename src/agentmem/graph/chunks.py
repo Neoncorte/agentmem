@@ -1,4 +1,7 @@
 import uuid
+
+from neo4j import AsyncSession
+
 from agentmem.graph.utils import (
     node_to_dict,
     serialize_metadata,
@@ -9,13 +12,12 @@ from agentmem.models.chunk import (
     ChunkUpdate,
 )
 from agentmem.models.errors import NotFoundError
-from neo4j import AsyncSession
 
 
 async def create_chunk(
-        session: AsyncSession,
-        tenant_id: str,
-        data: ChunkCreate,
+    session: AsyncSession,
+    tenant_id: str,
+    data: ChunkCreate,
 ) -> Chunk:
     chunk_uuid = str(uuid.uuid4())
     params = {
@@ -47,9 +49,9 @@ async def create_chunk(
 
 
 async def get_chunk(
-        session: AsyncSession,
-        tenant_id: str,
-        chunk_uuid: str,
+    session: AsyncSession,
+    tenant_id: str,
+    chunk_uuid: str,
 ) -> Chunk:
     query = """
     MATCH (c:Chunk {uuid: $uuid, tenant_id: $tenant_id})
@@ -68,10 +70,10 @@ async def get_chunk(
 
 
 async def update_chunk(
-        session: AsyncSession,
-        tenant_id: str,
-        chunk_uuid: str,
-        data: ChunkUpdate,
+    session: AsyncSession,
+    tenant_id: str,
+    chunk_uuid: str,
+    data: ChunkUpdate,
 ) -> Chunk:
     updates = data.model_dump(exclude_unset=True)
     if not updates:
@@ -104,9 +106,9 @@ async def update_chunk(
 
 
 async def delete_chunk(
-        session: AsyncSession,
-        tenant_id: str,
-        chunk_uuid: str,
+    session: AsyncSession,
+    tenant_id: str,
+    chunk_uuid: str,
 ) -> None:
     query = """
     MATCH (c:Chunk {uuid: $uuid, tenant_id: $tenant_id})
@@ -124,9 +126,9 @@ async def delete_chunk(
 
 
 async def list_chunks_for_document(
-        session: AsyncSession,
-        tenant_id: str,
-        document_uuid: str,
+    session: AsyncSession,
+    tenant_id: str,
+    document_uuid: str,
 ) -> list[Chunk]:
     query = """
     MATCH (c:Chunk {document_uuid: $document_uuid, tenant_id: $tenant_id})

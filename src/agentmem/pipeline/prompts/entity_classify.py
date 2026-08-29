@@ -36,14 +36,14 @@ OUTPUT DISCIPLINE:
 
 
 def build_entity_classify_messages(
-        changes: list[EntityExtractChange],
-        candidates_by_change: list[list[EntityClassifyCandidate]],
-        id_mapper: CarryOverIdMapper,
-        entity_types: list[str],
-        *,
-        entity_type_vocab_capped: bool = False,
-        entity_type_vocab_total: int = 0,
-        graph_vocab_display_count: int | None = None,
+    changes: list[EntityExtractChange],
+    candidates_by_change: list[list[EntityClassifyCandidate]],
+    id_mapper: CarryOverIdMapper,
+    entity_types: list[str],
+    *,
+    entity_type_vocab_capped: bool = False,
+    entity_type_vocab_total: int = 0,
+    graph_vocab_display_count: int | None = None,
 ) -> list[ChatMessage]:
     if len(changes) != len(candidates_by_change):
         raise ValueError("changes and candidates_by_change must have the same length")
@@ -61,11 +61,9 @@ def build_entity_classify_messages(
                 entry["entity_type"] = candidate.entity_type
             if candidate.similarity_score is not None:
                 entry["similarity_score"] = round(candidate.similarity_score, 4)
-            if (
-                    change.name is not None
-                    and normalize_entity_name(change.name)
-                    == normalize_entity_name(candidate.name)
-            ):
+            if change.name is not None and normalize_entity_name(
+                change.name
+            ) == normalize_entity_name(candidate.name):
                 entry["note"] = _CANONICAL_NAME_MATCH_NOTE
             candidate_payload.append(entry)
         items_payload.append(
@@ -94,9 +92,7 @@ def build_entity_classify_messages(
             "new types allowed when none match):\n"
         )
     else:
-        vocab_intro = (
-            "Known entity types in this tenant (soft vocabulary, not exhaustive):\n"
-        )
+        vocab_intro = "Known entity types in this tenant (soft vocabulary, not exhaustive):\n"
     changes_block = json.dumps(items_payload, ensure_ascii=False, indent=2)
 
     system = (

@@ -7,8 +7,8 @@ from agentmem.search.service import search as run_search
 
 
 def build_entity_extract_carry_over_hint(
-        prev_chunk_entities: list[CarryOverEntity],
-        search_hits: list[EntityHit],
+    prev_chunk_entities: list[CarryOverEntity],
+    search_hits: list[EntityHit],
 ) -> list[CarryOverEntity]:
     seen_uuids: set[str] = set()
     hint: list[CarryOverEntity] = []
@@ -36,11 +36,11 @@ def build_entity_extract_carry_over_hint(
 
 
 async def search_entity_extract_hint(
-        graph: GraphSessionFactory,
-        *,
-        tenant_id: str,
-        chunk_text: str,
-        embedder_client: EmbedderClient,
+    graph: GraphSessionFactory,
+    *,
+    tenant_id: str,
+    chunk_text: str,
+    embedder_client: EmbedderClient,
 ) -> list[EntityHit]:
     results = await run_search(
         graph,

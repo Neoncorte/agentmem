@@ -3,11 +3,12 @@ from collections.abc import (
     Callable,
 )
 from contextlib import asynccontextmanager
+from typing import Any
+
 from neo4j import (
     AsyncDriver,
     AsyncSession,
 )
-from typing import Any
 
 
 class GraphSessionFactory:
@@ -27,10 +28,10 @@ class GraphSessionFactory:
             return await session.execute_read(work)
 
     async def execute_write(
-            self,
-            work: Callable[..., Any],
-            *args: Any,
-            **kwargs: Any,
+        self,
+        work: Callable[..., Any],
+        *args: Any,
+        **kwargs: Any,
     ) -> Any:
         async with self.session() as session:
             return await session.execute_write(work, *args, **kwargs)

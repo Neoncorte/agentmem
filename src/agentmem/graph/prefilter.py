@@ -1,8 +1,9 @@
+from neo4j import AsyncSession
+
 from agentmem.models.search import (
     DateRange,
     SearchFilters,
 )
-from neo4j import AsyncSession
 
 _METADATA_PRIMITIVE = (str, int, float, bool)
 
@@ -11,11 +12,11 @@ def filters_require_pre_filter(filters: SearchFilters | None) -> bool:
     if filters is None:
         return False
     if (
-            filters.source_type
-            or filters.source_actor
-            or filters.document_metadata
-            or filters.document_uuids
-            or filters.chunk_uuids
+        filters.source_type
+        or filters.source_actor
+        or filters.document_metadata
+        or filters.document_uuids
+        or filters.chunk_uuids
     ):
         return True
     return filters.reference_time_range is not None
@@ -34,10 +35,10 @@ def reference_time_predicate(date_range: DateRange) -> tuple[str, dict[str, obje
 
 
 def _metadata_predicate(
-        key: str,
-        value: str | int | float | bool,
-        *,
-        index: int,
+    key: str,
+    value: str | int | float | bool,
+    *,
+    index: int,
 ) -> tuple[str, dict[str, object]]:
     param = f"metadata_{index}"
     prop = f"metadata_{key}"
@@ -45,7 +46,7 @@ def _metadata_predicate(
 
 
 def _build_document_predicates(
-        filters: SearchFilters,
+    filters: SearchFilters,
 ) -> tuple[list[str], dict[str, object], int]:
     clauses: list[str] = []
     params: dict[str, object] = {}
@@ -82,10 +83,10 @@ def _build_document_predicates(
 
 
 async def resolve_allowed_chunk_uuids(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        filters: SearchFilters,
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    filters: SearchFilters,
 ) -> frozenset[str]:
     doc_clauses, params, metadata_predicate_count = _build_document_predicates(filters)
     params["tenant_id"] = tenant_id

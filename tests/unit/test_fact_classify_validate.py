@@ -34,13 +34,13 @@ _BOB = CarryOverEntity(
 
 
 def _validate(
-        items: list[FactClassifyLLMItem],
-        *,
-        changes: list[FactExtractChange],
-        carry_over: list[CarryOverFact] | None = None,
-        candidates: list[FactClassifyCandidate] | None = None,
-        known_hashes: dict[tuple[str, str, str], str] | None = None,
-        target_entities: list[CarryOverEntity] | None = None,
+    items: list[FactClassifyLLMItem],
+    *,
+    changes: list[FactExtractChange],
+    carry_over: list[CarryOverFact] | None = None,
+    candidates: list[FactClassifyCandidate] | None = None,
+    known_hashes: dict[tuple[str, str, str], str] | None = None,
+    target_entities: list[CarryOverEntity] | None = None,
 ):
     carry_over = carry_over or []
     candidates = candidates or []
@@ -401,9 +401,7 @@ def test_rejects_duplicate_insert_in_inverted_group():
     )
     fact_hash = compute_fact_hash("Vasya and Petya are friends.")
     known_hashes = {
-        (_BOB.uuid, _ALICE.uuid, fact_hash): (
-            "00000001-0000-4000-8000-000000000001"
-        ),
+        (_BOB.uuid, _ALICE.uuid, fact_hash): ("00000001-0000-4000-8000-000000000001"),
     }
     classified, warnings = _validate(
         [

@@ -1,19 +1,22 @@
 import pytest
-from agentmem.models.entity import EntityCreate
-from agentmem.models.enums import (
-    ContentType,
-    SourceType,
-)
-from agentmem.pipeline import ingest as ingest_module
 from tests.helpers import (
     REFERENCE_TIME,
     count_nodes,
     load_document,
 )
 
+from agentmem.models.entity import EntityCreate
+from agentmem.models.enums import (
+    ContentType,
+    SourceType,
+)
+from agentmem.pipeline import ingest as ingest_module
+
 
 @pytest.mark.integration
-async def test_add_document_rolls_back_graph_on_persist_failure(knowledge_base, graph_store, tenant_id, monkeypatch):
+async def test_add_document_rolls_back_graph_on_persist_failure(
+    knowledge_base, graph_store, tenant_id, monkeypatch
+):
     preexisting = await graph_store.create_entity(
         tenant_id,
         EntityCreate(

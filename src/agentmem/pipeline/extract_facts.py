@@ -18,13 +18,13 @@ from agentmem.pipeline.validate_fact_extract import (
 
 
 async def extract_facts_from_chunk(
-        *,
-        llm_client: LLMClient,
-        chunk_text: str,
-        target_entities: list[CarryOverEntity],
-        prev_chunk_facts: list[CarryOverFact],
-        domain_vocabulary: DomainVocabulary | None = None,
-        section_path: str | None = None,
+    *,
+    llm_client: LLMClient,
+    chunk_text: str,
+    target_entities: list[CarryOverEntity],
+    prev_chunk_facts: list[CarryOverFact],
+    domain_vocabulary: DomainVocabulary | None = None,
+    section_path: str | None = None,
 ) -> FactExtractResult:
     entity_id_mapper = build_entity_id_mapper(target_entities)
     fact_id_mapper = build_fact_carry_over_id_mapper(prev_chunk_facts)

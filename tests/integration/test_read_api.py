@@ -85,7 +85,9 @@ async def test_get_entity_returns_summary_and_top_facts(graph_store, knowledge_b
 
 
 @pytest.mark.integration
-async def test_get_fact_returns_endpoints_and_source_citations(graph_store, knowledge_base, tenant_id):
+async def test_get_fact_returns_endpoints_and_source_citations(
+    graph_store, knowledge_base, tenant_id
+):
     doc = await graph_store.create_document(
         tenant_id,
         DocumentCreate(
@@ -210,9 +212,9 @@ async def test_read_getters_not_found(knowledge_base, tenant_id, method_name):
 
 @pytest.mark.integration
 async def test_get_entity_returns_incoming_and_outgoing_facts(
-        graph_store,
-        knowledge_base,
-        tenant_id,
+    graph_store,
+    knowledge_base,
+    tenant_id,
 ):
     _, chunk = await _seed_document_and_chunk(
         graph_store,
@@ -281,9 +283,9 @@ async def test_get_entity_returns_incoming_and_outgoing_facts(
 
 @pytest.mark.integration
 async def test_get_entity_truncates_facts_by_created_at_desc(
-        graph_store,
-        knowledge_base,
-        tenant_id,
+    graph_store,
+    knowledge_base,
+    tenant_id,
 ):
     _, chunk = await _seed_document_and_chunk(
         graph_store,

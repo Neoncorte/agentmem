@@ -1,5 +1,3 @@
-import json
-
 from agentmem.clients.protocols import ChatMessage
 from agentmem.models.extraction import CarryOverEntity
 from agentmem.pipeline.prompts.chunk_text import format_current_chunk_text_block
@@ -211,25 +209,22 @@ def format_section_path_block(section_path: str | None) -> str:
 
 
 def build_entity_extract_messages(
-        chunk_text: str,
-        prev_chunk_entities: list[CarryOverEntity],
-        graph_similar_entities: list[CarryOverEntity],
-        id_mapper: CarryOverIdMapper,
-        *,
-        recommended_entity_types: list[str] | None = None,
-        section_path: str | None = None,
+    chunk_text: str,
+    prev_chunk_entities: list[CarryOverEntity],
+    graph_similar_entities: list[CarryOverEntity],
+    id_mapper: CarryOverIdMapper,
+    *,
+    recommended_entity_types: list[str] | None = None,
+    section_path: str | None = None,
 ) -> list[ChatMessage]:
-    reference_sections = (
-            format_entity_list_section(
-                _PREV_CHUNK_ENTITIES_SECTION_TITLE,
-                prev_chunk_entities,
-                id_mapper,
-            )
-            + format_entity_list_section(
+    reference_sections = format_entity_list_section(
+        _PREV_CHUNK_ENTITIES_SECTION_TITLE,
+        prev_chunk_entities,
+        id_mapper,
+    ) + format_entity_list_section(
         _GRAPH_SIMILAR_ENTITIES_SECTION_TITLE,
         graph_similar_entities,
         id_mapper,
-    )
     )
     rules_block = _ENTITY_RULES.strip()
     if recommended_entity_types:

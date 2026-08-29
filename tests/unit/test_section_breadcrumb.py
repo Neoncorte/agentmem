@@ -4,10 +4,14 @@ from agentmem.pipeline.chunking import (
 )
 from agentmem.pipeline.prompts.entity_extract import (
     build_entity_extract_messages,
+)
+from agentmem.pipeline.prompts.entity_extract import (
     format_section_path_block as format_entity_section_path_block,
 )
 from agentmem.pipeline.prompts.fact_extract import (
     build_fact_extract_messages,
+)
+from agentmem.pipeline.prompts.fact_extract import (
     format_section_path_block as format_fact_section_path_block,
 )
 from agentmem.pipeline.short_id import (

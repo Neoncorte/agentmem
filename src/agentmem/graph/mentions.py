@@ -2,10 +2,10 @@ from neo4j import AsyncSession
 
 
 async def create_mention(
-        session: AsyncSession,
-        tenant_id: str,
-        chunk_uuid: str,
-        entity_uuid: str,
+    session: AsyncSession,
+    tenant_id: str,
+    chunk_uuid: str,
+    entity_uuid: str,
 ) -> None:
     await session.run(
         """
@@ -20,9 +20,9 @@ async def create_mention(
 
 
 async def delete_mentions_for_chunks(
-        session: AsyncSession,
-        tenant_id: str,
-        chunk_uuids: list[str],
+    session: AsyncSession,
+    tenant_id: str,
+    chunk_uuids: list[str],
 ) -> list[str]:
     """Delete MENTIONS from chunks; return entity UUIDs that lost a mention."""
     if not chunk_uuids:

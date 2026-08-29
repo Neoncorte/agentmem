@@ -1,21 +1,22 @@
-import pytest
 import uuid
-from agentmem.models.enums import ContentType
-from agentmem.models.extraction import (
-    CarryOverEntity,
-    CarryOverFact,
-)
-from agentmem.pipeline.chunking import build_chunk_drafts
-from agentmem.pipeline.classify_facts import classify_facts_from_chunk
-from agentmem.pipeline.extract_facts import extract_facts_from_chunk
-from agentmem.pipeline.normalize import normalize_content
+from unittest.mock import AsyncMock
+
+import pytest
 from tests.helpers import (
     MULTI_SECTION_CARRY_OVER_ENTITIES,
     classify_entities_replay,
     extract_entities_replay,
     load_document,
 )
-from unittest.mock import AsyncMock
+
+from agentmem.models.enums import ContentType
+from agentmem.models.extraction import (
+    CarryOverFact,
+)
+from agentmem.pipeline.chunking import build_chunk_drafts
+from agentmem.pipeline.classify_facts import classify_facts_from_chunk
+from agentmem.pipeline.extract_facts import extract_facts_from_chunk
+from agentmem.pipeline.normalize import normalize_content
 
 _MULTI_SECTION_CARRY_OVER = MULTI_SECTION_CARRY_OVER_ENTITIES
 
@@ -49,14 +50,14 @@ def empty_graph(monkeypatch):
         return None
 
     async def _no_vector_candidates(
-            graph,
-            embedder_client,
-            tenant_id,
-            fact_text,
-            *,
-            source_uuid,
-            target_uuid,
-            k=3,
+        graph,
+        embedder_client,
+        tenant_id,
+        fact_text,
+        *,
+        source_uuid,
+        target_uuid,
+        k=3,
     ):
         del graph, embedder_client, tenant_id, fact_text, source_uuid, target_uuid, k
         return []
@@ -110,7 +111,9 @@ async def _multi_section_chunk(replay_llm, index: int) -> str:
     return drafts[index].content
 
 
-async def _target_entities(replay_llm, replay_embedder, content_name: str, content_type: ContentType):
+async def _target_entities(
+    replay_llm, replay_embedder, content_name: str, content_type: ContentType
+):
     content = load_document(content_name)
     normalized = normalize_content(content, content_type)
     extract_result = await extract_entities_replay(
@@ -224,9 +227,9 @@ async def test_classify_neoncorte_about_markdown_replay(replay_llm, replay_embed
 
 @pytest.mark.replay
 async def test_classify_carry_through_plus_insert_replay(
-        replay_llm,
-        replay_embedder,
-        empty_graph,
+    replay_llm,
+    replay_embedder,
+    empty_graph,
 ):
     chunk_text = await _multi_section_chunk(replay_llm, 0)
     fact_extract_result = await extract_facts_from_chunk(
@@ -255,7 +258,9 @@ async def test_classify_carry_through_plus_insert_replay(
 
 
 @pytest.mark.replay
-async def test_classify_empty_step5_changes_returns_carry_over(replay_llm, replay_embedder, empty_graph):
+async def test_classify_empty_step5_changes_returns_carry_over(
+    replay_llm, replay_embedder, empty_graph
+):
     chunk_text = await _multi_section_chunk(replay_llm, 1)
     fact_extract_result = await extract_facts_from_chunk(
         llm_client=replay_llm,

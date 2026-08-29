@@ -1,15 +1,16 @@
-import uuid
-from agentmem.graph.utils import serialize_metadata
-from agentmem.models.enums import (
-    ContentType,
-    SourceType,
-)
 from dataclasses import dataclass
 from datetime import (
     UTC,
     datetime,
 )
+
 from neo4j import AsyncTransaction
+
+from agentmem.graph.utils import serialize_metadata
+from agentmem.models.enums import (
+    ContentType,
+    SourceType,
+)
 
 
 @dataclass
@@ -251,12 +252,9 @@ async def persist_ingest_plan(tx: AsyncTransaction, plan: IngestPersistPlan) -> 
                 },
             )
             endpoint_record = await endpoint_result.single()
-            rewire_endpoints = (
-                    endpoint_record is not None
-                    and (
-                            endpoint_record["source_uuid"] != fact.source_entity_uuid
-                            or endpoint_record["target_uuid"] != fact.target_entity_uuid
-                    )
+            rewire_endpoints = endpoint_record is not None and (
+                endpoint_record["source_uuid"] != fact.source_entity_uuid
+                or endpoint_record["target_uuid"] != fact.target_entity_uuid
             )
             if rewire_endpoints:
                 await tx.run(

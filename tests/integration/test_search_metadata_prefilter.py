@@ -1,6 +1,14 @@
+from datetime import (
+    UTC,
+    datetime,
+)
+
 import pytest
+
 from agentmem.graph import (
     documents as graph_documents,
+)
+from agentmem.graph import (
     mentions as graph_mentions,
 )
 from agentmem.models.chunk import ChunkCreate
@@ -13,18 +21,14 @@ from agentmem.models.search import (
     SearchFilters,
 )
 from agentmem.pipeline.normalize import compute_fact_hash
-from datetime import (
-    UTC,
-    datetime,
-)
 
 SEARCH_QUERY = "Lignum biomaterials"
 
 
 async def _create_filtered_fixture(
-        graph_store,
-        neo4j_driver,
-        tenant_id: str,
+    graph_store,
+    neo4j_driver,
+    tenant_id: str,
 ):
     """Two documents with distinct metadata, source, and reference_time anchors."""
     async with neo4j_driver.session() as session:
@@ -162,9 +166,10 @@ def _fact_uuids(results) -> set[str]:
 
 @pytest.mark.integration
 async def test_search_prefilter_document_metadata_session_id(
-        knowledge_base, graph_store,
-        tenant_id,
-        neo4j_driver,
+    knowledge_base,
+    graph_store,
+    tenant_id,
+    neo4j_driver,
 ):
     fixture = await _create_filtered_fixture(graph_store, neo4j_driver, tenant_id)
     filters = SearchFilters(document_metadata={"session_id": "sess-42"})
@@ -185,9 +190,10 @@ async def test_search_prefilter_document_metadata_session_id(
 
 @pytest.mark.integration
 async def test_search_prefilter_numeric_document_metadata(
-        knowledge_base, graph_store,
-        tenant_id,
-        neo4j_driver,
+    knowledge_base,
+    graph_store,
+    tenant_id,
+    neo4j_driver,
 ):
     fixture = await _create_filtered_fixture(graph_store, neo4j_driver, tenant_id)
     filters = SearchFilters(document_metadata={"version": 2})
@@ -206,9 +212,10 @@ async def test_search_prefilter_numeric_document_metadata(
 
 @pytest.mark.integration
 async def test_search_prefilter_source_type_and_actor(
-        knowledge_base, graph_store,
-        tenant_id,
-        neo4j_driver,
+    knowledge_base,
+    graph_store,
+    tenant_id,
+    neo4j_driver,
 ):
     fixture = await _create_filtered_fixture(graph_store, neo4j_driver, tenant_id)
     filters = SearchFilters(
@@ -230,9 +237,10 @@ async def test_search_prefilter_source_type_and_actor(
 
 @pytest.mark.integration
 async def test_search_prefilter_reference_time_range(
-        knowledge_base, graph_store,
-        tenant_id,
-        neo4j_driver,
+    knowledge_base,
+    graph_store,
+    tenant_id,
+    neo4j_driver,
 ):
     fixture = await _create_filtered_fixture(graph_store, neo4j_driver, tenant_id)
     filters = SearchFilters(
@@ -256,9 +264,10 @@ async def test_search_prefilter_reference_time_range(
 
 @pytest.mark.integration
 async def test_search_prefilter_empty_result_returns_zero_candidates(
-        knowledge_base, graph_store,
-        tenant_id,
-        neo4j_driver,
+    knowledge_base,
+    graph_store,
+    tenant_id,
+    neo4j_driver,
 ):
     await _create_filtered_fixture(graph_store, neo4j_driver, tenant_id)
     filters = SearchFilters(document_metadata={"session_id": "missing"})

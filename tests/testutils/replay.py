@@ -58,10 +58,10 @@ def fixtures_root() -> Path:
 
 
 def fingerprint_request(
-        *,
-        kind: str,
-        model: str,
-        payload: dict[str, Any],
+    *,
+    kind: str,
+    model: str,
+    payload: dict[str, Any],
 ) -> str:
     canonical = json.dumps(
         {"kind": kind, "model": model, "payload": payload},

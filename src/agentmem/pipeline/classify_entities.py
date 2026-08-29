@@ -1,3 +1,5 @@
+from neo4j import AsyncSession
+
 from agentmem.clients.protocols import (
     EmbedderClient,
     LLMClient,
@@ -37,13 +39,12 @@ from agentmem.pipeline.validate_entity_classify import (
     validate_entity_classify_batch,
 )
 from agentmem.search.service import search as run_search
-from neo4j import AsyncSession
 
 
 def _entity_to_classify_candidate(
-        entity: Entity,
-        *,
-        similarity_score: float | None = None,
+    entity: Entity,
+    *,
+    similarity_score: float | None = None,
 ) -> EntityClassifyCandidate:
     return EntityClassifyCandidate(
         uuid=entity.uuid,
@@ -71,12 +72,12 @@ def _entity_hit_to_classify_candidate(hit: EntityHit) -> EntityClassifyCandidate
 
 
 async def _vector_entity_candidates(
-        graph: GraphSessionFactory,
-        embedder_client: EmbedderClient,
-        tenant_id: str,
-        name: str,
-        *,
-        k: int = ENTITY_CANDIDATE_K,
+    graph: GraphSessionFactory,
+    embedder_client: EmbedderClient,
+    tenant_id: str,
+    name: str,
+    *,
+    k: int = ENTITY_CANDIDATE_K,
 ) -> list[EntityClassifyCandidate]:
     results = await run_search(
         graph,
@@ -99,13 +100,13 @@ async def _vector_entity_candidates(
 
 
 async def retrieve_entity_candidates(
-        session: AsyncSession,
-        graph: GraphSessionFactory,
-        embedder_client: EmbedderClient,
-        tenant_id: str,
-        normalized_name: str,
-        *,
-        k: int = ENTITY_CANDIDATE_K,
+    session: AsyncSession,
+    graph: GraphSessionFactory,
+    embedder_client: EmbedderClient,
+    tenant_id: str,
+    normalized_name: str,
+    *,
+    k: int = ENTITY_CANDIDATE_K,
 ) -> list[EntityClassifyCandidate]:
     exact_match = await graph_entities.find_entity_by_normalized_name(
         session,
@@ -130,13 +131,13 @@ async def retrieve_entity_candidates(
 
 
 async def retrieve_candidates_for_changes(
-        session: AsyncSession,
-        graph: GraphSessionFactory,
-        embedder_client: EmbedderClient,
-        tenant_id: str,
-        changes: list[EntityExtractChange],
-        *,
-        k: int = ENTITY_CANDIDATE_K,
+    session: AsyncSession,
+    graph: GraphSessionFactory,
+    embedder_client: EmbedderClient,
+    tenant_id: str,
+    changes: list[EntityExtractChange],
+    *,
+    k: int = ENTITY_CANDIDATE_K,
 ) -> list[list[EntityClassifyCandidate]]:
     if not changes:
         return []
@@ -180,7 +181,7 @@ async def retrieve_candidates_for_changes(
 
 
 def _build_matched_entities(
-        candidates_by_change: list[list[EntityClassifyCandidate]],
+    candidates_by_change: list[list[EntityClassifyCandidate]],
 ) -> dict[str, CarryOverEntity | EntityClassifyCandidate]:
     matched: dict[str, CarryOverEntity | EntityClassifyCandidate] = {}
     for candidates in candidates_by_change:
@@ -190,20 +191,17 @@ def _build_matched_entities(
 
 
 def _merge_classified_for_persist(
-        extract_persist_updates: list[ClassifiedEntityChange],
-        classify_batch: list[ClassifiedEntityChange],
+    extract_persist_updates: list[ClassifiedEntityChange],
+    classify_batch: list[ClassifiedEntityChange],
 ) -> list[ClassifiedEntityChange]:
     extract_uuids = {item.uuid for item in extract_persist_updates}
-    deduped_classify = [
-        item for item in classify_batch
-        if item.uuid not in extract_uuids
-    ]
+    deduped_classify = [item for item in classify_batch if item.uuid not in extract_uuids]
     return extract_persist_updates + deduped_classify
 
 
 def _align_classify_response(
-        entities: list[EntityClassifyLLMItem],
-        changes: list[EntityExtractChange],
+    entities: list[EntityClassifyLLMItem],
+    changes: list[EntityExtractChange],
 ) -> tuple[list[EntityClassifyLLMItem], list[str]]:
     warnings: list[str] = []
     expected = len(changes)
@@ -221,24 +219,23 @@ def _align_classify_response(
 
     for index in range(actual, expected):
         warnings.append(
-            f"Classify batch missing item for change {changes[index].name!r} "
-            f"(index {index})",
+            f"Classify batch missing item for change {changes[index].name!r} (index {index})",
         )
     return entities, warnings
 
 
 async def classify_entities_from_chunk(
-        *,
-        session: AsyncSession,
-        graph: GraphSessionFactory,
-        llm_client: LLMClient,
-        embedder_client: EmbedderClient,
-        tenant_id: str,
-        insert_changes: list[EntityExtractChange],
-        resolved_extract: list[CarryOverEntity],
-        extract_persist_updates: list[ClassifiedEntityChange],
-        domain_vocabulary: DomainVocabulary | None = None,
-        candidates_by_change: list[list[EntityClassifyCandidate]] | None = None,
+    *,
+    session: AsyncSession,
+    graph: GraphSessionFactory,
+    llm_client: LLMClient,
+    embedder_client: EmbedderClient,
+    tenant_id: str,
+    insert_changes: list[EntityExtractChange],
+    resolved_extract: list[CarryOverEntity],
+    extract_persist_updates: list[ClassifiedEntityChange],
+    domain_vocabulary: DomainVocabulary | None = None,
+    candidates_by_change: list[list[EntityClassifyCandidate]] | None = None,
 ) -> EntityClassifyResult:
     if not insert_changes:
         target_entities, target_warnings = build_chunk_target_entity_set(
@@ -265,19 +262,17 @@ async def classify_entities_from_chunk(
         raise ValueError(
             "candidates_by_change length must match insert_changes",
         )
-    flat_candidates = [
-        candidate
-        for candidates in candidates_by_change
-        for candidate in candidates
-    ]
+    flat_candidates = [candidate for candidates in candidates_by_change for candidate in candidates]
     id_mapper = build_classify_id_mapper(
         flat_candidates,
         insert_changes,
     )
     matched_entities = _build_matched_entities(candidates_by_change)
-    graph_entity_types, entity_type_vocab_capped, entity_type_vocab_total = (
-        await graph_entities.list_entity_types_for_classify_prompt(session, tenant_id)
-    )
+    (
+        graph_entity_types,
+        entity_type_vocab_capped,
+        entity_type_vocab_total,
+    ) = await graph_entities.list_entity_types_for_classify_prompt(session, tenant_id)
     recommended_entity_types = (
         domain_vocabulary.recommended_entity_types
         if domain_vocabulary is not None and domain_vocabulary.has_entity_types()

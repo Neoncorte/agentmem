@@ -1,10 +1,11 @@
+from collections.abc import Callable
+from typing import TypeVar
+
 from agentmem.config import (
     MIN_VECTOR_SCORE,
     RRF_K,
 )
 from agentmem.models.search import ChunkHit
-from collections.abc import Callable
-from typing import TypeVar
 
 T = TypeVar("T")
 
@@ -15,9 +16,9 @@ def rrf_contribution(rank: int, *, k: int = RRF_K) -> float:
 
 
 def fuse_rrf_lists(
-        rank_lists: list[list[str]],
-        *,
-        k: int = RRF_K,
+    rank_lists: list[list[str]],
+    *,
+    k: int = RRF_K,
 ) -> dict[str, float]:
     scores: dict[str, float] = {}
     for rank_list in rank_lists:
@@ -27,10 +28,10 @@ def fuse_rrf_lists(
 
 
 def _dedupe_rank_keys(
-        hits: list[T],
-        *,
-        key_fn: Callable[[T], str],
-        score_fn: Callable[[T], float],
+    hits: list[T],
+    *,
+    key_fn: Callable[[T], str],
+    score_fn: Callable[[T], float],
 ) -> list[str]:
     seen: set[str] = set()
     keys: list[str] = []
@@ -43,14 +44,14 @@ def _dedupe_rank_keys(
 
 
 def merge_hybrid_hits(
-        fts: list[T],
-        vector: list[T],
-        *,
-        key_fn: Callable[[T], str],
-        fts_score_fn: Callable[[T], float],
-        vector_score_fn: Callable[[T], float],
-        k: int = RRF_K,
-        min_vector_score: float | None = MIN_VECTOR_SCORE,
+    fts: list[T],
+    vector: list[T],
+    *,
+    key_fn: Callable[[T], str],
+    fts_score_fn: Callable[[T], float],
+    vector_score_fn: Callable[[T], float],
+    k: int = RRF_K,
+    min_vector_score: float | None = MIN_VECTOR_SCORE,
 ) -> tuple[list[tuple[T, float, list[str]]], list[T]]:
     if min_vector_score is not None:
         vector = filter_vector_channel(
@@ -86,21 +87,21 @@ def merge_hybrid_hits(
 
 
 def filter_vector_channel(
-        hits: list[T],
-        *,
-        score_fn: Callable[[T], float],
-        min_score: float,
+    hits: list[T],
+    *,
+    score_fn: Callable[[T], float],
+    min_score: float,
 ) -> list[T]:
     return [hit for hit in hits if score_fn(hit) >= min_score]
 
 
 def apply_list_cutoff(
-        hits: list[T],
-        *,
-        score_fn: Callable[[T], float],
-        min_rrf_score: float,
-        relative_cutoff: float,
-        apply_absolute_floor: bool,
+    hits: list[T],
+    *,
+    score_fn: Callable[[T], float],
+    min_rrf_score: float,
+    relative_cutoff: float,
+    apply_absolute_floor: bool,
 ) -> list[T]:
     if not hits:
         return []
@@ -122,8 +123,8 @@ def cap_list(hits: list[T], limit: int) -> list[T]:
 
 
 def merge_chunk_hits(
-        direct: list[ChunkHit],
-        materialized: list[ChunkHit],
+    direct: list[ChunkHit],
+    materialized: list[ChunkHit],
 ) -> dict[str, ChunkHit]:
     by_uuid: dict[str, ChunkHit] = {}
     for hit in direct:
@@ -139,13 +140,13 @@ def merge_chunk_hits(
 
 
 def cross_scope_rrf_chunks(
-        *,
-        chunk_fts: list[ChunkHit],
-        entity_chunks: list[tuple[ChunkHit, int]],
-        fact_chunks: list[tuple[ChunkHit, int]],
-        graph_chunks: list[tuple[ChunkHit, int]],
-        merged_by_uuid: dict[str, ChunkHit],
-        k: int = RRF_K,
+    *,
+    chunk_fts: list[ChunkHit],
+    entity_chunks: list[tuple[ChunkHit, int]],
+    fact_chunks: list[tuple[ChunkHit, int]],
+    graph_chunks: list[tuple[ChunkHit, int]],
+    merged_by_uuid: dict[str, ChunkHit],
+    k: int = RRF_K,
 ) -> list[ChunkHit]:
     # chunk_fts is ordered DESC by fuzzy score (not raw Lucene).
     rank_lists: list[list[str]] = []

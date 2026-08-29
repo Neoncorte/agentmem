@@ -11,8 +11,8 @@ from agentmem.pipeline.validate_entity_extract import (
 
 
 def _validate(
-        items: list[EntityExtractLLMItem],
-        carry_over: list[CarryOverEntity] | None = None,
+    items: list[EntityExtractLLMItem],
+    carry_over: list[CarryOverEntity] | None = None,
 ):
     carry_over = carry_over or []
     id_mapper = build_carry_over_id_mapper(carry_over)
@@ -24,7 +24,9 @@ def _validate(
     )
 
 
-def _carry_over(uuid: str, name: str = "Acme Corp", qualifier: str = "Old qualifier.") -> CarryOverEntity:
+def _carry_over(
+    uuid: str, name: str = "Acme Corp", qualifier: str = "Old qualifier."
+) -> CarryOverEntity:
     return CarryOverEntity(
         uuid=uuid,
         name=name,
@@ -47,31 +49,37 @@ def test_rejects_empty_qualifier():
 
 def test_accepts_long_qualifier_without_programmatic_limit():
     long_qualifier = "x" * (MAX_ENTITY_SUMMARY_LENGTH + 1)
-    changes, warnings = _validate([
-        EntityExtractLLMItem(name="Acme Corp", qualifier=long_qualifier),
-    ])
+    changes, warnings = _validate(
+        [
+            EntityExtractLLMItem(name="Acme Corp", qualifier=long_qualifier),
+        ]
+    )
     assert not warnings
     assert len(changes) == 1
     assert changes[0].qualifier == long_qualifier
 
 
 def test_rejects_id_without_action_as_invalid_action():
-    changes, warnings = _validate([
-        EntityExtractLLMItem(name="X", qualifier="Summary.", id="deadbeef"),
-    ])
+    changes, warnings = _validate(
+        [
+            EntityExtractLLMItem(name="X", qualifier="Summary.", id="deadbeef"),
+        ]
+    )
     assert not changes
     assert any("invalid action" in warning for warning in warnings)
 
 
 def test_null_string_id_and_action_treated_as_insert():
-    changes, warnings = _validate([
-        EntityExtractLLMItem(
-            id="null",
-            action="null",
-            name="Shuyue Zhang",
-            qualifier="Project Manager at Abace-Biology.",
-        ),
-    ])
+    changes, warnings = _validate(
+        [
+            EntityExtractLLMItem(
+                id="null",
+                action="null",
+                name="Shuyue Zhang",
+                qualifier="Project Manager at Abace-Biology.",
+            ),
+        ]
+    )
     assert not warnings
     assert len(changes) == 1
     assert changes[0].action == "insert"
@@ -79,12 +87,14 @@ def test_null_string_id_and_action_treated_as_insert():
 
 
 def test_null_sentinel_coerced_when_parsed_from_json_dict():
-    item = EntityExtractLLMItem.model_validate({
-        "id": "null",
-        "action": "null",
-        "name": "Zhiyuan Lu",
-        "qualifier": "Technical staff at Abace-Biology.",
-    })
+    item = EntityExtractLLMItem.model_validate(
+        {
+            "id": "null",
+            "action": "null",
+            "name": "Zhiyuan Lu",
+            "qualifier": "Technical staff at Abace-Biology.",
+        }
+    )
     assert item.id is None
     assert item.action is None
 
@@ -117,18 +127,22 @@ def test_accepts_unchanged_ignores_name_and_qualifier_fields():
 
 
 def test_rejects_unchanged_without_id_as_orphan_action():
-    changes, warnings = _validate([
-        EntityExtractLLMItem(action="unchanged"),
-    ])
+    changes, warnings = _validate(
+        [
+            EntityExtractLLMItem(action="unchanged"),
+        ]
+    )
     assert not changes
     assert any("orphan action without id" in warning for warning in warnings)
 
 
 def test_rejects_duplicate_normalized_name_in_batch():
-    changes, warnings = _validate([
-        EntityExtractLLMItem(name="Acme Corp", qualifier="First."),
-        EntityExtractLLMItem(name="acme corp", qualifier="Second."),
-    ])
+    changes, warnings = _validate(
+        [
+            EntityExtractLLMItem(name="Acme Corp", qualifier="First."),
+            EntityExtractLLMItem(name="acme corp", qualifier="Second."),
+        ]
+    )
     assert len(changes) == 1
     assert any("duplicate normalized name" in warning for warning in warnings)
 

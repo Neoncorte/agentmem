@@ -1,4 +1,5 @@
 import uuid
+from dataclasses import dataclass
 
 from agentmem.config import MIN_FACT_LENGTH
 from agentmem.models.extraction import (
@@ -14,7 +15,6 @@ from agentmem.pipeline.validate import (
     endpoints_in_same_group,
     is_screaming_snake_case,
 )
-from dataclasses import dataclass
 
 _VALID_ACTIONS = frozenset({"insert", "update", "unchanged"})
 
@@ -29,8 +29,8 @@ class _RemappedFactClassifyItem:
 
 
 def remap_classify_llm_ids(
-        items: list[FactClassifyLLMItem],
-        id_mapper: CarryOverIdMapper,
+    items: list[FactClassifyLLMItem],
+    id_mapper: CarryOverIdMapper,
 ) -> list[_RemappedFactClassifyItem]:
     remapped: list[_RemappedFactClassifyItem] = []
     for item in items:
@@ -48,13 +48,13 @@ def remap_classify_llm_ids(
 
 
 def validate_fact_classify_batch(
-        items: list[_RemappedFactClassifyItem],
-        *,
-        changes: list[FactExtractChange],
-        id_mapper: CarryOverIdMapper,
-        matched_facts: dict[str, CarryOverFact | FactClassifyCandidate],
-        known_hashes_in_group: dict[tuple[str, str, str], str],
-        target_entity_uuids: set[str],
+    items: list[_RemappedFactClassifyItem],
+    *,
+    changes: list[FactExtractChange],
+    id_mapper: CarryOverIdMapper,
+    matched_facts: dict[str, CarryOverFact | FactClassifyCandidate],
+    known_hashes_in_group: dict[tuple[str, str, str], str],
+    target_entity_uuids: set[str],
 ) -> tuple[list[ClassifiedFactChange], list[str]]:
     del id_mapper
 
@@ -62,9 +62,9 @@ def validate_fact_classify_batch(
     warnings: list[str] = []
     seen_hashes: set[tuple[str, str, str]] = set()
 
-    for item, change in zip(items, changes):
+    for item, change in zip(items, changes, strict=True):
         fact_text = item.fact.strip()
-        display_fact = item.fact if item.fact.strip() else item.fact
+        display_fact = item.fact
         action = item.action
         predicate = item.predicate.strip().upper()
 
@@ -93,15 +93,13 @@ def validate_fact_classify_batch(
 
         if change.source_uuid not in target_entity_uuids:
             warnings.append(
-                f"Fact {display_fact!r} rejected: invalid source endpoint "
-                f"{change.source_uuid!r}",
+                f"Fact {display_fact!r} rejected: invalid source endpoint {change.source_uuid!r}",
             )
             continue
 
         if change.target_uuid not in target_entity_uuids:
             warnings.append(
-                f"Fact {display_fact!r} rejected: invalid target endpoint "
-                f"{change.target_uuid!r}",
+                f"Fact {display_fact!r} rejected: invalid target endpoint {change.target_uuid!r}",
             )
             continue
 
@@ -114,10 +112,7 @@ def validate_fact_classify_batch(
             fact_hash = compute_fact_hash(fact_text)
             duplicate_key = (change.source_uuid, change.target_uuid, fact_hash)
             inverted_key = (change.target_uuid, change.source_uuid, fact_hash)
-            if (
-                    duplicate_key in known_hashes_in_group
-                    or inverted_key in known_hashes_in_group
-            ):
+            if duplicate_key in known_hashes_in_group or inverted_key in known_hashes_in_group:
                 warnings.append(
                     f"Fact {display_fact!r} rejected: duplicate fact hash in "
                     f"({change.source_uuid!r}, {change.target_uuid!r}) group",
@@ -158,10 +153,10 @@ def validate_fact_classify_batch(
             continue
 
         if not endpoints_in_same_group(
-                matched.source_uuid,
-                matched.target_uuid,
-                change.source_uuid,
-                change.target_uuid,
+            matched.source_uuid,
+            matched.target_uuid,
+            change.source_uuid,
+            change.target_uuid,
         ):
             warnings.append(
                 f"Fact {display_fact!r} rejected: id {item.llm_id!r} "

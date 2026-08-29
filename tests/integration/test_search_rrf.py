@@ -1,13 +1,13 @@
 import pytest
-
-from agentmem.models.enums import (
-    ContentType,
-    SourceType,
-)
 from tests.helpers import (
     REFERENCE_TIME,
     load_document,
     load_expected,
+)
+
+from agentmem.models.enums import (
+    ContentType,
+    SourceType,
 )
 
 
@@ -29,7 +29,8 @@ async def test_search_rrf_boosts_multi_channel_chunk(knowledge_base, tenant_id):
 
     assert results.chunks
     multi_channel = [
-        hit for hit in results.chunks
+        hit
+        for hit in results.chunks
         if len(set(hit.matched_via) & {"fulltext", "entity_provenance", "fact_provenance"}) >= 2
     ]
     assert multi_channel
@@ -53,7 +54,9 @@ async def test_search_entity_hit_uses_rrf_score_not_raw_sum(knowledge_base, tena
         limit=10,
     )
 
-    dual_channel = [hit for hit in results.entities if set(hit.matched_via) >= {"fulltext", "vector"}]
+    dual_channel = [
+        hit for hit in results.entities if set(hit.matched_via) >= {"fulltext", "vector"}
+    ]
     if dual_channel:
         hit = dual_channel[0]
         assert hit.score < 1.0
@@ -86,8 +89,8 @@ async def test_search_fact_hit_source_chunk_populated(knowledge_base, tenant_id)
 
 @pytest.mark.integration
 async def test_search_entities_facts_scope_materializes_without_direct_chunk_fts(
-        knowledge_base,
-        tenant_id,
+    knowledge_base,
+    tenant_id,
 ):
     expected = load_expected("company_info.yaml")
     await knowledge_base.add_document(
@@ -107,5 +110,9 @@ async def test_search_entities_facts_scope_materializes_without_direct_chunk_fts
 
     assert results.entities or results.facts
     assert results.chunks
-    assert all("fulltext" not in hit.matched_via or "entity_provenance" in hit.matched_via
-               or "fact_provenance" in hit.matched_via for hit in results.chunks)
+    assert all(
+        "fulltext" not in hit.matched_via
+        or "entity_provenance" in hit.matched_via
+        or "fact_provenance" in hit.matched_via
+        for hit in results.chunks
+    )

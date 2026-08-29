@@ -1,4 +1,7 @@
+from unittest.mock import AsyncMock
+
 import pytest
+
 from agentmem.models.extraction import FactExtractChange
 from agentmem.models.search import (
     EntitySummary,
@@ -9,18 +12,17 @@ from agentmem.pipeline.classify_facts import (
     _vector_fact_candidates,
     retrieve_candidates_for_changes,
 )
-from unittest.mock import AsyncMock
 
 
 def _fact_hit(
-        *,
-        fact_uuid: str,
-        fact: str,
-        predicate: str,
-        source_uuid: str,
-        source_name: str,
-        target_uuid: str,
-        target_name: str,
+    *,
+    fact_uuid: str,
+    fact: str,
+    predicate: str,
+    source_uuid: str,
+    source_name: str,
+    target_uuid: str,
+    target_name: str,
 ) -> FactHit:
     return FactHit(
         fact_uuid=fact_uuid,
@@ -47,7 +49,6 @@ async def test_vector_fact_candidates_accepts_inverted_endpoints():
         target_uuid=source_uuid,
         target_name="Vasya",
     )
-    session = AsyncMock()
     with pytest.MonkeyPatch.context() as monkeypatch:
         monkeypatch.setattr(
             "agentmem.pipeline.classify_facts.run_search",

@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 from agentmem.models.extraction import (
     CarryOverEntity,
     CarryOverFact,
@@ -6,7 +8,6 @@ from agentmem.models.extraction import (
     FactClassifyCandidate,
     FactExtractChange,
 )
-from dataclasses import dataclass
 
 
 def sequential_prompt_id(index: int) -> str:
@@ -40,26 +41,26 @@ def _build_sequential_id_mapper(uuids: list[str]) -> CarryOverIdMapper:
 
 
 def build_carry_over_id_mapper(
-        entities: list[CarryOverEntity],
+    entities: list[CarryOverEntity],
 ) -> CarryOverIdMapper:
     return _build_sequential_id_mapper([entity.uuid for entity in entities])
 
 
 def build_entity_id_mapper(
-        target_entities: list[CarryOverEntity],
+    target_entities: list[CarryOverEntity],
 ) -> CarryOverIdMapper:
     return build_carry_over_id_mapper(target_entities)
 
 
 def build_fact_carry_over_id_mapper(
-        facts: list[CarryOverFact],
+    facts: list[CarryOverFact],
 ) -> CarryOverIdMapper:
     return _build_sequential_id_mapper([fact.uuid for fact in facts])
 
 
 def build_classify_id_mapper(
-        candidates: list[EntityClassifyCandidate],
-        changes: list[EntityExtractChange],
+    candidates: list[EntityClassifyCandidate],
+    changes: list[EntityExtractChange],
 ) -> CarryOverIdMapper:
     uuids: list[str] = [candidate.uuid for candidate in candidates]
     for change in changes:
@@ -69,9 +70,9 @@ def build_classify_id_mapper(
 
 
 def build_fact_classify_id_mapper(
-        candidates: list[FactClassifyCandidate],
-        carry_over: list[CarryOverFact],
-        changes: list[FactExtractChange],
+    candidates: list[FactClassifyCandidate],
+    carry_over: list[CarryOverFact],
+    changes: list[FactExtractChange],
 ) -> CarryOverIdMapper:
     uuids: list[str] = [candidate.uuid for candidate in candidates]
     uuids.extend(fact.uuid for fact in carry_over)

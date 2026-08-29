@@ -1,3 +1,7 @@
+from dataclasses import dataclass
+
+from neo4j import AsyncSession
+
 from agentmem.graph.utils import node_to_dict
 from agentmem.models.search import (
     EntityHit,
@@ -11,8 +15,6 @@ from agentmem.search.hybrid_rank import (
     union_channel_candidates,
 )
 from agentmem.search.lucene import escape_lucene_query
-from dataclasses import dataclass
-from neo4j import AsyncSession
 
 
 @dataclass(frozen=True)
@@ -59,12 +61,12 @@ def _channel_hit_from_node(data: dict[str, object], lucene_score: float) -> _Ent
 
 
 async def _entity_fts_hits(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        query: str,
-        limit: int,
-        allowed_chunk_uuids: frozenset[str] | None,
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    query: str,
+    limit: int,
+    allowed_chunk_uuids: frozenset[str] | None,
 ) -> list[_EntityChannelHit]:
     params: dict[str, object] = {
         "search_query": escape_lucene_query(query),
@@ -94,12 +96,12 @@ async def _entity_fts_hits(
 
 
 async def _entity_vector_hits(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        query_embedding: list[float],
-        limit: int,
-        allowed_chunk_uuids: frozenset[str] | None,
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    query_embedding: list[float],
+    limit: int,
+    allowed_chunk_uuids: frozenset[str] | None,
 ) -> list[_EntityChannelHit]:
     params: dict[str, object] = {
         "limit": limit,
@@ -128,11 +130,11 @@ async def _entity_vector_hits(
 
 
 def _entity_hit_from_channel(
-        hit: _EntityChannelHit,
-        score: float,
-        matched_via: list[str],
-        *,
-        vector_score: float | None = None,
+    hit: _EntityChannelHit,
+    score: float,
+    matched_via: list[str],
+    *,
+    vector_score: float | None = None,
 ) -> EntityHit:
     return EntityHit(
         entity=EntitySummary(
@@ -149,13 +151,13 @@ def _entity_hit_from_channel(
 
 
 async def search_entities_hybrid(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        query: str,
-        query_embedding: list[float],
-        limit: int,
-        allowed_chunk_uuids: frozenset[str] | None = None,
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    query: str,
+    query_embedding: list[float],
+    limit: int,
+    allowed_chunk_uuids: frozenset[str] | None = None,
 ) -> list[EntityHit]:
     fts_hits = await _entity_fts_hits(
         session,

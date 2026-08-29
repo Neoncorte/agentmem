@@ -91,8 +91,8 @@ def test_predicate_to_extract_hint_label_renders_human_readable_text():
     assert predicate_to_extract_hint_label("WORKS_AT") == "Works at"
     assert predicate_to_extract_hint_label("MEMBER_OF") == "Member of"
     assert (
-            format_predicates_for_extract_hint(["PROVIDES_SERVICE", "WORKS_AT"])
-            == "Provides service, Works at"
+        format_predicates_for_extract_hint(["PROVIDES_SERVICE", "WORKS_AT"])
+        == "Provides service, Works at"
     )
 
 

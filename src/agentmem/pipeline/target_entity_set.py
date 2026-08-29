@@ -7,14 +7,14 @@ from agentmem.models.extraction import (
 
 
 def carry_over_hint_by_uuid(
-        carry_over_hint: list[CarryOverEntity],
+    carry_over_hint: list[CarryOverEntity],
 ) -> dict[str, CarryOverEntity]:
     return {entity.uuid: entity for entity in carry_over_hint}
 
 
 def resolve_extract_entities(
-        changes: list[EntityExtractChange],
-        carry_over_hint: list[CarryOverEntity],
+    changes: list[EntityExtractChange],
+    carry_over_hint: list[CarryOverEntity],
 ) -> tuple[list[CarryOverEntity], list[ClassifiedEntityChange], list[str]]:
     hint_by_uuid = carry_over_hint_by_uuid(carry_over_hint)
     resolved: list[CarryOverEntity] = []
@@ -38,9 +38,7 @@ def resolve_extract_entities(
             continue
 
         merged_name = change.name if change.name is not None else hint.name
-        merged_qualifier = (
-            change.qualifier if change.qualifier is not None else hint.qualifier
-        )
+        merged_qualifier = change.qualifier if change.qualifier is not None else hint.qualifier
         resolved.append(
             CarryOverEntity(
                 uuid=hint.uuid,
@@ -64,10 +62,10 @@ def resolve_extract_entities(
 
 
 def _classified_to_carry_over(
-        item: ClassifiedEntityChange,
-        matched_entities: dict[str, CarryOverEntity | EntityClassifyCandidate],
-        *,
-        resolved_by_uuid: dict[str, CarryOverEntity],
+    item: ClassifiedEntityChange,
+    matched_entities: dict[str, CarryOverEntity | EntityClassifyCandidate],
+    *,
+    resolved_by_uuid: dict[str, CarryOverEntity],
 ) -> tuple[CarryOverEntity | None, str | None]:
     if item.action == "insert":
         return (
@@ -123,10 +121,10 @@ def _classified_to_carry_over(
 
 
 def build_chunk_target_entity_set(
-        resolved_extract: list[CarryOverEntity],
-        classified_inserts: list[ClassifiedEntityChange],
-        *,
-        matched_entities: dict[str, CarryOverEntity | EntityClassifyCandidate],
+    resolved_extract: list[CarryOverEntity],
+    classified_inserts: list[ClassifiedEntityChange],
+    *,
+    matched_entities: dict[str, CarryOverEntity | EntityClassifyCandidate],
 ) -> tuple[list[CarryOverEntity], list[str]]:
     if not resolved_extract and not classified_inserts:
         return [], []

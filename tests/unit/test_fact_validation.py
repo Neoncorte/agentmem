@@ -1,6 +1,7 @@
 import pytest
-from agentmem.models.fact import FactCreate
 from pydantic import ValidationError
+
+from agentmem.models.fact import FactCreate
 
 
 def test_fact_create_requires_non_empty_provenance():

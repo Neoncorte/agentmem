@@ -1,10 +1,4 @@
 import pytest
-
-from agentmem.models.enums import (
-    ContentType,
-    SourceType,
-)
-from agentmem.models.errors import NotFoundError
 from tests.helpers import (
     REFERENCE_TIME,
     count_nodes,
@@ -12,9 +6,17 @@ from tests.helpers import (
     load_document,
 )
 
+from agentmem.models.enums import (
+    ContentType,
+    SourceType,
+)
+from agentmem.models.errors import NotFoundError
+
 
 @pytest.mark.integration
-async def test_delete_document_cascade_removes_sole_source_entities_and_facts(knowledge_base, tenant_id):
+async def test_delete_document_cascade_removes_sole_source_entities_and_facts(
+    knowledge_base, tenant_id
+):
     report = await knowledge_base.add_document(
         load_document("validation_sample.md"),
         tenant_id=tenant_id,
@@ -37,4 +39,3 @@ async def test_delete_document_cascade_removes_sole_source_entities_and_facts(kn
     assert await count_relationships(knowledge_base._graph, tenant_id, "MENTIONS") == 0
     assert await count_relationships(knowledge_base._graph, tenant_id, "RELATES_TO") <= facts_before
     assert await count_nodes(knowledge_base._graph, tenant_id, "Entity") <= entities_before
-

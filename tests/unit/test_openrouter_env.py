@@ -1,7 +1,5 @@
 import json
 
-import pytest
-
 from tests.testutils.openrouter_env import (
     DEFAULT_LLM_MODEL_PROVIDER,
     provider_from_env,

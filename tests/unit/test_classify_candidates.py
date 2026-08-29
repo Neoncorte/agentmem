@@ -1,11 +1,11 @@
-import pytest
+from dataclasses import dataclass
+
 from agentmem.config import CLASSIFY_CANDIDATE_FETCH_MULTIPLIER
 from agentmem.pipeline.classify_candidates import (
     EXACT_MATCH_SIMILARITY_SCORE,
     classify_candidate_fetch_limit,
     select_classify_candidates,
 )
-from dataclasses import dataclass
 
 
 @dataclass

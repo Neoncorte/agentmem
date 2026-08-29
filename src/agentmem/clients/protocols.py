@@ -1,9 +1,10 @@
-from pydantic import BaseModel
 from typing import (
     Literal,
     Protocol,
     TypeVar,
 )
+
+from pydantic import BaseModel
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -23,18 +24,18 @@ class LLMClient(Protocol):
         ...
 
     async def complete_json[T: BaseModel](
-            self,
-            messages: list[ChatMessage],
-            response_model: type[T],
-            *,
-            max_tokens: int | None = None,
+        self,
+        messages: list[ChatMessage],
+        response_model: type[T],
+        *,
+        max_tokens: int | None = None,
     ) -> T: ...
 
     async def complete_text(
-            self,
-            messages: list[ChatMessage],
-            *,
-            max_tokens: int | None = None,
+        self,
+        messages: list[ChatMessage],
+        *,
+        max_tokens: int | None = None,
     ) -> str: ...
 
 

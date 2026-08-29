@@ -1,21 +1,22 @@
 import pytest
+from tests.helpers import (
+    REFERENCE_TIME,
+    load_document,
+)
 
 from agentmem.models.enums import (
     ContentType,
     SourceType,
 )
 from agentmem.pipeline.extract_facts import extract_facts_from_chunk
-from tests.helpers import (
-    REFERENCE_TIME,
-    load_document,
-)
 
 
 @pytest.mark.integration
 async def test_add_document_invokes_fact_extract_per_chunk(
-        knowledge_base, graph_store,
-        tenant_id,
-        monkeypatch,
+    knowledge_base,
+    graph_store,
+    tenant_id,
+    monkeypatch,
 ):
     calls: list[str] = []
 

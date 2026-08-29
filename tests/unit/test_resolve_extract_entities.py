@@ -7,10 +7,10 @@ from agentmem.pipeline.target_entity_set import resolve_extract_entities
 
 
 def _hint(
-        uuid: str,
-        name: str = "Acme Corp",
-        qualifier: str = "Qualifier.",
-        summary: str = "Summary.",
+    uuid: str,
+    name: str = "Acme Corp",
+    qualifier: str = "Qualifier.",
+    summary: str = "Summary.",
 ) -> CarryOverEntity:
     return CarryOverEntity(uuid=uuid, name=name, qualifier=qualifier, summary=summary)
 

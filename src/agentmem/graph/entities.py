@@ -1,4 +1,11 @@
 import uuid
+from datetime import (
+    UTC,
+    datetime,
+)
+
+from neo4j import AsyncSession
+
 from agentmem.config import CLASSIFY_VOCAB_CAP
 from agentmem.graph.utils import node_to_dict
 from agentmem.models.entity import (
@@ -8,17 +15,12 @@ from agentmem.models.entity import (
 )
 from agentmem.models.errors import NotFoundError
 from agentmem.pipeline.vocab_cap import apply_vocab_cap
-from datetime import (
-    UTC,
-    datetime,
-)
-from neo4j import AsyncSession
 
 
 async def create_entity(
-        session: AsyncSession,
-        tenant_id: str,
-        data: EntityCreate,
+    session: AsyncSession,
+    tenant_id: str,
+    data: EntityCreate,
 ) -> Entity:
     entity_uuid = str(uuid.uuid4())
     now = datetime.now(tz=UTC)
@@ -57,9 +59,9 @@ async def create_entity(
 
 
 async def get_entity(
-        session: AsyncSession,
-        tenant_id: str,
-        entity_uuid: str,
+    session: AsyncSession,
+    tenant_id: str,
+    entity_uuid: str,
 ) -> Entity:
     query = """
     MATCH (e:Entity {uuid: $uuid, tenant_id: $tenant_id})
@@ -78,10 +80,10 @@ async def get_entity(
 
 
 async def update_entity(
-        session: AsyncSession,
-        tenant_id: str,
-        entity_uuid: str,
-        data: EntityUpdate,
+    session: AsyncSession,
+    tenant_id: str,
+    entity_uuid: str,
+    data: EntityUpdate,
 ) -> Entity:
     updates = data.model_dump(exclude_unset=True)
     if not updates:
@@ -112,9 +114,9 @@ async def update_entity(
 
 
 async def delete_entity(
-        session: AsyncSession,
-        tenant_id: str,
-        entity_uuid: str,
+    session: AsyncSession,
+    tenant_id: str,
+    entity_uuid: str,
 ) -> None:
     query = """
     MATCH (e:Entity {uuid: $uuid, tenant_id: $tenant_id})
@@ -133,9 +135,9 @@ async def delete_entity(
 
 
 async def find_entity_by_normalized_name(
-        session: AsyncSession,
-        tenant_id: str,
-        normalized: str,
+    session: AsyncSession,
+    tenant_id: str,
+    normalized: str,
 ) -> Entity | None:
     query = """
     MATCH (e:Entity {tenant_id: $tenant_id})
@@ -152,8 +154,8 @@ async def find_entity_by_normalized_name(
 
 
 async def list_entity_type_frequencies(
-        session: AsyncSession,
-        tenant_id: str,
+    session: AsyncSession,
+    tenant_id: str,
 ) -> list[tuple[str, int]]:
     query = """
     MATCH (e:Entity {tenant_id: $tenant_id})
@@ -171,18 +173,18 @@ async def list_entity_type_frequencies(
 
 
 async def list_distinct_entity_types(
-        session: AsyncSession,
-        tenant_id: str,
+    session: AsyncSession,
+    tenant_id: str,
 ) -> list[str]:
     frequencies = await list_entity_type_frequencies(session, tenant_id)
     return sorted(entity_type for entity_type, _ in frequencies)
 
 
 async def list_entity_types_for_classify_prompt(
-        session: AsyncSession,
-        tenant_id: str,
-        *,
-        cap: int | None = None,
+    session: AsyncSession,
+    tenant_id: str,
+    *,
+    cap: int | None = None,
 ) -> tuple[list[str], bool, int]:
     limit = CLASSIFY_VOCAB_CAP if cap is None else cap
     frequencies = await list_entity_type_frequencies(session, tenant_id)
@@ -193,10 +195,10 @@ async def list_entity_types_for_classify_prompt(
 
 
 async def merge_entity_aliases(
-        session: AsyncSession,
-        tenant_id: str,
-        entity_uuid: str,
-        new_aliases: list[str],
+    session: AsyncSession,
+    tenant_id: str,
+    entity_uuid: str,
+    new_aliases: list[str],
 ) -> Entity:
     now = datetime.now(tz=UTC)
     query = """

@@ -1,13 +1,13 @@
 import pytest
-
-from agentmem.models.enums import (
-    ContentType,
-    SourceType,
-)
 from tests.helpers import (
     REFERENCE_TIME,
     get_document_promoted_metadata,
     load_document,
+)
+
+from agentmem.models.enums import (
+    ContentType,
+    SourceType,
 )
 
 

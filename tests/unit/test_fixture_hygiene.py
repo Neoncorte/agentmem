@@ -1,4 +1,5 @@
 import json
+
 import pytest
 from tests.fixture_hygiene import (
     REPLAY_ACCESS_MANIFEST,
@@ -11,7 +12,6 @@ from tests.fixture_hygiene import (
 )
 from tests.testutils.replay import (
     enable_replay_access_tracking,
-    load_fixture,
     read_replay_access_log,
     reset_replay_access_tracking,
 )
@@ -47,25 +47,31 @@ def test_save_and_load_manifest_roundtrip(monkeypatch, tmp_path):
 
 
 def test_manifest_is_prune_ready_requires_green_full_suite():
-    ready, _ = manifest_is_prune_ready({
-        "full_suite": False,
-        "pytest_passed": True,
-        "accessed": [["llm", "x"]],
-    })
+    ready, _ = manifest_is_prune_ready(
+        {
+            "full_suite": False,
+            "pytest_passed": True,
+            "accessed": [["llm", "x"]],
+        }
+    )
     assert ready is False
 
-    ready, _ = manifest_is_prune_ready({
-        "full_suite": True,
-        "pytest_passed": False,
-        "accessed": [["llm", "x"]],
-    })
+    ready, _ = manifest_is_prune_ready(
+        {
+            "full_suite": True,
+            "pytest_passed": False,
+            "accessed": [["llm", "x"]],
+        }
+    )
     assert ready is False
 
-    ready, reason = manifest_is_prune_ready({
-        "full_suite": True,
-        "pytest_passed": True,
-        "accessed": [["llm", "x"]],
-    })
+    ready, reason = manifest_is_prune_ready(
+        {
+            "full_suite": True,
+            "pytest_passed": True,
+            "accessed": [["llm", "x"]],
+        }
+    )
     assert ready is True
     assert reason == ""
 

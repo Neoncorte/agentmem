@@ -1,3 +1,7 @@
+from dataclasses import dataclass
+
+from neo4j import AsyncSession
+
 from agentmem.graph.utils import (
     node_to_dict,
     relationship_to_dict,
@@ -13,8 +17,6 @@ from agentmem.search.hybrid_rank import (
     union_channel_candidates,
 )
 from agentmem.search.lucene import escape_lucene_query
-from dataclasses import dataclass
-from neo4j import AsyncSession
 
 
 @dataclass(frozen=True)
@@ -34,12 +36,12 @@ def _fact_allowed_clause(allowed_chunk_uuids: frozenset[str] | None) -> str:
 
 
 async def _fact_fts_hits(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        query: str,
-        limit: int,
-        allowed_chunk_uuids: frozenset[str] | None,
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    query: str,
+    limit: int,
+    allowed_chunk_uuids: frozenset[str] | None,
 ) -> list[_FactChannelHit]:
     params: dict[str, object] = {
         "search_query": escape_lucene_query(query),
@@ -73,12 +75,12 @@ async def _fact_fts_hits(
 
 
 async def _fact_vector_hits(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        query_embedding: list[float],
-        limit: int,
-        allowed_chunk_uuids: frozenset[str] | None,
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    query_embedding: list[float],
+    limit: int,
+    allowed_chunk_uuids: frozenset[str] | None,
 ) -> list[_FactChannelHit]:
     params: dict[str, object] = {
         "limit": limit,
@@ -111,13 +113,13 @@ async def _fact_vector_hits(
 
 
 async def hydrate_fact_hit(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        fact_uuid: str,
-        score: float,
-        matched_via: list[str],
-        vector_score: float | None = None,
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    fact_uuid: str,
+    score: float,
+    matched_via: list[str],
+    vector_score: float | None = None,
 ) -> FactHit | None:
     return await _hydrate_fact_hit(
         session,
@@ -130,13 +132,13 @@ async def hydrate_fact_hit(
 
 
 async def _hydrate_fact_hit(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        fact_uuid: str,
-        score: float,
-        matched_via: list[str],
-        vector_score: float | None = None,
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    fact_uuid: str,
+    score: float,
+    matched_via: list[str],
+    vector_score: float | None = None,
 ) -> FactHit | None:
     fact_result = await session.run(
         """
@@ -180,13 +182,13 @@ async def _hydrate_fact_hit(
 
 
 async def search_facts_hybrid(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        query: str,
-        query_embedding: list[float],
-        limit: int,
-        allowed_chunk_uuids: frozenset[str] | None = None,
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    query: str,
+    query_embedding: list[float],
+    limit: int,
+    allowed_chunk_uuids: frozenset[str] | None = None,
 ) -> list[FactHit]:
     fetch_limit = limit
     fts_hits = await _fact_fts_hits(
@@ -227,9 +229,7 @@ async def search_facts_hybrid(
         HybridRankConfig(limit=limit),
     )
     vector_scores = {
-        uid: c.vector_score
-        for uid, c in candidates.items()
-        if c.vector_score is not None
+        uid: c.vector_score for uid, c in candidates.items() if c.vector_score is not None
     }
 
     hits: list[FactHit] = []

@@ -6,7 +6,7 @@ alwaysApply: false
 
 # Testing Guidelines
 
-Authoritative reference: `docs/knowledge-base-testing-principles.md`.
+Authoritative reference: `docs/development/testing.md`.
 
 ## Test Pyramid
 

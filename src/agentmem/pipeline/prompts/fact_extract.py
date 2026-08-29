@@ -12,13 +12,9 @@ from agentmem.pipeline.short_id import CarryOverIdMapper
 
 logger = logging.getLogger(__name__)
 
-_TARGET_ENTITIES_INTRO = (
-    "Target entities for this chunk (endpoints must come from this set):"
-)
+_TARGET_ENTITIES_INTRO = "Target entities for this chunk (endpoints must come from this set):"
 _PREV_CHUNK_FACTS_SECTION_TITLE = "Facts from the previous chunk (use id only for updates):"
-_SECTION_PATH_SECTION_TITLE = (
-    "Section path (use to restore context for deictic references):"
-)
+_SECTION_PATH_SECTION_TITLE = "Section path (use to restore context for deictic references):"
 
 _FACT_RULES = """
 FACT RULES:
@@ -116,14 +112,14 @@ def format_section_path_block(section_path: str | None) -> str:
 
 
 def build_fact_extract_messages(
-        chunk_text: str,
-        target_entities: list[CarryOverEntity],
-        prev_chunk_facts: list[CarryOverFact],
-        entity_id_mapper: CarryOverIdMapper,
-        fact_id_mapper: CarryOverIdMapper,
-        *,
-        recommended_predicates: list[str] | None = None,
-        section_path: str | None = None,
+    chunk_text: str,
+    target_entities: list[CarryOverEntity],
+    prev_chunk_facts: list[CarryOverFact],
+    entity_id_mapper: CarryOverIdMapper,
+    fact_id_mapper: CarryOverIdMapper,
+    *,
+    recommended_predicates: list[str] | None = None,
+    section_path: str | None = None,
 ) -> tuple[list[ChatMessage], list[str]]:
     warnings: list[str] = []
 
@@ -174,8 +170,7 @@ def build_fact_extract_messages(
     if recommended_predicates:
         hint_labels = format_predicates_for_extract_hint(recommended_predicates)
         rules_block = (
-            f"{rules_block}\n\n"
-            f"{_DOMAIN_PREDICATES_HINT.format(labels=hint_labels).strip()}"
+            f"{rules_block}\n\n{_DOMAIN_PREDICATES_HINT.format(labels=hint_labels).strip()}"
         )
     system = (
         "You extract facts from a single text chunk for a structured knowledge graph. "

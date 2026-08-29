@@ -7,11 +7,11 @@ from agentmem.pipeline.target_entity_set import build_chunk_target_entity_set
 
 
 def _carry_over(
-        uuid: str,
-        name: str,
-        qualifier: str = "Qualifier.",
-        summary: str = "Summary.",
-        entity_type: str | None = None,
+    uuid: str,
+    name: str,
+    qualifier: str = "Qualifier.",
+    summary: str = "Summary.",
+    entity_type: str | None = None,
 ) -> CarryOverEntity:
     return CarryOverEntity(
         uuid=uuid,

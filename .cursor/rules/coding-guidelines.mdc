@@ -1,6 +1,6 @@
 ---
 description: agentmem library architecture, Neo4j conventions, and Python coding patterns
-globs: agentmem/**
+globs: src/agentmem/**
 alwaysApply: false
 ---
 
@@ -13,6 +13,7 @@ alwaysApply: false
 - **Pydantic v2** — models, structured LLM output, API types
 - OpenAI-compatible clients for LLM and embeddings (transport layer only)
 - Package manager: **`uv`**
+- Lint/format: **Ruff** (`uv run ruff check src tests`, `uv run ruff format src tests`)
 
 ```bash
 uv add <package-name>
@@ -33,17 +34,18 @@ uv add --dev <package-name>
 Organize by pipeline stage and concern, not by HTTP layer:
 
 ```
-agentmem/
+src/agentmem/
   api/           # KnowledgeBase public facade
   models/        # Document, Chunk, Entity, Fact, SearchFilters, IngestReport, errors
   graph/         # Neo4j driver wrapper, schema bootstrap, Cypher queries
-  pipeline/      # chunking, normalize, extract, validate, resolve, temporal, persist
-  search/        # hybrid retrieval, RRF, cutoff, pre-filter
+  pipeline/      # chunking, normalize, extract, classify, validate, persist
+  search/        # FTS, hybrid rank, RRF, cutoff, pre-filter
+  read/          # get_entity / get_fact / get_chunk / get_document
   clients/       # LLMClient, EmbedderClient (+ replay implementations for tests)
   config.py      # library defaults (constants); runtime settings via DI at caller
 ```
 
-Public surface: async methods on `KnowledgeBase` (`add_document`, `search`, `get_entity`, …) as defined in spec §9.
+Public surface: async methods on `KnowledgeBase` (`add_document`, `search`, `get_entity`, …). See `docs/user/api-reference.md`.
 
 ## Layering
 
@@ -55,36 +57,35 @@ Public surface: async methods on `KnowledgeBase` (`add_document`, `search`, `get
 **Critical:**
 
 - Graph layer methods accept and return **DTOs / Pydantic models**, not raw driver records
-- Pure functions (validate, fuzzy score, temporal rules, fingerprint) live outside graph layer
+- Pure functions (validate, fuzzy score, fingerprint) live outside graph layer
 - LLM and embedder are **injected interfaces**; production uses live clients, tests use replay clients
 
 ## Neo4j Conventions
 
-- Schema and index changes via versioned migrations/scripts in `agentmem/graph/` (or `migrations/neo4j/`), never ad-hoc in app code
+- Schema and index changes via `src/agentmem/graph/schema.py` (or versioned migrations), never ad-hoc in app code
 - Every `MATCH` / write includes `tenant_id = $tenant_id`
-- Composite indexes start with `tenant_id` (spec §4.3)
+- Composite indexes start with `tenant_id` (`docs/architecture/data-model.md`)
 - Use driver transactions for persist steps within a chunk; document-level ingest holds tenant lock for the full pipeline
 - Do not store document body on `Document` — text lives on `Chunk.content` only
 
 ## Ingest Pipeline (implement in order)
 
-For each chunk, sequentially:
+For each chunk, sequentially (`docs/architecture/ingest-pipeline.md`):
 
 ```
-Extract (LLM) → Validate (deterministic) → Resolve entities → Resolve facts
-  → Temporal check → Persist + embed → next chunk
+Entity extract → entity classify
+  → [parallel] entity summary generation ∥ fact extract + classify
+  → persist + embed → next chunk
 ```
 
-Respect invariants I1–I9 from the spec. Rejected validation items go to `IngestReport.warnings`, not the graph.
+Rejected validation items go to `IngestReport.warnings`, not the graph. Do not add fact validity windows; documents have `ingested_at` plus optional `reference_time`.
 
-**Resolve zones:** auto-merge (high confidence) → gray zone (cheap LLM batch) → create new (conservative on uncertain/timeout).
-
-**Entity summary:** set on create from extraction; on merge always use LLM summary merge — never string concatenation.
+**Entity summary:** LLM summary generation in parallel with the fact branch; never string concatenation.
 
 ## Search (read path)
 
 - Return **ChunkHit** as primary UI unit; facts/entities are structured supplements
-- Hybrid: BM25 on `Chunk.content` + vector on entity/fact embeddings → RRF → cutoff
+- Chunks: FTS + fuzzy rescore; facts/entities: hybrid ranker (`docs/architecture/hybrid-ranker.md`); cross-scope chunks: RRF
 - Pre-filter documents via `SearchFilters` → `allowed_chunk_uuids` before retrieval
 - No cross-encoder, no LLM in query path
 
@@ -103,19 +104,21 @@ Respect invariants I1–I9 from the spec. Rejected validation items go to `Inges
 
 ## Configuration
 
-- Library defaults as module-level constants in `agentmem/config.py` (embedding dimensions, retry limits; later fuzzy/RRF/chunk limits, `prompt_version`)
+- Library defaults as module-level constants in `src/agentmem/config.py` (`docs/architecture/configuration.md`)
 - Caller supplies runtime config via DI: Neo4j driver, LLM/embedder clients, optional overrides on `create_knowledge_base`
 
 ## Errors
 
-Use typed exceptions from spec §9.4:
+Use typed exceptions from `src/agentmem/models/errors.py`:
 
-- `TenantIngestBusyError`, `ValidationError`, `AgentMemError` base
+- `TenantIngestBusyError`, `AgentMemValidationError`, `NotFoundError`, `AgentMemError` base
 - Include `tenant_id` (and `active_document_uuid` when known) on ingest conflicts
 
 ## What Not to Build (v1 non-goals)
 
-- Saga / `NEXT_EPISODE` between documents, community detection, dialog turn parsing
-- Multimodal, FalkorDB/Kuzu/Neptune drivers, cross-encoder rerank
+- Automatic linking or clustering of documents (callers group via metadata)
+- Dialog turn parsing
+- Fact validity windows or contradiction invalidation
+- Multimodal ingestion, non-Neo4j graph backends, cross-encoder rerank
 - Redis or external lock service for tenant ingest
 - LLM in search/rerank path

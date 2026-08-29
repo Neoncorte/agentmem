@@ -1,4 +1,7 @@
 import uuid
+from collections import defaultdict
+from dataclasses import dataclass
+
 from agentmem.models.extraction import (
     CarryOverEntity,
     ClassifiedEntityChange,
@@ -8,8 +11,6 @@ from agentmem.models.extraction import (
 )
 from agentmem.pipeline.normalize import normalize_entity_name
 from agentmem.pipeline.short_id import CarryOverIdMapper
-from collections import defaultdict
-from dataclasses import dataclass
 
 _VALID_ACTIONS = frozenset({"insert", "merge"})
 
@@ -32,7 +33,7 @@ def _non_empty_stripped(value: str | None) -> str | None:
 
 
 def _build_insert_qualifier_queues(
-        insert_changes: list[EntityExtractChange],
+    insert_changes: list[EntityExtractChange],
 ) -> dict[str, list[str]]:
     queues: dict[str, list[str]] = defaultdict(list)
     for change in insert_changes:
@@ -48,8 +49,8 @@ def _build_insert_qualifier_queues(
 
 
 def _take_insert_qualifier_by_name(
-        name: str,
-        qualifier_queues: dict[str, list[str]],
+    name: str,
+    qualifier_queues: dict[str, list[str]],
 ) -> str | None:
     normalized = normalize_entity_name(name)
     if not normalized:
@@ -61,8 +62,8 @@ def _take_insert_qualifier_by_name(
 
 
 def remap_classify_llm_ids(
-        items: list[EntityClassifyLLMItem],
-        id_mapper: CarryOverIdMapper,
+    items: list[EntityClassifyLLMItem],
+    id_mapper: CarryOverIdMapper,
 ) -> list[_RemappedClassifyItem]:
     remapped: list[_RemappedClassifyItem] = []
     for item in items:
@@ -81,8 +82,8 @@ def remap_classify_llm_ids(
 
 
 def _merge_resolved_fields(
-        item: _RemappedClassifyItem,
-        matched: CarryOverEntity | EntityClassifyCandidate,
+    item: _RemappedClassifyItem,
+    matched: CarryOverEntity | EntityClassifyCandidate,
 ) -> tuple[str, str, str | None]:
     name = _non_empty_stripped(item.name) or matched.name.strip()
     qualifier = _non_empty_stripped(item.qualifier) or matched.qualifier.strip()
@@ -91,10 +92,10 @@ def _merge_resolved_fields(
 
 
 def _merge_needs_update(
-        resolved_name: str,
-        resolved_qualifier: str,
-        resolved_entity_type: str | None,
-        matched: CarryOverEntity | EntityClassifyCandidate,
+    resolved_name: str,
+    resolved_qualifier: str,
+    resolved_entity_type: str | None,
+    matched: CarryOverEntity | EntityClassifyCandidate,
 ) -> bool:
     if resolved_name != matched.name.strip():
         return True
@@ -106,11 +107,11 @@ def _merge_needs_update(
 
 
 def validate_entity_classify_batch(
-        items: list[_RemappedClassifyItem],
-        *,
-        insert_changes: list[EntityExtractChange],
-        id_mapper: CarryOverIdMapper,
-        matched_entities: dict[str, CarryOverEntity | EntityClassifyCandidate],
+    items: list[_RemappedClassifyItem],
+    *,
+    insert_changes: list[EntityExtractChange],
+    id_mapper: CarryOverIdMapper,
+    matched_entities: dict[str, CarryOverEntity | EntityClassifyCandidate],
 ) -> tuple[list[ClassifiedEntityChange], list[str]]:
     del id_mapper
 
@@ -188,10 +189,10 @@ def validate_entity_classify_batch(
         )
 
         if _merge_needs_update(
-                resolved_name,
-                resolved_qualifier,
-                resolved_entity_type,
-                matched,
+            resolved_name,
+            resolved_qualifier,
+            resolved_entity_type,
+            matched,
         ):
             classified.append(
                 ClassifiedEntityChange(

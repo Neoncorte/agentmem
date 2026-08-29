@@ -1,5 +1,6 @@
 import logging
 import re
+from dataclasses import dataclass
 
 from agentmem.clients.protocols import LLMClient
 from agentmem.config import (
@@ -10,7 +11,6 @@ from agentmem.config import (
     MAX_CHUNK_TOKENS,
 )
 from agentmem.pipeline.prompts.chunk_split import build_split_prompt
-from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +57,7 @@ def _split_at_level(text: str, regex: re.Pattern[str]) -> list[str]:
 
     for match in matches:
         if match.start() > prev_end:
-            fragment = text[prev_end: match.start()]
+            fragment = text[prev_end : match.start()]
             if _has_body(fragment):
                 chunk = (pending + fragment).strip() if pending else fragment.strip()
                 parts.append(chunk)
@@ -90,9 +90,9 @@ def _greedy_merge(parts: list[str], max_tokens: int) -> list[str]:
 
 
 def _split_sequential(
-        chunks: list[str],
-        levels: list[tuple[re.Pattern[str], int]],
-        max_tokens: int,
+    chunks: list[str],
+    levels: list[tuple[re.Pattern[str], int]],
+    max_tokens: int,
 ) -> list[str]:
     for regex, level_max in levels:
         new_chunks: list[str] = []
@@ -171,8 +171,8 @@ def format_section_breadcrumb(stack: list[tuple[int, str]]) -> str | None:
 
 
 def _first_heading_breadcrumb(
-        stack_at_chunk_start: list[tuple[int, str]],
-        chunk: str,
+    stack_at_chunk_start: list[tuple[int, str]],
+    chunk: str,
 ) -> list[tuple[int, str]]:
     for line in chunk.splitlines():
         if _HEADING_LINE_RE.match(line.strip()):
@@ -183,8 +183,8 @@ def _first_heading_breadcrumb(
 
 
 def compute_section_breadcrumbs(
-        normalized_text: str,
-        chunk_contents: list[str],
+    normalized_text: str,
+    chunk_contents: list[str],
 ) -> list[str | None]:
     breadcrumbs: list[str | None] = []
     doc_cursor = 0
@@ -198,7 +198,7 @@ def compute_section_breadcrumbs(
         else:
             _scan_headers(normalized_text[doc_cursor:chunk_start], stack)
             chunk_stack = _first_heading_breadcrumb(stack, chunk)
-            _scan_headers(normalized_text[chunk_start:chunk_start + len(chunk)], stack)
+            _scan_headers(normalized_text[chunk_start : chunk_start + len(chunk)], stack)
             doc_cursor = chunk_start + len(chunk)
 
         breadcrumbs.append(format_section_breadcrumb(chunk_stack))
@@ -218,5 +218,5 @@ async def build_chunk_drafts(normalized_text: str, *, llm_client: LLMClient) -> 
             content=content,
             section_path=section_path,
         )
-        for index, (content, section_path) in enumerate(zip(contents, section_paths))
+        for index, (content, section_path) in enumerate(zip(contents, section_paths, strict=True))
     ]

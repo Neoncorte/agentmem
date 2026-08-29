@@ -1,3 +1,5 @@
+from neo4j import AsyncSession
+
 from agentmem.graph.utils import node_to_dict
 from agentmem.models.chunk import Chunk
 from agentmem.models.document import Document
@@ -8,18 +10,17 @@ from agentmem.search.fuzzy import (
     fuzzy_token_set_score,
 )
 from agentmem.search.lucene import escape_lucene_query
-from neo4j import AsyncSession
 
 
 async def search_chunks(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        query: str,
-        limit: int,
-        snippet_max_chars: int,
-        min_fuzzy_score: float,
-        allowed_chunk_uuids: frozenset[str] | None = None,
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    query: str,
+    limit: int,
+    snippet_max_chars: int,
+    min_fuzzy_score: float,
+    allowed_chunk_uuids: frozenset[str] | None = None,
 ) -> list[ChunkHit]:
     params: dict[str, object] = {
         "search_query": escape_lucene_query(query),
@@ -57,7 +58,7 @@ async def search_chunks(
         hits.append(
             ChunkHit(
                 chunk_uuid=chunk.uuid,
-                content=content if snippet_max_chars == 0 or snippet is None else content,
+                content=content,
                 snippet=snippet,
                 score=fuzzy_score,
                 matched_via=["fulltext"],

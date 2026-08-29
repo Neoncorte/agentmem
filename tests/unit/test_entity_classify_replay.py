@@ -1,5 +1,14 @@
 import json
+from unittest.mock import AsyncMock
+
 import pytest
+from tests.helpers import (
+    MULTI_SECTION_CARRY_OVER_ENTITIES,
+    classify_entities_replay,
+    extract_entities_replay,
+    load_document,
+)
+
 from agentmem.models.enums import ContentType
 from agentmem.models.extraction import (
     CarryOverEntity,
@@ -11,13 +20,6 @@ from agentmem.pipeline.classify_entities import classify_entities_from_chunk
 from agentmem.pipeline.normalize import normalize_content
 from agentmem.pipeline.prompts.entity_classify import build_entity_classify_messages
 from agentmem.pipeline.short_id import build_classify_id_mapper
-from tests.helpers import (
-    MULTI_SECTION_CARRY_OVER_ENTITIES,
-    classify_entities_replay,
-    extract_entities_replay,
-    load_document,
-)
-from unittest.mock import AsyncMock
 
 _EUROPEAN_EXPANSION_CHUNK = (
     "## European Expansion\n\n"
@@ -114,7 +116,9 @@ def test_entity_classify_prompt_adds_note_when_candidate_name_matches_change():
         entity_types=[],
     )
     payload = json.loads(
-        messages[1].content.split("Entity changes to classify:\n", maxsplit=1)[1].split("\n\n", maxsplit=1)[0],
+        messages[1]
+        .content.split("Entity changes to classify:\n", maxsplit=1)[1]
+        .split("\n\n", maxsplit=1)[0],
     )
     assert "note" in payload[0]["candidates"][0]
     assert "merge if they are the same entity" in payload[0]["candidates"][0]["note"]
@@ -141,7 +145,9 @@ def test_entity_classify_prompt_omits_summary_from_candidates():
         entity_types=[],
     )
     payload = json.loads(
-        messages[1].content.split("Entity changes to classify:\n", maxsplit=1)[1].split("\n\n", maxsplit=1)[0],
+        messages[1]
+        .content.split("Entity changes to classify:\n", maxsplit=1)[1]
+        .split("\n\n", maxsplit=1)[0],
     )
     assert payload[0]["qualifier"] == "New company."
     assert payload[0]["candidates"][0]["qualifier"] == "Existing company."
@@ -209,9 +215,9 @@ async def test_classify_neoncorte_about_markdown_replay(replay_llm, replay_embed
 
 @pytest.mark.replay
 async def test_classify_chunk_scoped_drop_unmentioned_carry_over(
-        replay_llm,
-        replay_embedder,
-        empty_graph,
+    replay_llm,
+    replay_embedder,
+    empty_graph,
 ):
     """Chunk 1 of multi_section_long: North America Ops not mentioned → dropped from target set."""
     chunk_text = await _multi_section_chunk(replay_llm, 1)
@@ -240,9 +246,9 @@ async def test_classify_chunk_scoped_drop_unmentioned_carry_over(
 
 @pytest.mark.replay
 async def test_classify_chunk_scoped_unchanged_plus_insert_replay(
-        replay_llm,
-        replay_embedder,
-        empty_graph,
+    replay_llm,
+    replay_embedder,
+    empty_graph,
 ):
     chunk_text = _EUROPEAN_EXPANSION_CHUNK
     extract_result = await extract_entities_replay(

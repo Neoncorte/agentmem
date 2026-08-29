@@ -1,3 +1,5 @@
+from neo4j import AsyncSession
+
 from agentmem.graph.facts import relationship_to_fact
 from agentmem.graph.utils import node_to_dict
 from agentmem.models.chunk import Chunk
@@ -5,7 +7,6 @@ from agentmem.models.document import Document
 from agentmem.models.entity import Entity
 from agentmem.models.errors import NotFoundError
 from agentmem.models.fact import Fact
-from neo4j import AsyncSession
 
 
 def _entity_from_node(node: object) -> Entity:
@@ -21,11 +22,11 @@ def _document_from_node(node: object) -> Document:
 
 
 async def list_incident_facts_for_entity(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        entity_uuid: str,
-        limit: int,
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    entity_uuid: str,
+    limit: int,
 ) -> list[tuple[Fact, Entity, Entity]]:
     result = await session.run(
         """
@@ -81,10 +82,10 @@ async def list_incident_facts_for_entity(
 
 
 async def load_chunk_document_pairs(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        chunk_uuids: list[str],
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    chunk_uuids: list[str],
 ) -> list[tuple[str, Chunk, Document]]:
     if not chunk_uuids:
         return []
@@ -111,10 +112,10 @@ async def load_chunk_document_pairs(
 
 
 async def load_chunk_document_pair(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        chunk_uuid: str,
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    chunk_uuid: str,
 ) -> tuple[Chunk, Document]:
     result = await session.run(
         """

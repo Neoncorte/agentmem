@@ -1,14 +1,14 @@
 import pytest
+from tests.helpers import (
+    REFERENCE_TIME,
+    load_document,
+)
 
 from agentmem.models.enums import (
     ContentType,
     SourceType,
 )
 from agentmem.models.search import SearchFilters
-from tests.helpers import (
-    REFERENCE_TIME,
-    load_document,
-)
 
 
 @pytest.mark.integration
@@ -34,15 +34,8 @@ async def test_search_graph_hop_disabled_when_seed_k_zero(knowledge_base, tenant
         graph_hop_seed_k=0,
     )
 
-    graph_channels_with = {
-        hit.fact_uuid
-        for hit in with_hop.facts
-        if "graph_hop" in hit.matched_via
-    }
     graph_channels_without = {
-        hit.fact_uuid
-        for hit in without_hop.facts
-        if "graph_hop" in hit.matched_via
+        hit.fact_uuid for hit in without_hop.facts if "graph_hop" in hit.matched_via
     }
     assert graph_channels_without == set()
     assert len(with_hop.facts) >= len(without_hop.facts)
@@ -68,7 +61,9 @@ async def test_search_graph_hop_may_add_graph_discovered_facts(knowledge_base, t
     assert results.entities
     graph_facts = [hit for hit in results.facts if "graph_hop" in hit.matched_via]
     if graph_facts:
-        assert any("fact_provenance" in channel for hit in results.chunks for channel in [hit.matched_via])
+        assert any(
+            "fact_provenance" in channel for hit in results.chunks for channel in [hit.matched_via]
+        )
 
 
 @pytest.mark.integration

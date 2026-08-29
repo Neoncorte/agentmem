@@ -1,3 +1,5 @@
+from neo4j import AsyncDriver
+
 from agentmem.api.ingest_lock import TenantIngestLock
 from agentmem.api.knowledge_base import KnowledgeBase
 from agentmem.clients.protocols import (
@@ -8,12 +10,11 @@ from agentmem.config import DEFAULT_EMBEDDING_DIMENSIONS
 from agentmem.graph.driver import GraphSessionFactory
 from agentmem.graph.schema import apply_schema
 from agentmem.models.domain_vocabulary import DomainVocabulary
-from neo4j import AsyncDriver
 
 
 def _configure_embedder_dimensions(
-        embedder_client: EmbedderClient,
-        embedding_dimensions: int,
+    embedder_client: EmbedderClient,
+    embedding_dimensions: int,
 ) -> None:
     apply = getattr(embedder_client, "apply_embedding_dimensions", None)
     if callable(apply):
@@ -21,13 +22,13 @@ def _configure_embedder_dimensions(
 
 
 async def create_knowledge_base(
-        *,
-        driver: AsyncDriver,
-        llm_client: LLMClient,
-        embedder_client: EmbedderClient,
-        embedding_dimensions: int = DEFAULT_EMBEDDING_DIMENSIONS,
-        database: str | None = None,
-        domain_vocabulary: DomainVocabulary | None = None,
+    *,
+    driver: AsyncDriver,
+    llm_client: LLMClient,
+    embedder_client: EmbedderClient,
+    embedding_dimensions: int = DEFAULT_EMBEDDING_DIMENSIONS,
+    database: str | None = None,
+    domain_vocabulary: DomainVocabulary | None = None,
 ) -> KnowledgeBase:
     """Apply schema, wire dependencies, and return a ready KnowledgeBase instance."""
     _configure_embedder_dimensions(embedder_client, embedding_dimensions)

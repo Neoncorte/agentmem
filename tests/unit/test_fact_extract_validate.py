@@ -38,9 +38,9 @@ _COMPANY_X = CarryOverEntity(
 
 
 def _validate(
-        items: list[FactExtractLLMItem],
-        target_entities: list[CarryOverEntity],
-        prev_chunk_facts: list[CarryOverFact] | None = None,
+    items: list[FactExtractLLMItem],
+    target_entities: list[CarryOverEntity],
+    prev_chunk_facts: list[CarryOverFact] | None = None,
 ):
     prev_chunk_facts = prev_chunk_facts or []
     entity_id_mapper = build_entity_id_mapper(target_entities)
@@ -273,16 +273,22 @@ def test_rejects_ambiguous_entity_name():
 def test_resolve_entity_endpoint_by_id_and_name():
     entity_id_mapper = build_entity_id_mapper([_ALICE, _ACME])
     target_entities = [_ALICE, _ACME]
-    assert resolve_entity_endpoint(
-        "e1",
-        entity_id_mapper=entity_id_mapper,
-        target_entities=target_entities,
-    ) == _ALICE.uuid
-    assert resolve_entity_endpoint(
-        "Acme Corp",
-        entity_id_mapper=entity_id_mapper,
-        target_entities=target_entities,
-    ) == _ACME.uuid
+    assert (
+        resolve_entity_endpoint(
+            "e1",
+            entity_id_mapper=entity_id_mapper,
+            target_entities=target_entities,
+        )
+        == _ALICE.uuid
+    )
+    assert (
+        resolve_entity_endpoint(
+            "Acme Corp",
+            entity_id_mapper=entity_id_mapper,
+            target_entities=target_entities,
+        )
+        == _ACME.uuid
+    )
 
 
 def test_resolve_entity_endpoint_ambiguous_name_returns_none():
@@ -301,11 +307,14 @@ def test_resolve_entity_endpoint_ambiguous_name_returns_none():
         ),
     ]
     entity_id_mapper = build_entity_id_mapper([_ALICE, *ambiguous])
-    assert resolve_entity_endpoint(
-        "Acme Corp",
-        entity_id_mapper=entity_id_mapper,
-        target_entities=[_ALICE, *ambiguous],
-    ) is None
+    assert (
+        resolve_entity_endpoint(
+            "Acme Corp",
+            entity_id_mapper=entity_id_mapper,
+            target_entities=[_ALICE, *ambiguous],
+        )
+        is None
+    )
 
 
 def _parse_fact_extract_entity_block(block: str) -> list[dict]:
@@ -316,7 +325,7 @@ def _parse_fact_extract_entity_block(block: str) -> list[dict]:
 
 
 def _parse_fact_extract_user_payload(
-        user_content: str,
+    user_content: str,
 ) -> tuple[list[dict], list[dict]]:
     _, rest = user_content.split(
         "Target entities for this chunk (endpoints must come from this set):\n",
@@ -394,15 +403,17 @@ def test_build_fact_extract_messages_entity_payload_omits_summary():
 
 def test_skips_carry_over_fact_with_missing_endpoint():
     entity_id_mapper = build_entity_id_mapper([_ALICE, _ACME])
-    fact_id_mapper = build_fact_carry_over_id_mapper([
-        CarryOverFact(
-            uuid="f1a2b3c4-e5f6-7890-abcd-ef1234567890",
-            fact="Stale fact with dropped endpoint.",
-            predicate="WORKS_AT",
-            source_uuid=_ALICE.uuid,
-            target_uuid="00000000-0000-4000-8000-000000000099",
-        ),
-    ])
+    fact_id_mapper = build_fact_carry_over_id_mapper(
+        [
+            CarryOverFact(
+                uuid="f1a2b3c4-e5f6-7890-abcd-ef1234567890",
+                fact="Stale fact with dropped endpoint.",
+                predicate="WORKS_AT",
+                source_uuid=_ALICE.uuid,
+                target_uuid="00000000-0000-4000-8000-000000000099",
+            ),
+        ]
+    )
     messages, warnings = build_fact_extract_messages(
         "Chunk text.",
         [_ALICE, _ACME],

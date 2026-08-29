@@ -7,11 +7,11 @@ from agentmem.models.extraction import (
 
 
 def build_chunk_target_fact_set(
-        prev_chunk_facts: list[CarryOverFact],
-        changes: list[FactExtractChange],
-        classified: list[ClassifiedFactChange],
-        *,
-        matched_facts: dict[str, CarryOverFact | FactClassifyCandidate],
+    prev_chunk_facts: list[CarryOverFact],
+    changes: list[FactExtractChange],
+    classified: list[ClassifiedFactChange],
+    *,
+    matched_facts: dict[str, CarryOverFact | FactClassifyCandidate],
 ) -> list[CarryOverFact]:
     if not changes:
         return list(prev_chunk_facts)
@@ -21,8 +21,7 @@ def build_chunk_target_fact_set(
     carry_through = [
         fact
         for fact in prev_chunk_facts
-        if fact.uuid not in changed_uuids
-           and fact.uuid not in classified_uuids
+        if fact.uuid not in changed_uuids and fact.uuid not in classified_uuids
     ]
 
     classified_records: list[CarryOverFact] = []

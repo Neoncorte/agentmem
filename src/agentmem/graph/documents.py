@@ -1,4 +1,15 @@
 import uuid
+from datetime import (
+    UTC,
+    datetime,
+)
+
+from neo4j import (
+    AsyncSession,
+    AsyncTransaction,
+)
+from neo4j.exceptions import ConstraintError
+
 from agentmem.graph.utils import (
     node_to_dict,
     serialize_metadata,
@@ -12,15 +23,6 @@ from agentmem.models.errors import (
     AgentMemValidationError,
     NotFoundError,
 )
-from datetime import (
-    UTC,
-    datetime,
-)
-from neo4j import (
-    AsyncSession,
-    AsyncTransaction,
-)
-from neo4j.exceptions import ConstraintError
 
 
 def _promoted_property_name(key: str) -> str:
@@ -28,11 +30,11 @@ def _promoted_property_name(key: str) -> str:
 
 
 async def create_document(
-        session: AsyncSession,
-        tenant_id: str,
-        data: DocumentCreate,
-        *,
-        promoted_metadata: dict[str, object] | None = None,
+    session: AsyncSession,
+    tenant_id: str,
+    data: DocumentCreate,
+    *,
+    promoted_metadata: dict[str, object] | None = None,
 ) -> Document:
     document_uuid = str(uuid.uuid4())
     now = datetime.now(tz=UTC)
@@ -89,9 +91,9 @@ async def create_document(
 
 
 async def document_exists_by_content_hash(
-        session: AsyncSession,
-        tenant_id: str,
-        content_hash: str,
+    session: AsyncSession,
+    tenant_id: str,
+    content_hash: str,
 ) -> bool:
     result = await session.run(
         """
@@ -106,9 +108,9 @@ async def document_exists_by_content_hash(
 
 
 async def get_document(
-        session: AsyncSession,
-        tenant_id: str,
-        document_uuid: str,
+    session: AsyncSession,
+    tenant_id: str,
+    document_uuid: str,
 ) -> Document:
     query = """
     MATCH (d:Document {uuid: $uuid, tenant_id: $tenant_id})
@@ -127,10 +129,10 @@ async def get_document(
 
 
 async def update_document(
-        session: AsyncSession,
-        tenant_id: str,
-        document_uuid: str,
-        data: DocumentUpdate,
+    session: AsyncSession,
+    tenant_id: str,
+    document_uuid: str,
+    data: DocumentUpdate,
 ) -> Document:
     updates = data.model_dump(exclude_unset=True)
     if not updates:
@@ -163,9 +165,9 @@ async def update_document(
 
 
 async def delete_document(
-        session: AsyncSession,
-        tenant_id: str,
-        document_uuid: str,
+    session: AsyncSession,
+    tenant_id: str,
+    document_uuid: str,
 ) -> None:
     await session.execute_write(
         _delete_document_cascade_tx,
@@ -175,9 +177,9 @@ async def delete_document(
 
 
 async def _delete_document_cascade_tx(
-        tx: AsyncTransaction,
-        tenant_id: str,
-        document_uuid: str,
+    tx: AsyncTransaction,
+    tenant_id: str,
+    document_uuid: str,
 ) -> None:
     doc_result = await tx.run(
         """
@@ -242,9 +244,7 @@ async def _delete_document_cascade_tx(
             tenant_id=tenant_id,
         )
         entity_record = await entity_result.single()
-        candidate_entity_uuids: list[str] = (
-            entity_record["entity_uuids"] if entity_record else []
-        )
+        candidate_entity_uuids: list[str] = entity_record["entity_uuids"] if entity_record else []
 
         await tx.run(
             """

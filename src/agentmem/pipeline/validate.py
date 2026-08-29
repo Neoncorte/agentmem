@@ -10,10 +10,10 @@ def is_screaming_snake_case(predicate: str) -> bool:
 
 
 def endpoints_in_same_group(
-        source_a: str,
-        target_a: str,
-        source_b: str,
-        target_b: str,
+    source_a: str,
+    target_a: str,
+    source_b: str,
+    target_b: str,
 ) -> bool:
     return (source_a, target_a) == (source_b, target_b) or (
         source_a,

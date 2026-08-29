@@ -2,6 +2,15 @@ import asyncio
 import logging
 import time
 import uuid
+from datetime import (
+    UTC,
+    datetime,
+)
+from typing import Any
+
+from neo4j import AsyncTransaction
+from neo4j.exceptions import ConstraintError
+
 from agentmem.api.ingest_lock import TenantIngestLock
 from agentmem.clients.protocols import (
     EmbedderClient,
@@ -51,13 +60,6 @@ from agentmem.pipeline.normalize import (
 )
 from agentmem.pipeline.persist_chunk import build_chunk_persist_plan
 from agentmem.pipeline.target_entity_set import resolve_extract_entities
-from datetime import (
-    UTC,
-    datetime,
-)
-from neo4j import AsyncTransaction
-from neo4j.exceptions import ConstraintError
-from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -67,21 +69,21 @@ def _elapsed_ms(since: float) -> float:
 
 
 async def run_add_document(
-        *,
-        graph: GraphSessionFactory,
-        llm_client: LLMClient,
-        embedder_client: EmbedderClient,
-        ingest_lock: TenantIngestLock,
-        content: str,
-        tenant_id: str,
-        content_type: ContentType,
-        source_type: SourceType,
-        source_actor: str | None,
-        title: str | None,
-        metadata: dict[str, Any] | None,
-        index_keys: list[str] | None,
-        reference_time: datetime | None,
-        domain_vocabulary: DomainVocabulary | None = None,
+    *,
+    graph: GraphSessionFactory,
+    llm_client: LLMClient,
+    embedder_client: EmbedderClient,
+    ingest_lock: TenantIngestLock,
+    content: str,
+    tenant_id: str,
+    content_type: ContentType,
+    source_type: SourceType,
+    source_actor: str | None,
+    title: str | None,
+    metadata: dict[str, Any] | None,
+    index_keys: list[str] | None,
+    reference_time: datetime | None,
+    domain_vocabulary: DomainVocabulary | None = None,
 ) -> IngestReport:
     validate_index_keys(index_keys, tenant_id=tenant_id)
 
@@ -107,9 +109,9 @@ async def run_add_document(
         content_hash = compute_content_hash(normalized)
         async with graph.session() as session:
             if await graph_documents.document_exists_by_content_hash(
-                    session,
-                    tenant_id,
-                    content_hash,
+                session,
+                tenant_id,
+                content_hash,
             ):
                 raise AgentMemValidationError(
                     f"Document with content_hash {content_hash!r} already exists for tenant",
@@ -182,8 +184,7 @@ async def run_add_document(
                 )
                 warnings.extend(resolve_warnings)
                 insert_changes = [
-                    change for change in extract_result.changes
-                    if change.action == "insert"
+                    change for change in extract_result.changes if change.action == "insert"
                 ]
 
                 entity_classify_started = time.perf_counter()
@@ -230,14 +231,19 @@ async def run_add_document(
             else:
                 entity_summary_gen_started = time.perf_counter()
 
-                async def _fact_branch() -> tuple[FactExtractResult, FactClassifyResult]:
+                async def _fact_branch(
+                    chunk_text: str,
+                    target_entities: list[CarryOverEntity],
+                    prev_facts: list[CarryOverFact],
+                    section_path: str | None,
+                ) -> tuple[FactExtractResult, FactClassifyResult]:
                     extract_result = await extract_facts_from_chunk(
                         llm_client=llm_client,
-                        chunk_text=draft.content,
-                        target_entities=classify_result.target_entities,
-                        prev_chunk_facts=prev_chunk_facts,
+                        chunk_text=chunk_text,
+                        target_entities=target_entities,
+                        prev_chunk_facts=prev_facts,
                         domain_vocabulary=domain_vocabulary,
-                        section_path=draft.section_path,
+                        section_path=section_path,
                     )
                     async with graph.session() as session:
                         classify_result_local = await classify_facts_from_chunk(
@@ -247,8 +253,8 @@ async def run_add_document(
                             embedder_client=embedder_client,
                             tenant_id=tenant_id,
                             changes=extract_result.changes,
-                            prev_chunk_facts=prev_chunk_facts,
-                            target_entities=classify_result.target_entities,
+                            prev_chunk_facts=prev_facts,
+                            target_entities=target_entities,
                             domain_vocabulary=domain_vocabulary,
                         )
                     return extract_result, classify_result_local
@@ -261,7 +267,14 @@ async def run_add_document(
                             target_entities=classify_result.target_entities,
                         ),
                     )
-                    fact_task = task_group.create_task(_fact_branch())
+                    fact_task = task_group.create_task(
+                        _fact_branch(
+                            draft.content,
+                            classify_result.target_entities,
+                            prev_chunk_facts,
+                            draft.section_path,
+                        ),
+                    )
 
                 fact_extract_result, fact_classify_result = fact_task.result()
                 summary_result = summary_task.result()
@@ -426,17 +439,17 @@ async def _persist_tx(tx: AsyncTransaction, plan: IngestPersistPlan) -> None:
 
 
 async def _rollback_ingest_document(
-        graph: GraphSessionFactory,
-        tenant_id: str,
-        document_uuid: str,
+    graph: GraphSessionFactory,
+    tenant_id: str,
+    document_uuid: str,
 ) -> None:
     async with graph.session() as session:
         await graph_documents.delete_document(session, tenant_id, document_uuid)
 
 
 def _build_promoted_metadata(
-        metadata: dict[str, Any],
-        index_keys: list[str],
+    metadata: dict[str, Any],
+    index_keys: list[str],
 ) -> dict[str, object]:
     promoted: dict[str, object] = {}
     for key in index_keys:

@@ -5,11 +5,11 @@ from agentmem.pipeline.short_id import CarryOverIdMapper
 
 
 def format_entity_list_section(
-        title: str,
-        entities: list[CarryOverEntity],
-        id_mapper: CarryOverIdMapper,
-        *,
-        include_entity_type: bool = False,
+    title: str,
+    entities: list[CarryOverEntity],
+    id_mapper: CarryOverIdMapper,
+    *,
+    include_entity_type: bool = False,
 ) -> str:
     if not entities:
         return ""

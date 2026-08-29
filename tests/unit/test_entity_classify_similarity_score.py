@@ -17,12 +17,16 @@ def _entity_hit(*, uuid: str, rrf_score: float, vector_score: float | None) -> E
 
 
 def test_entity_hit_to_classify_candidate_uses_vector_score_not_rrf():
-    hit = _entity_hit(uuid="00000001-0000-4000-8000-000000000001", rrf_score=0.0328, vector_score=0.91)
+    hit = _entity_hit(
+        uuid="00000001-0000-4000-8000-000000000001", rrf_score=0.0328, vector_score=0.91
+    )
     candidate = _entity_hit_to_classify_candidate(hit)
     assert candidate.similarity_score == 0.91
 
 
 def test_entity_hit_to_classify_candidate_requires_vector_score():
-    hit = _entity_hit(uuid="00000001-0000-4000-8000-000000000001", rrf_score=0.0328, vector_score=None)
+    hit = _entity_hit(
+        uuid="00000001-0000-4000-8000-000000000001", rrf_score=0.0328, vector_score=None
+    )
     with pytest.raises(ValueError, match="missing vector_score"):
         _entity_hit_to_classify_candidate(hit)

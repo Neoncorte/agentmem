@@ -1,3 +1,5 @@
+from neo4j import AsyncSession
+
 from agentmem.graph.utils import node_to_dict
 from agentmem.models.chunk import Chunk
 from agentmem.models.document import Document
@@ -12,14 +14,13 @@ from agentmem.search.fuzzy import (
     build_alignment_snippet,
     fuzzy_token_set_score,
 )
-from neo4j import AsyncSession
 
 
 async def load_chunk_contents(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        chunk_uuids: list[str],
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    chunk_uuids: list[str],
 ) -> dict[str, str]:
     if not chunk_uuids:
         return {}
@@ -37,10 +38,10 @@ async def load_chunk_contents(
 
 
 async def _entity_provenance_chunk_uuids(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        entity_uuid: str,
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    entity_uuid: str,
 ) -> list[str]:
     mention_result = await session.run(
         """
@@ -77,10 +78,10 @@ async def _entity_provenance_chunk_uuids(
 
 
 async def _fact_source_chunk_uuids(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        fact_uuid: str,
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    fact_uuid: str,
 ) -> list[str]:
     fact_result = await session.run(
         """
@@ -95,14 +96,14 @@ async def _fact_source_chunk_uuids(
 
 
 async def _build_source_chunk_hit(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        chunk_uuid: str,
-        query: str,
-        snippet_max_chars: int,
-        score: float,
-        matched_via: list[str],
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    chunk_uuid: str,
+    query: str,
+    snippet_max_chars: int,
+    score: float,
+    matched_via: list[str],
 ) -> ChunkHit | None:
     result = await session.run(
         """
@@ -122,7 +123,7 @@ async def _build_source_chunk_hit(
     snippet = build_alignment_snippet(content, query, snippet_max_chars)
     return ChunkHit(
         chunk_uuid=chunk.uuid,
-        content=content if snippet_max_chars == 0 or snippet is None else content,
+        content=content,
         snippet=snippet,
         score=score,
         matched_via=matched_via,
@@ -131,12 +132,12 @@ async def _build_source_chunk_hit(
 
 
 async def materialize_entity_hits(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        query: str,
-        entity_hits: list[EntityHit],
-        snippet_max_chars: int,
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    query: str,
+    entity_hits: list[EntityHit],
+    snippet_max_chars: int,
 ) -> list[tuple[ChunkHit, int]]:
     materialized: list[tuple[ChunkHit, int]] = []
     for rank, hit in enumerate(entity_hits, start=1):
@@ -157,7 +158,7 @@ async def materialize_entity_hits(
             contents,
             fallback_order=provenance,
         )
-        matched_via = list(dict.fromkeys(hit.matched_via + ["entity_provenance"]))
+        matched_via = list(dict.fromkeys([*hit.matched_via, "entity_provenance"]))
         chunk_hit = await _build_source_chunk_hit(
             session,
             tenant_id=tenant_id,
@@ -173,12 +174,12 @@ async def materialize_entity_hits(
 
 
 async def materialize_fact_hits(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        query: str,
-        fact_hits: list[FactHit],
-        snippet_max_chars: int,
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    query: str,
+    fact_hits: list[FactHit],
+    snippet_max_chars: int,
 ) -> list[tuple[ChunkHit, int]]:
     materialized: list[tuple[ChunkHit, int]] = []
     for rank, hit in enumerate(fact_hits, start=1):
@@ -199,7 +200,7 @@ async def materialize_fact_hits(
             contents,
             fallback_order=source_chunks,
         )
-        matched_via = list(dict.fromkeys(hit.matched_via + ["fact_provenance"]))
+        matched_via = list(dict.fromkeys([*hit.matched_via, "fact_provenance"]))
         chunk_hit = await _build_source_chunk_hit(
             session,
             tenant_id=tenant_id,
@@ -215,12 +216,12 @@ async def materialize_fact_hits(
 
 
 async def populate_fact_source_chunks(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        query: str,
-        fact_hits: list[FactHit],
-        snippet_max_chars: int,
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    query: str,
+    fact_hits: list[FactHit],
+    snippet_max_chars: int,
 ) -> list[FactHit]:
     populated: list[FactHit] = []
     for hit in fact_hits:
@@ -243,7 +244,7 @@ async def populate_fact_source_chunks(
             fallback_order=source_chunks,
         )
         chunk_score = fuzzy_token_set_score(query, contents.get(best_uuid, ""))
-        matched_via = list(dict.fromkeys(hit.matched_via + ["fact_provenance"]))
+        matched_via = list(dict.fromkeys([*hit.matched_via, "fact_provenance"]))
         source_chunk = await _build_source_chunk_hit(
             session,
             tenant_id=tenant_id,

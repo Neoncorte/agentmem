@@ -1,4 +1,9 @@
 import pytest
+from tests.helpers import (
+    REFERENCE_TIME,
+    count_nodes,
+    load_document,
+)
 
 from agentmem.models.enums import (
     ContentType,
@@ -6,18 +11,13 @@ from agentmem.models.enums import (
 )
 from agentmem.models.errors import AgentMemValidationError
 from agentmem.pipeline import chunking as chunking_module
-from tests.helpers import (
-    REFERENCE_TIME,
-    count_nodes,
-    load_document,
-)
 
 
 @pytest.mark.integration
 async def test_duplicate_content_hash_rejected_before_chunking(
-        knowledge_base,
-        tenant_id,
-        monkeypatch,
+    knowledge_base,
+    tenant_id,
+    monkeypatch,
 ):
     content = load_document("neoncorte_about.md")
 

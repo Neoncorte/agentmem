@@ -1,15 +1,15 @@
 import importlib
 
 import pytest
-
-from agentmem.models.enums import ContentType
-from agentmem.pipeline.chunking import build_chunk_drafts
-from agentmem.pipeline.normalize import normalize_content
 from tests.helpers import (
     MULTI_SECTION_CARRY_OVER_ENTITIES,
     extract_entities_replay,
     load_document,
 )
+
+from agentmem.models.enums import ContentType
+from agentmem.pipeline.chunking import build_chunk_drafts
+from agentmem.pipeline.normalize import normalize_content
 
 _EUROPEAN_EXPANSION_CHUNK = (
     "## European Expansion\n\n"

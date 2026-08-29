@@ -1,11 +1,13 @@
-import pytest
-from agentmem.clients.openai_embedder import OpenAIEmbedderClient
-from agentmem.models.errors import AgentMemValidationError
 from unittest.mock import (
     AsyncMock,
     MagicMock,
     patch,
 )
+
+import pytest
+
+from agentmem.clients.openai_embedder import OpenAIEmbedderClient
+from agentmem.models.errors import AgentMemValidationError
 
 
 @pytest.mark.asyncio

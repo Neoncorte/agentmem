@@ -54,8 +54,12 @@ def _fixture_diff_summary() -> None:
     )
     untracked = subprocess.run(
         [
-            "git", "ls-files", "--others", "--exclude-standard",
-            "tests/fixtures/llm", "tests/fixtures/embeddings",
+            "git",
+            "ls-files",
+            "--others",
+            "--exclude-standard",
+            "tests/fixtures/llm",
+            "tests/fixtures/embeddings",
         ],
         cwd=PROJECT_ROOT,
         capture_output=True,
@@ -94,10 +98,12 @@ def cmd_record(args: argparse.Namespace) -> int:
     elif args.integration_only:
         scopes.append(("integration", ["-m", "integration", "-q"]))
     else:
-        scopes.extend([
-            ("unit replay", ["tests/unit/", "-m", "replay", "-q"]),
-            ("integration", ["-m", "integration", "-q"]),
-        ])
+        scopes.extend(
+            [
+                ("unit replay", ["tests/unit/", "-m", "replay", "-q"]),
+                ("integration", ["-m", "integration", "-q"]),
+            ]
+        )
 
     for label, pytest_args in scopes:
         print(f"\n==> Recording missing fixtures: {label}")
@@ -144,7 +150,9 @@ def cmd_record(args: argparse.Namespace) -> int:
 def cmd_verify(args: argparse.Namespace) -> int:
     if args.replay_only:
         print("==> Verify replay fixtures (unit replay)")
-        return _run_pytest(["tests/unit/", "-m", "replay", "-q"], env={"AGENTMEM_FIXTURE_MODE": REPLAY})
+        return _run_pytest(
+            ["tests/unit/", "-m", "replay", "-q"], env={"AGENTMEM_FIXTURE_MODE": REPLAY}
+        )
     if args.integration_only:
         print("==> Verify replay fixtures (integration)")
         return _run_pytest(["-m", "integration", "-q"], env={"AGENTMEM_FIXTURE_MODE": REPLAY})
@@ -161,8 +169,7 @@ def cmd_prune(args: argparse.Namespace) -> int:
         code = _run_pytest(["-q"], env={"AGENTMEM_FIXTURE_MODE": REPLAY})
         if code != 0:
             print(
-                "\nFull pytest run failed; manifest may be incomplete. "
-                "Fix tests first.",
+                "\nFull pytest run failed; manifest may be incomplete. Fix tests first.",
                 file=sys.stderr,
             )
             return code

@@ -31,8 +31,8 @@ async def test_entity_not_visible_across_tenants(graph_store):
 
 @pytest.mark.integration
 async def test_knowledge_base_read_getters_not_visible_across_tenants(
-        graph_store,
-        knowledge_base,
+    graph_store,
+    knowledge_base,
 ):
     document = await graph_store.create_document(
         "tenant-a",

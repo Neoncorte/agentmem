@@ -1,4 +1,6 @@
 import pytest
+from pydantic import ValidationError
+
 from agentmem.models.chunk import ChunkCreate
 from agentmem.models.document import DocumentCreate
 from agentmem.models.entity import (
@@ -10,7 +12,6 @@ from agentmem.models.fact import (
     FactCreate,
     FactUpdate,
 )
-from pydantic import ValidationError
 
 
 @pytest.mark.integration

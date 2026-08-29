@@ -46,9 +46,9 @@ OUTPUT DISCIPLINE:
 
 
 def build_entity_summary_gen_messages(
-        chunk_text: str,
-        target_entities: list[CarryOverEntity],
-        id_mapper: CarryOverIdMapper,
+    chunk_text: str,
+    target_entities: list[CarryOverEntity],
+    id_mapper: CarryOverIdMapper,
 ) -> list[ChatMessage]:
     entities_payload = []
     for entity in target_entities:

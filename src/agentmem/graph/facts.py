@@ -1,7 +1,13 @@
 import uuid
+from datetime import (
+    UTC,
+    datetime,
+)
+
+from neo4j import AsyncSession
+
 from agentmem.config import CLASSIFY_VOCAB_CAP
 from agentmem.graph.utils import (
-    node_to_dict,
     to_python_datetime,
 )
 from agentmem.models.errors import NotFoundError
@@ -11,18 +17,13 @@ from agentmem.models.fact import (
     FactUpdate,
 )
 from agentmem.pipeline.vocab_cap import apply_vocab_cap
-from datetime import (
-    UTC,
-    datetime,
-)
-from neo4j import AsyncSession
 
 
 def relationship_to_fact(
-        relationship: object,
-        *,
-        source_entity_uuid: str,
-        target_entity_uuid: str,
+    relationship: object,
+    *,
+    source_entity_uuid: str,
+    target_entity_uuid: str,
 ) -> Fact:
     data = dict(relationship)
     for key in ("created_at", "valid_at", "invalid_at", "expired_at", "reference_time"):
@@ -34,9 +35,9 @@ def relationship_to_fact(
 
 
 async def create_fact(
-        session: AsyncSession,
-        tenant_id: str,
-        data: FactCreate,
+    session: AsyncSession,
+    tenant_id: str,
+    data: FactCreate,
 ) -> Fact:
     fact_uuid = str(uuid.uuid4())
     now = datetime.now(tz=UTC)
@@ -84,9 +85,9 @@ async def create_fact(
 
 
 async def get_fact(
-        session: AsyncSession,
-        tenant_id: str,
-        fact_uuid: str,
+    session: AsyncSession,
+    tenant_id: str,
+    fact_uuid: str,
 ) -> Fact:
     query = """
     MATCH (a:Entity {tenant_id: $tenant_id})-[r:RELATES_TO {uuid: $uuid, tenant_id: $tenant_id}]->(b:Entity {tenant_id: $tenant_id})
@@ -109,10 +110,10 @@ async def get_fact(
 
 
 async def update_fact(
-        session: AsyncSession,
-        tenant_id: str,
-        fact_uuid: str,
-        data: FactUpdate,
+    session: AsyncSession,
+    tenant_id: str,
+    fact_uuid: str,
+    data: FactUpdate,
 ) -> Fact:
     updates = data.model_dump(exclude_unset=True)
     if not updates:
@@ -146,9 +147,9 @@ async def update_fact(
 
 
 async def delete_fact(
-        session: AsyncSession,
-        tenant_id: str,
-        fact_uuid: str,
+    session: AsyncSession,
+    tenant_id: str,
+    fact_uuid: str,
 ) -> None:
     query = """
     MATCH ()-[r:RELATES_TO {uuid: $uuid, tenant_id: $tenant_id}]->()
@@ -166,11 +167,11 @@ async def delete_fact(
 
 
 async def find_fact_by_hash_in_group(
-        session: AsyncSession,
-        tenant_id: str,
-        source_uuid: str,
-        target_uuid: str,
-        fact_hash: str,
+    session: AsyncSession,
+    tenant_id: str,
+    source_uuid: str,
+    target_uuid: str,
+    fact_hash: str,
 ) -> Fact | None:
     query = """
     MATCH (a:Entity {uuid: $source_uuid, tenant_id: $tenant_id})
@@ -196,12 +197,12 @@ async def find_fact_by_hash_in_group(
 
 
 async def find_fact_by_dedup_key(
-        session: AsyncSession,
-        tenant_id: str,
-        source_uuid: str,
-        target_uuid: str,
-        predicate: str,
-        fact_hash: str,
+    session: AsyncSession,
+    tenant_id: str,
+    source_uuid: str,
+    target_uuid: str,
+    predicate: str,
+    fact_hash: str,
 ) -> Fact | None:
     query = """
     MATCH (a:Entity {uuid: $source_uuid, tenant_id: $tenant_id})
@@ -228,10 +229,10 @@ async def find_fact_by_dedup_key(
 
 
 async def append_fact_provenance(
-        session: AsyncSession,
-        tenant_id: str,
-        fact_uuid: str,
-        chunk_uuid: str,
+    session: AsyncSession,
+    tenant_id: str,
+    fact_uuid: str,
+    chunk_uuid: str,
 ) -> Fact:
     query = """
     MATCH ()-[r:RELATES_TO {uuid: $fact_uuid, tenant_id: $tenant_id}]->()
@@ -266,8 +267,8 @@ async def append_fact_provenance(
 
 
 async def list_predicate_frequencies(
-        session: AsyncSession,
-        tenant_id: str,
+    session: AsyncSession,
+    tenant_id: str,
 ) -> list[tuple[str, int]]:
     query = """
     MATCH ()-[r:RELATES_TO {tenant_id: $tenant_id}]->()
@@ -285,18 +286,18 @@ async def list_predicate_frequencies(
 
 
 async def list_distinct_predicates(
-        session: AsyncSession,
-        tenant_id: str,
+    session: AsyncSession,
+    tenant_id: str,
 ) -> list[str]:
     frequencies = await list_predicate_frequencies(session, tenant_id)
     return sorted(predicate for predicate, _ in frequencies)
 
 
 async def list_predicates_for_classify_prompt(
-        session: AsyncSession,
-        tenant_id: str,
-        *,
-        cap: int | None = None,
+    session: AsyncSession,
+    tenant_id: str,
+    *,
+    cap: int | None = None,
 ) -> tuple[list[str], bool, int]:
     limit = CLASSIFY_VOCAB_CAP if cap is None else cap
     frequencies = await list_predicate_frequencies(session, tenant_id)
@@ -307,12 +308,12 @@ async def list_predicates_for_classify_prompt(
 
 
 async def expand_incident_facts(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        seed_entity_uuids: list[str],
-        max_edges: int,
-        allowed_chunk_uuids: frozenset[str] | None = None,
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    seed_entity_uuids: list[str],
+    max_edges: int,
+    allowed_chunk_uuids: frozenset[str] | None = None,
 ) -> list:
     """1-hop RELATES_TO expansion from seed entities; returns GraphHopEdge rows."""
     from agentmem.search.graph_hop import GraphHopEdge
@@ -329,9 +330,7 @@ async def expand_incident_facts(
     prefilter_clause = ""
     if allowed_chunk_uuids is not None:
         params["allowed_chunk_uuids"] = list(allowed_chunk_uuids)
-        prefilter_clause = (
-            "AND ANY(u IN r.source_chunk_uuids WHERE u IN $allowed_chunk_uuids)"
-        )
+        prefilter_clause = "AND ANY(u IN r.source_chunk_uuids WHERE u IN $allowed_chunk_uuids)"
 
     result = await session.run(
         f"""

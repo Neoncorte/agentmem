@@ -1,5 +1,12 @@
 """Tests for default markdown chunker."""
+
+from dataclasses import (
+    dataclass,
+    field,
+)
+
 import pytest
+
 from agentmem.clients.protocols import ChatMessage
 from agentmem.pipeline.chunking import (
     _H1_RE,
@@ -13,11 +20,6 @@ from agentmem.pipeline.chunking import (
     build_chunk_drafts,
     chunk_markdown,
 )
-from dataclasses import (
-    dataclass,
-    field,
-)
-from unittest.mock import AsyncMock
 
 
 @dataclass

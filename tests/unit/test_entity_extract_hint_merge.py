@@ -12,11 +12,11 @@ from agentmem.pipeline.short_id import build_carry_over_id_mapper
 
 
 def _hit(
-        uuid: str,
-        name: str,
-        *,
-        qualifier: str = "",
-        summary: str = "",
+    uuid: str,
+    name: str,
+    *,
+    qualifier: str = "",
+    summary: str = "",
 ) -> EntityHit:
     return EntityHit(
         entity=EntitySummary(
@@ -45,7 +45,14 @@ def test_merge_prev_chunk_entities_only():
 
 
 def test_merge_search_hits_only():
-    hits = [_hit("ccc-3333-0000-4000-8000-000000000003", "NVIDIA Inception", qualifier="graph", summary="ignored")]
+    hits = [
+        _hit(
+            "ccc-3333-0000-4000-8000-000000000003",
+            "NVIDIA Inception",
+            qualifier="graph",
+            summary="ignored",
+        )
+    ]
     hint = build_entity_extract_carry_over_hint([], hits)
     assert len(hint) == 1
     assert hint[0].uuid == hits[0].entity.uuid
@@ -112,7 +119,9 @@ def test_merge_does_not_cap_prev_chunk_entities():
         for index in range(15)
     ]
     hits = [
-        _hit(f"{100 + index:08x}-0000-4000-8000-{100 + index:012x}", f"Search {index}", qualifier="")
+        _hit(
+            f"{100 + index:08x}-0000-4000-8000-{100 + index:012x}", f"Search {index}", qualifier=""
+        )
         for index in range(10)
     ]
     hint = build_entity_extract_carry_over_hint(prev, hits)
@@ -124,7 +133,9 @@ def test_search_limit_constant():
 
 
 def test_prompt_includes_search_hint_qualifier_not_summary():
-    hits = [_hit("ccc-3333-0000-4000-8000-000000000003", "NVIDIA Inception", qualifier="accelerator")]
+    hits = [
+        _hit("ccc-3333-0000-4000-8000-000000000003", "NVIDIA Inception", qualifier="accelerator")
+    ]
     graph_similar = build_entity_extract_carry_over_hint([], hits)
     id_mapper = build_carry_over_id_mapper(graph_similar)
     messages = build_entity_extract_messages(

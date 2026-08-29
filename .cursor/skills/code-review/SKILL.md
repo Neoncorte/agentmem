@@ -41,7 +41,8 @@ Read [guide.md](guide.md) in full and follow its priorities, checklists, and out
 Additional context as needed:
 
 - `.cursor/rules/coding-guidelines.mdc`
-- `docs/knowledge-base-specification.md` (invariants I1–I9, API §9)
+- `docs/architecture/` (data model, ingest, search, multi-tenancy)
+- `docs/user/api-reference.md` (public `KnowledgeBase` surface)
 - Related `docs/<FEATURE_NAME>/feature-spec.md` and `docs/<FEATURE_NAME>/implementation-spec.md`
 
 ### 3. Perform the review

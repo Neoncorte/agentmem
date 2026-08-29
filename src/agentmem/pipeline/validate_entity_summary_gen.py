@@ -1,11 +1,12 @@
+from collections import Counter
+from dataclasses import dataclass
+
 from agentmem.config import MAX_ENTITY_SUMMARY_LENGTH
 from agentmem.models.extraction import (
     EntitySummaryChange,
     EntitySummaryGenLLMItem,
 )
 from agentmem.pipeline.short_id import CarryOverIdMapper
-from collections import Counter
-from dataclasses import dataclass
 
 _VALID_ACTIONS = frozenset({"unchanged", "update"})
 
@@ -19,8 +20,8 @@ class _RemappedSummaryGenItem:
 
 
 def remap_summary_gen_llm_ids(
-        items: list[EntitySummaryGenLLMItem],
-        id_mapper: CarryOverIdMapper,
+    items: list[EntitySummaryGenLLMItem],
+    id_mapper: CarryOverIdMapper,
 ) -> list[_RemappedSummaryGenItem]:
     remapped: list[_RemappedSummaryGenItem] = []
     for item in items:
@@ -37,11 +38,11 @@ def remap_summary_gen_llm_ids(
 
 
 def validate_entity_summary_gen_batch(
-        items: list[_RemappedSummaryGenItem],
-        *,
-        id_mapper: CarryOverIdMapper,
-        expected_uuids: frozenset[str],
-        current_summaries: dict[str, str],
+    items: list[_RemappedSummaryGenItem],
+    *,
+    id_mapper: CarryOverIdMapper,
+    expected_uuids: frozenset[str],
+    current_summaries: dict[str, str],
 ) -> tuple[list[EntitySummaryChange], list[str]]:
     del id_mapper
 
@@ -137,8 +138,7 @@ def validate_entity_summary_gen_batch(
     for entity_uuid in expected_uuids:
         if entity_uuid not in seen_uuids:
             warnings.append(
-                f"Entity summary missing for entity {entity_uuid!r}; "
-                f"keeping current summary",
+                f"Entity summary missing for entity {entity_uuid!r}; keeping current summary",
             )
 
     return changes, warnings

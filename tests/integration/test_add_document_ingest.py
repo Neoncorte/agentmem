@@ -1,4 +1,13 @@
 import pytest
+from tests.helpers import (
+    REFERENCE_TIME,
+    count_nodes,
+    count_relationships,
+    list_entity_names,
+    list_facts_for_tenant,
+    load_document,
+    load_expected,
+)
 
 from agentmem.models.enums import (
     ContentType,
@@ -6,15 +15,6 @@ from agentmem.models.enums import (
 )
 from agentmem.models.extraction import EntityExtractResult
 from agentmem.pipeline import ingest as ingest_module
-from tests.helpers import (
-    REFERENCE_TIME,
-    count_nodes,
-    count_relationships,
-    list_facts_for_tenant,
-    list_entity_names,
-    load_document,
-    load_expected,
-)
 
 
 @pytest.mark.integration
@@ -75,11 +75,8 @@ async def test_add_document_ingests_json_happy_path(knowledge_base, graph_store,
             fact
             for fact in await list_facts_for_tenant(knowledge_base._graph, tenant_id)
             if fact["source_name"] == spec["source"]
-               and fact["target_name"] == spec["target"]
-               and (
-                       spec.get("predicate") is None
-                       or fact["predicate"] == spec["predicate"]
-               )
+            and fact["target_name"] == spec["target"]
+            and (spec.get("predicate") is None or fact["predicate"] == spec["predicate"])
         ]
         assert matches, spec
         fact = matches[0]
@@ -113,9 +110,10 @@ async def test_add_document_ingests_markdown_happy_path(knowledge_base, graph_st
 
 @pytest.mark.integration
 async def test_add_document_empty_target_entity_set_skips_fact_branch(
-        knowledge_base, graph_store,
-        tenant_id,
-        monkeypatch,
+    knowledge_base,
+    graph_store,
+    tenant_id,
+    monkeypatch,
 ):
     async def _empty_extract(**kwargs):
         del kwargs

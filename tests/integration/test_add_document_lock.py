@@ -1,6 +1,7 @@
 import asyncio
 
 import pytest
+from tests.helpers import REFERENCE_TIME
 
 from agentmem.models.enums import (
     ContentType,
@@ -11,7 +12,6 @@ from agentmem.models.errors import (
     TenantIngestBusyError,
 )
 from agentmem.models.ingest import IngestReport
-from tests.helpers import REFERENCE_TIME
 
 
 @pytest.mark.integration
@@ -35,7 +35,9 @@ async def test_add_document_completes_under_ingest_lock(knowledge_base, graph_st
 
 
 @pytest.mark.integration
-async def test_concurrent_add_document_same_tenant_raises_busy(knowledge_base, graph_store, tenant_id):
+async def test_concurrent_add_document_same_tenant_raises_busy(
+    knowledge_base, graph_store, tenant_id
+):
     hold = asyncio.Event()
     release = asyncio.Event()
 

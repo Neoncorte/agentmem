@@ -1,31 +1,34 @@
 """Pytest fixtures for agentmem integration and replay tests."""
 
 import os
-import pytest
 import re
 import uuid
+
+import pytest
+
 from tests.fixture_hygiene import install_replay_access_tracker
 
 install_replay_access_tracker()
 
-from agentmem import create_knowledge_base
 from datetime import (
-    UTC,
     datetime,
 )
+from pathlib import Path
+
 from dotenv import load_dotenv
 from neo4j import AsyncGraphDatabase
-from pathlib import Path
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import LogMessageWaitStrategy
+
+from agentmem import create_knowledge_base
 from tests.helpers import (
+    REFERENCE_TIME,
     REPLAY_EMBEDDING_DIMENSIONS,
     REPLAY_EMBEDDING_MODEL,
     REPLAY_EMBEDDING_MODEL_PROVIDER,
     REPLAY_LLM_MODEL,
     REPLAY_LLM_MODEL_PROVIDER,
     REPLAY_SMALL_LLM_MODEL_PROVIDER,
-    REFERENCE_TIME,
 )
 from tests.testutils.replay import fixture_mode
 from tests.testutils.replay_embedder import ReplayEmbedderClient
@@ -42,9 +45,7 @@ def pytest_configure(config: pytest.Config) -> None:
     if os.environ.get("CI", "").lower() == "true":
         mode = fixture_mode()
         if mode in {"record", "record-missing"}:
-            raise RuntimeError(
-                f"AGENTMEM_FIXTURE_MODE={mode!r} is not allowed when CI=true"
-            )
+            raise RuntimeError(f"AGENTMEM_FIXTURE_MODE={mode!r} is not allowed when CI=true")
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:

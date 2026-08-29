@@ -12,6 +12,13 @@ from __future__ import annotations
 
 import math
 import re
+from dataclasses import (
+    dataclass,
+    field,
+)
+
+from rapidfuzz import fuzz
+
 from agentmem.config import (
     HYBRID_ABSOLUTE_FLOOR,
     HYBRID_LEXICAL_RESCUE_THRESHOLD,
@@ -20,11 +27,6 @@ from agentmem.config import (
     RRF_K,
 )
 from agentmem.search.fuzzy import fuzzy_token_matches
-from dataclasses import (
-    dataclass,
-    field,
-)
-from rapidfuzz import fuzz
 
 CHANNEL_FULLTEXT = "fulltext"
 CHANNEL_VECTOR = "vector"
@@ -92,7 +94,7 @@ def _longest_query_substring_ratio(query: str, text: str) -> float:
     n = len(q)
     for length in range(n, 2, -1):
         for start in range(n - length + 1):
-            sub = q[start: start + length]
+            sub = q[start : start + length]
             if " " not in sub and length < 4:
                 continue
             if sub in t and length > best:
@@ -147,10 +149,10 @@ def _idf_coverage(query_tokens: list[str], text: str, idf: dict[str, float]) -> 
 
 
 def _lexical_absolute_score(
-        query: str,
-        text: str,
-        q_tokens: list[str],
-        idf: dict[str, float],
+    query: str,
+    text: str,
+    q_tokens: list[str],
+    idf: dict[str, float],
 ) -> float:
     ql = query.strip().lower()
     phrase = _phrase_score(query, text)
@@ -161,10 +163,10 @@ def _lexical_absolute_score(
 
 
 def _lexical_rescue_score(
-        query: str,
-        text: str,
-        q_tokens: list[str],
-        idf: dict[str, float],
+    query: str,
+    text: str,
+    q_tokens: list[str],
+    idf: dict[str, float],
 ) -> float:
     """Cutoff rescue: max(exact, idf, phrase) — no RapidFuzz in rescue."""
     ql = query.strip().lower()
@@ -175,12 +177,12 @@ def _lexical_rescue_score(
 
 
 def _fts_lexical_anchor(
-        cands: dict[str, HybridCandidate],
-        fts_scores: dict[str, float],
-        *,
-        query: str,
-        q_tokens: list[str],
-        idf: dict[str, float],
+    cands: dict[str, HybridCandidate],
+    fts_scores: dict[str, float],
+    *,
+    query: str,
+    q_tokens: list[str],
+    idf: dict[str, float],
 ) -> tuple[float, float]:
     if not fts_scores:
         return 0.0, 0.0
@@ -191,10 +193,10 @@ def _fts_lexical_anchor(
 
 
 def _lexical_anchored_bm25(
-        bm25: float | None,
-        *,
-        lex_anchor: float,
-        top_bm25: float,
+    bm25: float | None,
+    *,
+    lex_anchor: float,
+    top_bm25: float,
 ) -> float:
     if bm25 is None or top_bm25 <= 0.0 or lex_anchor <= 0.0:
         return 0.0
@@ -221,9 +223,9 @@ def _rank_by(scores: dict[str, float]) -> dict[str, int]:
 
 
 def union_channel_candidates(
-        *,
-        fts: list[HybridCandidate],
-        vector: list[HybridCandidate],
+    *,
+    fts: list[HybridCandidate],
+    vector: list[HybridCandidate],
 ) -> dict[str, HybridCandidate]:
     out: dict[str, HybridCandidate] = {}
     for hit in fts:
@@ -244,11 +246,11 @@ def union_channel_candidates(
 
 
 def _dynamic_channel_weights(
-        cands: dict[str, HybridCandidate],
-        *,
-        min_vector: float,
-        base_v: float,
-        base_b: float,
+    cands: dict[str, HybridCandidate],
+    *,
+    min_vector: float,
+    base_v: float,
+    base_b: float,
 ) -> tuple[float, float]:
     vec_vals = [
         c.vector_score
@@ -269,11 +271,11 @@ def _dynamic_channel_weights(
 
 
 def _apply_cutoff(
-        scored: list[tuple[str, float, float]],
-        *,
-        relative_cutoff: float,
-        absolute_floor: float,
-        lexical_rescue: float,
+    scored: list[tuple[str, float, float]],
+    *,
+    relative_cutoff: float,
+    absolute_floor: float,
+    lexical_rescue: float,
 ) -> list[tuple[str, float]]:
     if not scored:
         return []
@@ -291,9 +293,9 @@ def _apply_cutoff(
 
 
 def rank_hybrid_candidates(
-        query: str,
-        candidates: dict[str, HybridCandidate],
-        config: HybridRankConfig | None = None,
+    query: str,
+    candidates: dict[str, HybridCandidate],
+    config: HybridRankConfig | None = None,
 ) -> list[tuple[str, float, list[str]]]:
     """Rank candidates; return (key, fusion_score, matched_via) ordered DESC."""
     cfg = config or HybridRankConfig()
@@ -306,11 +308,7 @@ def rank_hybrid_candidates(
         filtered[uid] = c
     cands = filtered
 
-    fts_scores = {
-        uid: c.bm25_score or 0.0
-        for uid, c in cands.items()
-        if c.bm25_score is not None
-    }
+    fts_scores = {uid: c.bm25_score or 0.0 for uid, c in cands.items() if c.bm25_score is not None}
     vec_scores = {
         uid: c.vector_score or 0.0
         for uid, c in cands.items()
@@ -384,9 +382,7 @@ def rank_hybrid_candidates(
         rrf_norm = rrf / rrf_max if rrf_max > 0 else 0.0
 
         dual = (
-            cfg.dual_channel_boost
-            if (CHANNEL_FULLTEXT in c.channels and uid in vec_ranks)
-            else 0.0
+            cfg.dual_channel_boost if (CHANNEL_FULLTEXT in c.channels and uid in vec_ranks) else 0.0
         )
 
         fts_only = CHANNEL_FULLTEXT in c.channels and uid not in vec_ranks
@@ -406,14 +402,14 @@ def rank_hybrid_candidates(
         )
 
         score = (
-                w_v * v_norm
-                + w_b * b_norm
-                + cfg.w_rrf * rrf_norm
-                + w_exact * exact
-                + w_idf * idf_cov
-                + w_phrase * phrase
-                + dual
-                + fts_boost
+            w_v * v_norm
+            + w_b * b_norm
+            + cfg.w_rrf * rrf_norm
+            + w_exact * exact
+            + w_idf * idf_cov
+            + w_phrase * phrase
+            + dual
+            + fts_boost
         )
         if anchor_cov < 1.0 and len(q_tokens) >= 2:
             score *= 0.55 + 0.45 * anchor_cov
@@ -426,7 +422,4 @@ def rank_hybrid_candidates(
         lexical_rescue=cfg.lexical_rescue_threshold,
     )[: cfg.limit]
 
-    return [
-        (uid, score, sorted(cands[uid].channels))
-        for uid, score in kept
-    ]
+    return [(uid, score, sorted(cands[uid].channels)) for uid, score in kept]

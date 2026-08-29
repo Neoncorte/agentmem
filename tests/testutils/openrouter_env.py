@@ -18,8 +18,8 @@ DEFAULT_EMBEDDING_DIMENSIONS = 4096
 
 
 def provider_from_env(
-        name: str,
-        default: dict[str, Any] | None,
+    name: str,
+    default: dict[str, Any] | None,
 ) -> dict[str, Any] | None:
     """Parse OpenRouter ``provider`` JSON from an env var, or return *default*."""
     raw = os.environ.get(name, "").strip()

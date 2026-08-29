@@ -1,7 +1,7 @@
 # IMPL: [Feature / entity name]
 
 ## Specification reference
-[`docs/<FEATURE_NAME>/feature-spec.md` or section in `docs/knowledge-base-specification.md`]
+[`docs/<FEATURE_NAME>/feature-spec.md` or relevant page under `docs/architecture/`]
 
 ---
 
@@ -74,7 +74,7 @@
 |--------|-------|--------|--------------|
 | `async def ...` | … | … | ingest lock / no lock |
 
-[New methods or changes to existing ones from spec §9]
+[New methods or changes to existing ones; see `docs/user/api-reference.md`]
 
 ---
 

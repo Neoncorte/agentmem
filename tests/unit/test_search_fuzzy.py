@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 import pytest
 
 from agentmem.search.fuzzy import (
@@ -7,7 +9,6 @@ from agentmem.search.fuzzy import (
     fuzzy_token_set_score,
     gate_and_sort_fts_by_fuzzy,
 )
-from dataclasses import dataclass
 
 
 def test_fuzzy_token_set_score_normalizes_to_unit_interval():
@@ -32,12 +33,15 @@ def test_entity_text_for_fuzzy_joins_non_empty_parts():
 
 
 def test_entity_text_for_fuzzy_skips_empty_parts():
-    assert entity_text_for_fuzzy(
-        canonical_name="Acme",
-        aliases=["", "  "],
-        qualifier="",
-        summary="",
-    ) == "Acme"
+    assert (
+        entity_text_for_fuzzy(
+            canonical_name="Acme",
+            aliases=["", "  "],
+            qualifier="",
+            summary="",
+        )
+        == "Acme"
+    )
 
 
 @dataclass

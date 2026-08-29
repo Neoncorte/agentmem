@@ -1,12 +1,14 @@
-import pytest
-from agentmem.clients.openai_llm import OpenAIJsonObjectClient
-from agentmem.clients.protocols import ChatMessage
-from pydantic import BaseModel
 from unittest.mock import (
     AsyncMock,
     MagicMock,
     patch,
 )
+
+import pytest
+from pydantic import BaseModel
+
+from agentmem.clients.openai_llm import OpenAIJsonObjectClient
+from agentmem.clients.protocols import ChatMessage
 
 
 class HelloResponse(BaseModel):

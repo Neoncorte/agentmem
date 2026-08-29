@@ -1,18 +1,19 @@
-from agentmem.models.errors import (
-    AgentMemValidationError,
-    NotFoundError,
-)
 from neo4j import (
     AsyncSession,
     AsyncTransaction,
 )
 
+from agentmem.models.errors import (
+    AgentMemValidationError,
+    NotFoundError,
+)
+
 
 async def link_document_chunks(
-        session: AsyncSession,
-        tenant_id: str,
-        document_uuid: str,
-        chunk_uuids_ordered: list[str],
+    session: AsyncSession,
+    tenant_id: str,
+    document_uuid: str,
+    chunk_uuids_ordered: list[str],
 ) -> None:
     if not chunk_uuids_ordered:
         return
@@ -26,10 +27,10 @@ async def link_document_chunks(
 
 
 async def _link_document_chunks_tx(
-        tx: AsyncTransaction,
-        tenant_id: str,
-        document_uuid: str,
-        chunk_uuids_ordered: list[str],
+    tx: AsyncTransaction,
+    tenant_id: str,
+    document_uuid: str,
+    chunk_uuids_ordered: list[str],
 ) -> None:
     document = await tx.run(
         """

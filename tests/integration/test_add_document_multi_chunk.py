@@ -1,12 +1,4 @@
 import pytest
-
-from agentmem.models.enums import (
-    ContentType,
-    SourceType,
-)
-from agentmem.models.extraction import EntityExtractResult
-from agentmem.pipeline import ingest as ingest_module
-from agentmem.pipeline.extract_entities import extract_entities_from_chunk
 from tests.helpers import (
     REFERENCE_TIME,
     chunk_mention_entity_uuids,
@@ -17,12 +9,22 @@ from tests.helpers import (
     load_document,
 )
 
+from agentmem.models.enums import (
+    ContentType,
+    SourceType,
+)
+from agentmem.models.extraction import EntityExtractResult
+from agentmem.pipeline import ingest as ingest_module
+from agentmem.pipeline.extract_entities import extract_entities_from_chunk
+
 # Integration UUID sequence (tenant_id fixture consumes the first uuid4).
 _CHUNK0_UUID = "00000003-0000-4000-8000-000000000003"
 
 
 @pytest.mark.integration
-async def test_add_document_multi_chunk_creates_chain(knowledge_base, graph_store, tenant_id, neo4j_driver):
+async def test_add_document_multi_chunk_creates_chain(
+    knowledge_base, graph_store, tenant_id, neo4j_driver
+):
     content = load_document("multi_section_long.md")
 
     report = await knowledge_base.add_document(
@@ -78,7 +80,9 @@ async def test_add_document_multi_chunk_creates_chain(knowledge_base, graph_stor
 
 
 @pytest.mark.integration
-async def test_add_document_multi_chunk_carry_through_persist(knowledge_base, graph_store, tenant_id):
+async def test_add_document_multi_chunk_carry_through_persist(
+    knowledge_base, graph_store, tenant_id
+):
     report = await knowledge_base.add_document(
         load_document("multi_section_long.md"),
         tenant_id=tenant_id,
@@ -96,26 +100,21 @@ async def test_add_document_multi_chunk_carry_through_persist(knowledge_base, gr
     assert chunk0.uuid == _CHUNK0_UUID
 
     facts = await list_facts_for_tenant(knowledge_base._graph, tenant_id)
-    chunk0_facts = [
-        fact for fact in facts
-        if chunk0.uuid in (fact.get("source_chunk_uuids") or [])
-    ]
+    chunk0_facts = [fact for fact in facts if chunk0.uuid in (fact.get("source_chunk_uuids") or [])]
     assert chunk0_facts
     assert all(chunk0.uuid in fact["source_chunk_uuids"] for fact in chunk0_facts)
 
-    chunk3_facts = [
-        fact for fact in facts
-        if chunk3.uuid in (fact.get("source_chunk_uuids") or [])
-    ]
+    chunk3_facts = [fact for fact in facts if chunk3.uuid in (fact.get("source_chunk_uuids") or [])]
     assert not chunk3_facts
     assert chunk1.uuid != chunk0.uuid
 
 
 @pytest.mark.integration
 async def test_add_document_chunk_scoped_target_set_drops_unmentioned_entities(
-        knowledge_base, graph_store,
-        tenant_id,
-        monkeypatch,
+    knowledge_base,
+    graph_store,
+    tenant_id,
+    monkeypatch,
 ):
     """After chunk 0, chunk 1 target set must not include entities unmentioned in chunk 1."""
     target_sets_by_index: list[list[str]] = []
@@ -147,9 +146,10 @@ async def test_add_document_chunk_scoped_target_set_drops_unmentioned_entities(
 
 @pytest.mark.integration
 async def test_add_document_entity_carry_through_skips_mentions(
-        knowledge_base, graph_store,
-        tenant_id,
-        monkeypatch,
+    knowledge_base,
+    graph_store,
+    tenant_id,
+    monkeypatch,
 ):
     original_extract = extract_entities_from_chunk
     call_count = 0

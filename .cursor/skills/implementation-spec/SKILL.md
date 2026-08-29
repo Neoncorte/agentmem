@@ -15,7 +15,7 @@ description: >-
    - Otherwise infer from context or from an existing `docs/<FEATURE_NAME>/` folder.
    - If the name is ambiguous — ask the user **before** writing the spec.
 2. Read [template.md](template.md) and follow its structure.
-3. Before filling in — read `docs/<FEATURE_NAME>/feature-spec.md` (if present) and cross-check with `docs/knowledge-base-specification.md` (invariants I1–I9, data model, API §9).
+3. Before filling in — read `docs/<FEATURE_NAME>/feature-spec.md` (if present) and cross-check with `docs/architecture/` (data model, ingest, search) and `docs/user/api-reference.md`.
 
 ## Content
 
@@ -37,7 +37,7 @@ If the user explicitly specified a different path — use it.
 
 - Every read/write in the graph layer — with `tenant_id`.
 - Ingest: chunk-first, sequential; lock on `tenant_id` in `add_document`.
-- Read path (search): no LLM; BM25 + vector + RRF + cutoff.
+- Read path (search): no LLM; BM25 + vector + hybrid ranker (facts/entities) or RRF (chunks) + cutoff.
 - Tests: specify markers (`replay`, `integration`) and whether record/replay fixtures are needed.
 - Dependencies — via `uv add` / `uv add --dev`, not manual edits to `pyproject.toml`.
 

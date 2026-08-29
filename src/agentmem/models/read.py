@@ -1,3 +1,10 @@
+from datetime import datetime
+
+from pydantic import (
+    BaseModel,
+    Field,
+)
+
 from agentmem.models.enums import (
     ContentType,
     SourceType,
@@ -5,11 +12,6 @@ from agentmem.models.enums import (
 from agentmem.models.search import (
     EntitySummary,
     SourceCitation,
-)
-from datetime import datetime
-from pydantic import (
-    BaseModel,
-    Field,
 )
 
 

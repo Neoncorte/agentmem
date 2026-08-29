@@ -1,4 +1,7 @@
+from dataclasses import dataclass
+
 import pytest
+
 from agentmem.config import RRF_K
 from agentmem.models.search import (
     ChunkHit,
@@ -15,7 +18,6 @@ from agentmem.search.merge import (
     merge_hybrid_hits,
     rrf_contribution,
 )
-from dataclasses import dataclass
 
 
 @dataclass
@@ -242,20 +244,26 @@ def test_cross_scope_rrf_chunks_passthrough_single_list():
 
 def test_best_chunk_uuid_by_fuzzy_prefers_highest_score():
     contents = {"chunk-a": "weak match", "chunk-b": "strong red car match"}
-    assert best_chunk_uuid_by_fuzzy(
-        "red car",
-        contents,
-        fallback_order=["chunk-a", "chunk-b"],
-    ) == "chunk-b"
+    assert (
+        best_chunk_uuid_by_fuzzy(
+            "red car",
+            contents,
+            fallback_order=["chunk-a", "chunk-b"],
+        )
+        == "chunk-b"
+    )
 
 
 def test_best_chunk_uuid_by_fuzzy_tie_breaks_to_first_input():
     contents = {"chunk-a": "hello", "chunk-b": "hello"}
-    assert best_chunk_uuid_by_fuzzy(
-        "hello",
-        contents,
-        fallback_order=["chunk-a", "chunk-b"],
-    ) == "chunk-a"
+    assert (
+        best_chunk_uuid_by_fuzzy(
+            "hello",
+            contents,
+            fallback_order=["chunk-a", "chunk-b"],
+        )
+        == "chunk-a"
+    )
 
 
 def test_best_chunk_uuid_by_fuzzy_rejects_empty_input():

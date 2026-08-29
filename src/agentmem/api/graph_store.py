@@ -51,10 +51,10 @@ class GraphStore:
             return await documents.get_document(session, tenant_id, uuid)
 
     async def update_document(
-            self,
-            tenant_id: str,
-            uuid: str,
-            data: DocumentUpdate,
+        self,
+        tenant_id: str,
+        uuid: str,
+        data: DocumentUpdate,
     ) -> Document:
         tenant_id = require_tenant_id(tenant_id)
         async with self._graph.session() as session:
@@ -86,10 +86,10 @@ class GraphStore:
             await chunks.delete_chunk(session, tenant_id, uuid)
 
     async def link_document_chunks(
-            self,
-            tenant_id: str,
-            document_uuid: str,
-            chunk_uuids: list[str],
+        self,
+        tenant_id: str,
+        document_uuid: str,
+        chunk_uuids: list[str],
     ) -> None:
         tenant_id = require_tenant_id(tenant_id)
         async with self._graph.session() as session:
@@ -101,9 +101,9 @@ class GraphStore:
             )
 
     async def list_chunks_for_document(
-            self,
-            tenant_id: str,
-            document_uuid: str,
+        self,
+        tenant_id: str,
+        document_uuid: str,
     ) -> list[Chunk]:
         tenant_id = require_tenant_id(tenant_id)
         async with self._graph.session() as session:

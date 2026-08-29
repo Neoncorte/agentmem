@@ -1,7 +1,6 @@
 import json
 
 from agentmem.clients.protocols import ChatMessage
-from agentmem.config import FACT_CLASSIFY_PROMPT_VERSION
 from agentmem.models.extraction import (
     FactClassifyCandidate,
     FactExtractChange,
@@ -43,15 +42,15 @@ OUTPUT DISCIPLINE:
 
 
 def build_fact_classify_messages(
-        changes: list[FactExtractChange],
-        candidates_by_change: list[list[FactClassifyCandidate]],
-        id_mapper: CarryOverIdMapper,
-        entity_id_mapper: CarryOverIdMapper,
-        predicates: list[str],
-        *,
-        predicate_vocab_capped: bool = False,
-        predicate_vocab_total: int = 0,
-        graph_vocab_display_count: int | None = None,
+    changes: list[FactExtractChange],
+    candidates_by_change: list[list[FactClassifyCandidate]],
+    id_mapper: CarryOverIdMapper,
+    entity_id_mapper: CarryOverIdMapper,
+    predicates: list[str],
+    *,
+    predicate_vocab_capped: bool = False,
+    predicate_vocab_total: int = 0,
+    graph_vocab_display_count: int | None = None,
 ) -> list[ChatMessage]:
     if len(changes) != len(candidates_by_change):
         raise ValueError("changes and candidates_by_change must have the same length")
@@ -81,15 +80,11 @@ def build_fact_classify_messages(
         )
 
     predicates_block = (
-        json.dumps(predicates, ensure_ascii=False)
-        if predicates
-        else "(none yet for this tenant)"
+        json.dumps(predicates, ensure_ascii=False) if predicates else "(none yet for this tenant)"
     )
     if predicate_vocab_capped:
         display_count = (
-            graph_vocab_display_count
-            if graph_vocab_display_count is not None
-            else len(predicates)
+            graph_vocab_display_count if graph_vocab_display_count is not None else len(predicates)
         )
         vocab_intro = (
             "Known predicates in this tenant "
@@ -99,8 +94,7 @@ def build_fact_classify_messages(
         )
     else:
         vocab_intro = (
-            "Known predicates in this tenant "
-            "(soft vocabulary, prefer reuse when equivalent):\n"
+            "Known predicates in this tenant (soft vocabulary, prefer reuse when equivalent):\n"
         )
     changes_block = json.dumps(items_payload, ensure_ascii=False, indent=2)
 

@@ -1,6 +1,15 @@
 """Shared helpers for integration and replay tests."""
 
+from datetime import (
+    UTC,
+    datetime,
+)
+from pathlib import Path
+from typing import Any
+from unittest.mock import AsyncMock
+
 import yaml
+
 from agentmem.clients.protocols import (
     EmbedderClient,
     LLMClient,
@@ -14,13 +23,14 @@ from agentmem.models.extraction import (
 from agentmem.pipeline.classify_entities import classify_entities_from_chunk
 from agentmem.pipeline.extract_entities import extract_entities_from_chunk
 from agentmem.pipeline.target_entity_set import resolve_extract_entities
-from datetime import (
-    UTC,
-    datetime,
+from tests.testutils.openrouter_env import (
+    DEFAULT_EMBEDDING_DIMENSIONS,
+    DEFAULT_EMBEDDING_MODEL,
+    DEFAULT_EMBEDDING_MODEL_PROVIDER,
+    DEFAULT_LLM_MODEL,
+    DEFAULT_LLM_MODEL_PROVIDER,
+    DEFAULT_SMALL_LLM_MODEL_PROVIDER,
 )
-from pathlib import Path
-from typing import Any
-from unittest.mock import AsyncMock
 
 _STUB_GRAPH = AsyncMock()
 
@@ -30,15 +40,6 @@ EXPECTED_DIR = FIXTURES_ROOT / "expected"
 
 # Fixed reference time keeps LLM replay fingerprints stable across runs.
 REFERENCE_TIME = datetime(2025, 6, 1, 12, 0, 0, tzinfo=UTC)
-
-from tests.testutils.openrouter_env import (
-    DEFAULT_EMBEDDING_DIMENSIONS,
-    DEFAULT_EMBEDDING_MODEL,
-    DEFAULT_EMBEDDING_MODEL_PROVIDER,
-    DEFAULT_LLM_MODEL,
-    DEFAULT_LLM_MODEL_PROVIDER,
-    DEFAULT_SMALL_LLM_MODEL_PROVIDER,
-)
 
 # Models/dimensions for record/replay fixture fingerprints. Pinned in conftest —
 # local .env must not override them (prod may use a different embedder/dims).
@@ -56,8 +57,7 @@ MULTI_SECTION_CARRY_OVER_ENTITIES = [
         name="Acme Corp",
         qualifier="Global company operating in multiple regions and product lines.",
         summary=(
-            "Acme Corp operates in multiple regions and product lines, "
-            "including North America."
+            "Acme Corp operates in multiple regions and product lines, including North America."
         ),
     ),
     CarryOverEntity(
@@ -70,9 +70,7 @@ MULTI_SECTION_CARRY_OVER_ENTITIES = [
         uuid="00000006-0000-4000-8000-000000000006",
         name="Acme Corp Annual Report",
         qualifier="Annual report documenting Acme Corp regional operations.",
-        summary=(
-            "The Acme Corp Annual Report documents operations in regions like North America."
-        ),
+        summary=("The Acme Corp Annual Report documents operations in regions like North America."),
     ),
 ]
 
@@ -82,13 +80,13 @@ def load_document(name: str) -> str:
 
 
 async def extract_entities_replay(
-        *,
-        replay_llm: LLMClient,
-        replay_embedder: EmbedderClient,
-        chunk_text: str,
-        prev_chunk_entities: list[CarryOverEntity] | None = None,
-        session=None,
-        tenant_id: str = "tenant-replay-extract",
+    *,
+    replay_llm: LLMClient,
+    replay_embedder: EmbedderClient,
+    chunk_text: str,
+    prev_chunk_entities: list[CarryOverEntity] | None = None,
+    session=None,
+    tenant_id: str = "tenant-replay-extract",
 ) -> EntityExtractResult:
     return await extract_entities_from_chunk(
         session=session,
@@ -102,12 +100,12 @@ async def extract_entities_replay(
 
 
 async def classify_entities_replay(
-        *,
-        replay_llm: LLMClient,
-        replay_embedder: EmbedderClient,
-        extract_result: EntityExtractResult,
-        session=None,
-        tenant_id: str = "tenant-replay-classify",
+    *,
+    replay_llm: LLMClient,
+    replay_embedder: EmbedderClient,
+    extract_result: EntityExtractResult,
+    session=None,
+    tenant_id: str = "tenant-replay-classify",
 ) -> EntityClassifyResult:
     resolved_extract, extract_persist_updates, resolve_warnings = resolve_extract_entities(
         extract_result.changes,
@@ -145,9 +143,9 @@ async def count_nodes(graph: GraphSessionFactory, tenant_id: str, label: str) ->
 
 
 async def count_relationships(
-        graph: GraphSessionFactory,
-        tenant_id: str,
-        rel_type: str,
+    graph: GraphSessionFactory,
+    tenant_id: str,
+    rel_type: str,
 ) -> int:
     async with graph.session() as session:
         if rel_type == "MENTIONS":
@@ -217,27 +215,27 @@ async def list_facts_for_tenant(graph: GraphSessionFactory, tenant_id: str) -> l
 
 
 async def find_fact_by_endpoints(
-        graph: GraphSessionFactory,
-        tenant_id: str,
-        *,
-        source_name: str,
-        target_name: str,
-        predicate: str,
+    graph: GraphSessionFactory,
+    tenant_id: str,
+    *,
+    source_name: str,
+    target_name: str,
+    predicate: str,
 ) -> dict[str, Any] | None:
     for fact in await list_facts_for_tenant(graph, tenant_id):
         if (
-                fact["source_name"] == source_name
-                and fact["target_name"] == target_name
-                and fact["predicate"] == predicate
+            fact["source_name"] == source_name
+            and fact["target_name"] == target_name
+            and fact["predicate"] == predicate
         ):
             return fact
     return None
 
 
 async def chunk_mention_entity_uuids(
-        graph: GraphSessionFactory,
-        tenant_id: str,
-        chunk_uuid: str,
+    graph: GraphSessionFactory,
+    tenant_id: str,
+    chunk_uuid: str,
 ) -> list[str]:
     async with graph.session() as session:
         result = await session.run(
@@ -254,10 +252,10 @@ async def chunk_mention_entity_uuids(
 
 
 async def get_document_promoted_metadata(
-        graph: GraphSessionFactory,
-        tenant_id: str,
-        document_uuid: str,
-        key: str,
+    graph: GraphSessionFactory,
+    tenant_id: str,
+    document_uuid: str,
+    key: str,
 ) -> object | None:
     async with graph.session() as session:
         result = await session.run(

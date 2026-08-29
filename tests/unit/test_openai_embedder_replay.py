@@ -1,5 +1,4 @@
 import pytest
-
 from tests.helpers import REPLAY_EMBEDDING_DIMENSIONS
 
 

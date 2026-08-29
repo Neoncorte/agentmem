@@ -3,8 +3,9 @@ from datetime import (
     UTC,
     datetime,
 )
-from neo4j.time import DateTime as Neo4jDateTime
 from typing import Any
+
+from neo4j.time import DateTime as Neo4jDateTime
 
 
 def utc_now() -> datetime:

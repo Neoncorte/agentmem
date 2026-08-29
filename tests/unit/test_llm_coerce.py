@@ -40,16 +40,18 @@ def test_normalize_null_sentinels_on_metadata_fields_only():
 
 
 def test_entity_extract_response_model_coerces_null_sentinels():
-    response = EntityExtractLLMResponse.model_validate({
-        "entities": [
-            {
-                "id": "null",
-                "action": "null",
-                "name": "Shuyue Zhang",
-                "qualifier": "Project Manager at Abace-Biology.",
-            },
-        ],
-    })
+    response = EntityExtractLLMResponse.model_validate(
+        {
+            "entities": [
+                {
+                    "id": "null",
+                    "action": "null",
+                    "name": "Shuyue Zhang",
+                    "qualifier": "Project Manager at Abace-Biology.",
+                },
+            ],
+        }
+    )
     assert response.entities[0].id is None
     assert response.entities[0].action is None
 
@@ -59,71 +61,81 @@ def test_entity_classify_response_model_rejects_null_entity_type_sentinel():
     from pydantic import ValidationError
 
     with pytest.raises(ValidationError):
-        EntityClassifyLLMResponse.model_validate({
+        EntityClassifyLLMResponse.model_validate(
+            {
+                "entities": [
+                    {
+                        "action": "insert",
+                        "id": "null",
+                        "name": "Acme Corp",
+                        "qualifier": "Summary.",
+                        "entity_type": "null",
+                    },
+                ],
+            }
+        )
+
+
+def test_entity_classify_response_model_coerces_null_id_sentinel():
+    response = EntityClassifyLLMResponse.model_validate(
+        {
             "entities": [
                 {
                     "action": "insert",
                     "id": "null",
                     "name": "Acme Corp",
                     "qualifier": "Summary.",
-                    "entity_type": "null",
+                    "entity_type": "Company",
                 },
             ],
-        })
-
-
-def test_entity_classify_response_model_coerces_null_id_sentinel():
-    response = EntityClassifyLLMResponse.model_validate({
-        "entities": [
-            {
-                "action": "insert",
-                "id": "null",
-                "name": "Acme Corp",
-                "qualifier": "Summary.",
-                "entity_type": "Company",
-            },
-        ],
-    })
+        }
+    )
     item = response.entities[0]
     assert item.id is None
     assert item.entity_type == "Company"
 
 
 def test_fact_extract_response_model_coerces_null_sentinels():
-    response = FactExtractLLMResponse.model_validate({
-        "facts": [
-            {
-                "fact": "Alice works at Acme Corp.",
-                "source": "Alice",
-                "target": "Acme Corp",
-                "id": "null",
-            },
-        ],
-    })
+    response = FactExtractLLMResponse.model_validate(
+        {
+            "facts": [
+                {
+                    "fact": "Alice works at Acme Corp.",
+                    "source": "Alice",
+                    "target": "Acme Corp",
+                    "id": "null",
+                },
+            ],
+        }
+    )
     assert response.facts[0].id is None
 
 
 def test_fact_classify_response_model_coerces_null_sentinels():
-    response = FactClassifyLLMResponse.model_validate({
-        "facts": [
-            {
-                "action": "insert",
-                "id": "null",
-                "fact": "Alice works at Acme Corp.",
-                "predicate": "WORKS_AT",
-            },
-        ],
-    })
+    response = FactClassifyLLMResponse.model_validate(
+        {
+            "facts": [
+                {
+                    "action": "insert",
+                    "id": "null",
+                    "fact": "Alice works at Acme Corp.",
+                    "predicate": "WORKS_AT",
+                },
+            ],
+        }
+    )
     assert response.facts[0].id is None
 
 
 def test_entity_classify_item_coerces_null_id_sentinel():
-    item = EntityClassifyLLMItem.model_validate({
-        "action": "insert",
-        "id": "null",
-        "name": "Beta Labs",
-        "qualifier": "New lab.",
-        "entity_type": "Company",
-    })
+    item = EntityClassifyLLMItem.model_validate(
+        {
+            "action": "insert",
+            "id": "null",
+            "name": "Beta Labs",
+            "qualifier": "New lab.",
+            "entity_type": "Company",
+        }
+    )
     assert item.id is None
     assert item.entity_type == "Company"

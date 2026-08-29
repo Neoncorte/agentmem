@@ -1,12 +1,12 @@
 import pytest
+from tests.helpers import (
+    REFERENCE_TIME,
+    load_document,
+)
 
 from agentmem.models.enums import (
     ContentType,
     SourceType,
-)
-from tests.helpers import (
-    REFERENCE_TIME,
-    load_document,
 )
 
 
@@ -47,7 +47,11 @@ async def test_search_scope_limits_channels(knowledge_base, tenant_id):
         search_scope=["entities", "facts"],
         limit=5,
     )
-    assert entities_and_facts.entities or entities_and_facts.facts or entities_and_facts.total_candidates == 0
+    assert (
+        entities_and_facts.entities
+        or entities_and_facts.facts
+        or entities_and_facts.total_candidates == 0
+    )
     if entities_and_facts.chunks:
         assert all(
             "entity_provenance" in hit.matched_via or "fact_provenance" in hit.matched_via

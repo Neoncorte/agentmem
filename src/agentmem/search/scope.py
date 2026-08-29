@@ -13,10 +13,10 @@ def resolve_search_scope(search_scope: list[SearchScope] | None) -> list[SearchS
 
 
 def validate_search_params(
-        *,
-        limit: int,
-        graph_hop_seed_k: int,
-        min_fuzzy_score: float | None = None,
+    *,
+    limit: int,
+    graph_hop_seed_k: int,
+    min_fuzzy_score: float | None = None,
 ) -> None:
     if limit <= 0:
         raise AgentMemValidationError("limit must be positive")

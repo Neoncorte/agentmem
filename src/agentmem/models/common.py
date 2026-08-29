@@ -1,10 +1,10 @@
 import re
-
-from agentmem.models.errors import AgentMemValidationError
 from datetime import (
     UTC,
     datetime,
 )
+
+from agentmem.models.errors import AgentMemValidationError
 
 _INDEX_KEY_RE = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]*$")
 
@@ -23,9 +23,9 @@ _SOURCE_TYPES_REQUIRING_ACTOR = frozenset(
 
 
 def validate_index_keys(
-        index_keys: list[str] | None,
-        *,
-        tenant_id: str | None = None,
+    index_keys: list[str] | None,
+    *,
+    tenant_id: str | None = None,
 ) -> None:
     """Reject index_keys that are unsafe for dynamic Cypher property names."""
     if not index_keys:
@@ -39,10 +39,10 @@ def validate_index_keys(
 
 
 def validate_source_actor(
-        source_type: str,
-        source_actor: str | None,
-        *,
-        tenant_id: str | None = None,
+    source_type: str,
+    source_actor: str | None,
+    *,
+    tenant_id: str | None = None,
 ) -> None:
     """Require non-empty source_actor for user_message, agent_message, and agent_document."""
     if source_type not in _SOURCE_TYPES_REQUIRING_ACTOR:

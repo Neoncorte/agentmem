@@ -1,4 +1,5 @@
 import pytest
+from tests.helpers import REFERENCE_TIME
 
 from agentmem.graph.ingest_persist import (
     FactWrite,
@@ -14,14 +15,14 @@ from agentmem.models.enums import (
 )
 from agentmem.models.fact import FactCreate
 from agentmem.pipeline.normalize import compute_fact_hash
-from tests.helpers import REFERENCE_TIME
 
 
 @pytest.mark.integration
 async def test_persist_fact_update_unions_source_chunk_provenance(
-        knowledge_base, graph_store,
-        tenant_id,
-        neo4j_driver,
+    knowledge_base,
+    graph_store,
+    tenant_id,
+    neo4j_driver,
 ):
     doc1 = await graph_store.create_document(
         tenant_id,
@@ -111,9 +112,10 @@ async def test_persist_fact_update_unions_source_chunk_provenance(
 
 @pytest.mark.integration
 async def test_persist_fact_merge_unions_source_chunk_provenance(
-        knowledge_base, graph_store,
-        tenant_id,
-        neo4j_driver,
+    knowledge_base,
+    graph_store,
+    tenant_id,
+    neo4j_driver,
 ):
     doc1 = await graph_store.create_document(
         tenant_id,
@@ -201,9 +203,10 @@ async def test_persist_fact_merge_unions_source_chunk_provenance(
 
 @pytest.mark.integration
 async def test_persist_fact_update_rewires_inverted_endpoints(
-        knowledge_base, graph_store,
-        tenant_id,
-        neo4j_driver,
+    knowledge_base,
+    graph_store,
+    tenant_id,
+    neo4j_driver,
 ):
     doc1 = await graph_store.create_document(
         tenant_id,

@@ -1,6 +1,13 @@
+from dataclasses import dataclass
+from datetime import datetime
+
+from neo4j import AsyncSession
+
 from agentmem.clients.protocols import EmbedderClient
 from agentmem.graph import (
     entities as graph_entities,
+)
+from agentmem.graph import (
     facts as graph_facts,
 )
 from agentmem.graph.ingest_persist import (
@@ -25,9 +32,6 @@ from agentmem.pipeline.normalize import (
     compute_fact_hash,
     entity_embedding_text,
 )
-from dataclasses import dataclass
-from datetime import datetime
-from neo4j import AsyncSession
 
 
 @dataclass
@@ -42,22 +46,22 @@ class ChunkPersistOutcome:
 
 
 def mention_entity_uuids_from_classified(
-        classified: list[ClassifiedEntityChange],
+    classified: list[ClassifiedEntityChange],
 ) -> list[str]:
     return [item.uuid for item in classified]
 
 
 def _summary_by_uuid(
-        summary_changes: list[EntitySummaryChange],
+    summary_changes: list[EntitySummaryChange],
 ) -> dict[str, EntitySummaryChange]:
     return {change.uuid: change for change in summary_changes}
 
 
 def _resolved_summary(
-        entity_uuid: str,
-        *,
-        fallback: str,
-        summary_changes: dict[str, EntitySummaryChange],
+    entity_uuid: str,
+    *,
+    fallback: str,
+    summary_changes: dict[str, EntitySummaryChange],
 ) -> str:
     change = summary_changes.get(entity_uuid)
     if change is None or change.action == "unchanged":
@@ -68,10 +72,10 @@ def _resolved_summary(
 
 
 def build_entity_writes_with_summaries(
-        classified: list[ClassifiedEntityChange],
-        summary_changes: list[EntitySummaryChange],
-        *,
-        existing_by_uuid: dict[str, Entity],
+    classified: list[ClassifiedEntityChange],
+    summary_changes: list[EntitySummaryChange],
+    *,
+    existing_by_uuid: dict[str, Entity],
 ) -> tuple[list[EntityWrite], int, int]:
     entity_writes: list[EntityWrite] = []
     entities_created = 0
@@ -131,9 +135,9 @@ def build_entity_writes_with_summaries(
             canonical_name = raw_name
             prior_canonical = existing.canonical_name.strip()
             if (
-                    prior_canonical
-                    and prior_canonical != raw_name
-                    and prior_canonical not in existing.aliases
+                prior_canonical
+                and prior_canonical != raw_name
+                and prior_canonical not in existing.aliases
             ):
                 new_aliases.append(prior_canonical)
 
@@ -180,9 +184,9 @@ def build_entity_writes_with_summaries(
 
 
 def build_entity_writes_for_classified(
-        classified: list[ClassifiedEntityChange],
-        *,
-        existing_by_uuid: dict[str, Entity],
+    classified: list[ClassifiedEntityChange],
+    *,
+    existing_by_uuid: dict[str, Entity],
 ) -> tuple[list[EntityWrite], int, int]:
     return build_entity_writes_with_summaries(
         classified,
@@ -192,9 +196,9 @@ def build_entity_writes_for_classified(
 
 
 def build_fact_writes_for_classified(
-        classified: list[ClassifiedFactChange],
-        *,
-        existing_by_uuid: dict[str, Fact],
+    classified: list[ClassifiedFactChange],
+    *,
+    existing_by_uuid: dict[str, Fact],
 ) -> tuple[list[FactWrite], int, int]:
     fact_writes: list[FactWrite] = []
     facts_created = 0
@@ -254,11 +258,11 @@ def build_fact_writes_for_classified(
 
 
 def collect_embedding_batch(
-        entity_writes: list[EntityWrite],
-        fact_writes: list[FactWrite],
-        *,
-        existing_entities: dict[str, Entity],
-        existing_facts: dict[str, Fact],
+    entity_writes: list[EntityWrite],
+    fact_writes: list[FactWrite],
+    *,
+    existing_entities: dict[str, Entity],
+    existing_facts: dict[str, Fact],
 ) -> tuple[list[str], list[tuple[str, int, str]]]:
     texts: list[str] = []
     indices: list[tuple[str, int, str]] = []
@@ -293,12 +297,12 @@ def collect_embedding_batch(
 
 
 def _apply_embeddings(
-        entity_writes: list[EntityWrite],
-        fact_writes: list[FactWrite],
-        embeddings: list[list[float]],
-        indices: list[tuple[str, int, str]],
+    entity_writes: list[EntityWrite],
+    fact_writes: list[FactWrite],
+    embeddings: list[list[float]],
+    indices: list[tuple[str, int, str]],
 ) -> None:
-    for offset, (kind, write_index, field) in enumerate(indices):
+    for offset, (kind, write_index, _field) in enumerate(indices):
         if kind == "entity":
             entity_writes[write_index].name_embedding = embeddings[offset]
         else:
@@ -306,30 +310,30 @@ def _apply_embeddings(
 
 
 async def build_chunk_persist_plan(
-        session: AsyncSession,
-        *,
-        tenant_id: str,
-        document_uuid: str,
-        chunk_uuid: str,
-        chunk_content: str,
-        chunk_index: int,
-        chunk_total: int,
-        create_document: bool,
-        prev_chunk_uuid: str | None,
-        title: str | None,
-        content_type: ContentType,
-        source_type: SourceType,
-        source_actor: str | None,
-        content_hash: str,
-        reference_time: datetime,
-        metadata: dict,
-        promoted_metadata: dict[str, object],
-        classified: list[ClassifiedEntityChange],
-        target_entities: list[CarryOverEntity],
-        summary_changes: list[EntitySummaryChange],
-        classified_facts: list[ClassifiedFactChange],
-        target_facts: list[CarryOverFact],
-        embedder_client: EmbedderClient,
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    document_uuid: str,
+    chunk_uuid: str,
+    chunk_content: str,
+    chunk_index: int,
+    chunk_total: int,
+    create_document: bool,
+    prev_chunk_uuid: str | None,
+    title: str | None,
+    content_type: ContentType,
+    source_type: SourceType,
+    source_actor: str | None,
+    content_hash: str,
+    reference_time: datetime,
+    metadata: dict,
+    promoted_metadata: dict[str, object],
+    classified: list[ClassifiedEntityChange],
+    target_entities: list[CarryOverEntity],
+    summary_changes: list[EntitySummaryChange],
+    classified_facts: list[ClassifiedFactChange],
+    target_facts: list[CarryOverFact],
+    embedder_client: EmbedderClient,
 ) -> ChunkPersistOutcome:
     del target_facts
     warnings: list[str] = []

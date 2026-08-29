@@ -1,4 +1,5 @@
 import time
+
 from agentmem.clients.protocols import EmbedderClient
 from agentmem.config import (
     DEFAULT_GRAPH_HOP_SEED_K,
@@ -48,18 +49,18 @@ from agentmem.search.scope import (
 
 
 async def search(
-        graph: GraphSessionFactory,
-        embedder_client: EmbedderClient,
-        query: str,
-        *,
-        tenant_id: str,
-        limit: int = 20,
-        filters: SearchFilters | None = None,
-        search_scope: list[SearchScope] | None = None,
-        snippet_max_chars: int = 400,
-        graph_hop_seed_k: int = DEFAULT_GRAPH_HOP_SEED_K,
-        min_fuzzy_score: float | None = None,
-        materialize_chunk_hits: bool = True,
+    graph: GraphSessionFactory,
+    embedder_client: EmbedderClient,
+    query: str,
+    *,
+    tenant_id: str,
+    limit: int = 20,
+    filters: SearchFilters | None = None,
+    search_scope: list[SearchScope] | None = None,
+    snippet_max_chars: int = 400,
+    graph_hop_seed_k: int = DEFAULT_GRAPH_HOP_SEED_K,
+    min_fuzzy_score: float | None = None,
+    materialize_chunk_hits: bool = True,
 ) -> SearchResults:
     tenant_id = require_tenant_id(tenant_id)
     effective_min_fuzzy = MIN_FUZZY_SCORE if min_fuzzy_score is None else min_fuzzy_score
@@ -135,12 +136,7 @@ async def search(
         weighted_edges = []
         graph_only_fact_uuids: set[str] = set()
 
-        if (
-                materialize_chunk_hits
-                and "entities" in scopes
-                and graph_hop_seed_k > 0
-                and entity_pool
-        ):
+        if materialize_chunk_hits and "entities" in scopes and graph_hop_seed_k > 0 and entity_pool:
             seeds = select_graph_seeds(
                 entity_pool,
                 graph_hop_seed_k=graph_hop_seed_k,
@@ -193,22 +189,14 @@ async def search(
                     )
 
         total_candidates = (
-                (len(chunk_hits) if "chunks" in scopes else 0)
-                + (len(entity_pool) if "entities" in scopes else 0)
-                + (len(fact_pool) if "facts" in scopes else 0)
+            (len(chunk_hits) if "chunks" in scopes else 0)
+            + (len(entity_pool) if "entities" in scopes else 0)
+            + (len(fact_pool) if "facts" in scopes else 0)
         )
 
         if not materialize_chunk_hits:
-            entities_out = (
-                cap_list(entity_pool, limit)
-                if "entities" in scopes
-                else []
-            )
-            facts_out = (
-                cap_list(fact_pool, limit)
-                if "facts" in scopes
-                else []
-            )
+            entities_out = cap_list(entity_pool, limit) if "entities" in scopes else []
+            facts_out = cap_list(fact_pool, limit) if "facts" in scopes else []
             return SearchResults(
                 chunks=[],
                 facts=facts_out,
@@ -263,7 +251,7 @@ async def search(
         all_materialized = [
             chunk_hit
             for chunk_hit, _rank in (
-                    entity_materialized + hybrid_fact_materialized + graph_materialized
+                entity_materialized + hybrid_fact_materialized + graph_materialized
             )
         ]
         chunk_pool = merge_chunk_hits(chunk_hits, all_materialized)
@@ -276,17 +264,9 @@ async def search(
             merged_by_uuid=chunk_pool,
         )
 
-        entities_out = (
-            cap_list(entity_pool, limit)
-            if "entities" in scopes
-            else []
-        )
+        entities_out = cap_list(entity_pool, limit) if "entities" in scopes else []
 
-        facts_out = (
-            cap_list(fact_pool, limit)
-            if "facts" in scopes
-            else []
-        )
+        facts_out = cap_list(fact_pool, limit) if "facts" in scopes else []
 
         if chunks_only:
             chunks_out = cap_list(

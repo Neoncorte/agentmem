@@ -6,7 +6,7 @@ Review uncommitted changes as a **Python 3.12+ / asyncio / Neo4j / Pydantic v2**
 
 Review in this order:
 
-1. Correctness and pipeline behavior (chunk-first ingest, resolve zones, temporal rules)
+1. Correctness and pipeline behavior (chunk-first ingest, classify/resolve, persist)
 2. Multi-tenancy and data isolation (`tenant_id` on every read/write)
 3. Graph layer: Cypher semantics, transactions, schema/index usage
 4. Public API compatibility (`KnowledgeBase`, models, typed errors)
@@ -21,13 +21,13 @@ Do not add praise or generic comments. Prefer a short list of high-value finding
 
 Unless the code clearly shows otherwise, assume:
 
-- Library layout under `agentmem/`: `api/`, `models/`, `graph/`, `pipeline/`, `search/`, `clients/`, `config.py`
+- Library layout under `src/agentmem/`: `api/`, `models/`, `graph/`, `pipeline/`, `search/`, `read/`, `clients/`, `config.py`
 - Package manager: **`uv`** — dependencies via `uv add`, not hand-edited `pyproject.toml`
 - Sole graph store: **Neo4j 5.26+**; every query scoped by `tenant_id`
-- Ingest: **chunk-first**, sequential per chunk; one active `add_document` per `tenant_id` (asyncio lock)
-- Read path: **no LLM** in search
+- Ingest: **chunk-first**, sequential per chunk; one active `add_document` per `tenant_id` (in-process lock)
+- Read path: **no LLM** in search; chunks use FTS+fuzzy/RRF, facts/entities use the hybrid ranker
 - Tests: unit (pure logic), `@pytest.mark.replay`, `@pytest.mark.integration` — LLM/embeddings via record/replay fixtures only
-- Authoritative spec: `docs/knowledge-base-specification.md`; testing policy: `docs/knowledge-base-testing-principles.md`
+- Authoritative docs: `docs/architecture/`; testing: `docs/development/testing.md`; public API: `docs/user/api-reference.md`
 
 ## Repo-specific review lens
 
@@ -38,8 +38,8 @@ Keep layer boundaries in mind:
 | `api/` | Thin facade; tenant guards; ingest lock; error mapping |
 | `models/` | Pydantic v2 DTOs; no I/O; validation rules for `source_type` / `source_actor` |
 | `graph/` | Cypher correctness; `tenant_id` in every match/write; DTO in/out; migrations not ad-hoc |
-| `pipeline/` | Extract → validate → resolve → temporal → persist per chunk; invariants I1–I7 |
-| `search/` | Pre-filter → BM25 + vector → RRF → cutoff; `ChunkHit` primary; no LLM |
+| `pipeline/` | Extract → classify → (summary ∥ facts) → persist per chunk |
+| `search/` | Pre-filter → FTS/vector → hybrid or RRF → cutoff; no LLM |
 | `clients/` | Injected interfaces; replay implementations for tests |
 | `tests/` | Correct markers; replay fixtures; no hand-written LLM mocks |
 
@@ -52,7 +52,7 @@ Keep layer boundaries in mind:
 | I3 | Unary facts as self-loop `Entity → Entity`; binary facts require distinct endpoints |
 | I4 | Entity auto-merge only at high confidence; gray zone → LLM |
 | I5 | Semantically same fact → one edge, union `source_chunk_uuids` |
-| I6 | Predicate contradiction → invalidation, not silent overwrite |
+| I6 | No fact validity windows or contradiction-invalidation writes |
 | I7 | Extract only from current chunk text |
 | I8 | All nodes/edges scoped by `tenant_id` |
 | I9 | One active ingest document per `tenant_id` |
@@ -68,7 +68,6 @@ Look for:
 - Validation rejections persisted to graph instead of `IngestReport.warnings`
 - Wrong resolve zone behavior (auto-merge below threshold, missing conservative create on LLM timeout)
 - Entity summary merge via string concat instead of LLM merge
-- Temporal logic that overwrites instead of invalidating (I6)
 - Missing or empty `source_chunk_uuids` on persist (I1)
 - Provenance copied from document metadata onto facts (should live on `RELATES_TO` only)
 - Incorrect handling of `source_type` / required `source_actor` for message types
@@ -99,10 +98,10 @@ Check for:
 
 Check for:
 
-- Breaking changes to `KnowledgeBase` public methods or return types (spec §9)
-- Missing typed errors (`TenantIngestBusyError`, `ValidationError`, …) or dropped `tenant_id` on errors
+- Breaking changes to `KnowledgeBase` public methods or return types (`docs/user/api-reference.md`)
+- Missing typed errors (`TenantIngestBusyError`, `AgentMemValidationError`, …) or dropped `tenant_id` on errors
 - Pydantic model changes that break callers or replay fixture fingerprints unintentionally
-- New config knobs without conservative defaults from spec
+- New config knobs without conservative defaults (`docs/architecture/configuration.md`)
 
 ### 5. Search read path
 
@@ -111,7 +110,7 @@ Check for:
 - LLM or cross-encoder calls in search/rerank
 - Missing pre-filter via `SearchFilters` / `allowed_chunk_uuids`
 - Wrong primary result unit (must favor `ChunkHit`)
-- RRF/cutoff/pre-filter ordering changes without justification
+- RRF vs hybrid-ranker mix-up (chunks/cross-scope use RRF; facts/entities use hybrid ranker)
 - Embedding or BM25 queries not scoped by tenant or allowed chunks
 
 ### 6. Async and concurrency

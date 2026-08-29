@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 from agentmem.config import MIN_FACT_LENGTH
 from agentmem.models.extraction import (
     CarryOverEntity,
@@ -6,7 +8,6 @@ from agentmem.models.extraction import (
 )
 from agentmem.pipeline.normalize import normalize_entity_name
 from agentmem.pipeline.short_id import CarryOverIdMapper
-from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
@@ -21,10 +22,10 @@ class _RemappedFactExtractItem:
 
 
 def resolve_entity_endpoint(
-        ref: str,
-        *,
-        entity_id_mapper: CarryOverIdMapper,
-        target_entities: list[CarryOverEntity],
+    ref: str,
+    *,
+    entity_id_mapper: CarryOverIdMapper,
+    target_entities: list[CarryOverEntity],
 ) -> str | None:
     stripped = ref.strip()
     resolved = entity_id_mapper.resolve_id(stripped)
@@ -33,9 +34,7 @@ def resolve_entity_endpoint(
 
     normalized = normalize_entity_name(stripped)
     matches = [
-        entity
-        for entity in target_entities
-        if normalize_entity_name(entity.name) == normalized
+        entity for entity in target_entities if normalize_entity_name(entity.name) == normalized
     ]
     if len(matches) == 1:
         return matches[0].uuid
@@ -43,19 +42,15 @@ def resolve_entity_endpoint(
 
 
 def remap_fact_llm_ids(
-        items: list[FactExtractLLMItem],
-        *,
-        fact_id_mapper: CarryOverIdMapper,
-        entity_id_mapper: CarryOverIdMapper,
-        target_entities: list[CarryOverEntity],
+    items: list[FactExtractLLMItem],
+    *,
+    fact_id_mapper: CarryOverIdMapper,
+    entity_id_mapper: CarryOverIdMapper,
+    target_entities: list[CarryOverEntity],
 ) -> list[_RemappedFactExtractItem]:
     remapped: list[_RemappedFactExtractItem] = []
     for item in items:
-        carry_over_uuid = (
-            fact_id_mapper.resolve_id(item.id)
-            if item.id is not None
-            else None
-        )
+        carry_over_uuid = fact_id_mapper.resolve_id(item.id) if item.id is not None else None
         remapped.append(
             _RemappedFactExtractItem(
                 fact=item.fact,
@@ -79,7 +74,7 @@ def remap_fact_llm_ids(
 
 
 def validate_fact_extract_batch(
-        items: list[_RemappedFactExtractItem],
+    items: list[_RemappedFactExtractItem],
 ) -> tuple[list[FactExtractChange], list[str]]:
     changes: list[FactExtractChange] = []
     warnings: list[str] = []
@@ -87,7 +82,7 @@ def validate_fact_extract_batch(
 
     for item in items:
         fact_text = item.fact.strip()
-        display_fact = item.fact if item.fact.strip() else item.fact
+        display_fact = item.fact
 
         if not fact_text:
             warnings.append(f"Fact rejected: empty fact text ({display_fact!r})")
@@ -108,15 +103,13 @@ def validate_fact_extract_batch(
 
         if item.source_uuid is None:
             warnings.append(
-                f"Fact rejected: unresolved source {item.source_ref!r} "
-                f"for fact {display_fact!r}",
+                f"Fact rejected: unresolved source {item.source_ref!r} for fact {display_fact!r}",
             )
             continue
 
         if item.target_uuid is None:
             warnings.append(
-                f"Fact rejected: unresolved target {item.target_ref!r} "
-                f"for fact {display_fact!r}",
+                f"Fact rejected: unresolved target {item.target_ref!r} for fact {display_fact!r}",
             )
             continue
 

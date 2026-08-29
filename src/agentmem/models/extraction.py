@@ -1,14 +1,16 @@
-from agentmem.models.llm_coerce import normalize_llm_null_sentinels
+from typing import (
+    Any,
+    Literal,
+)
+
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
     model_validator,
 )
-from typing import (
-    Any,
-    Literal,
-)
+
+from agentmem.models.llm_coerce import normalize_llm_null_sentinels
 
 
 class _LLMJsonBase(BaseModel):

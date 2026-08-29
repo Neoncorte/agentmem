@@ -1,3 +1,5 @@
+from neo4j import AsyncSession
+
 from agentmem.clients.protocols import (
     EmbedderClient,
     LLMClient,
@@ -36,13 +38,12 @@ from agentmem.pipeline.validate_fact_classify import (
     validate_fact_classify_batch,
 )
 from agentmem.search.service import search as run_search
-from neo4j import AsyncSession
 
 
 def _fact_to_classify_candidate(
-        fact: Fact,
-        *,
-        similarity_score: float | None = None,
+    fact: Fact,
+    *,
+    similarity_score: float | None = None,
 ) -> FactClassifyCandidate:
     return FactClassifyCandidate(
         uuid=fact.uuid,
@@ -68,14 +69,14 @@ def _fact_hit_to_classify_candidate(hit: FactHit) -> FactClassifyCandidate:
 
 
 async def _vector_fact_candidates(
-        graph: GraphSessionFactory,
-        embedder_client: EmbedderClient,
-        tenant_id: str,
-        fact_text: str,
-        *,
-        source_uuid: str,
-        target_uuid: str,
-        k: int = FACT_CANDIDATE_K,
+    graph: GraphSessionFactory,
+    embedder_client: EmbedderClient,
+    tenant_id: str,
+    fact_text: str,
+    *,
+    source_uuid: str,
+    target_uuid: str,
+    k: int = FACT_CANDIDATE_K,
 ) -> list[FactClassifyCandidate]:
     results = await run_search(
         graph,
@@ -92,7 +93,7 @@ async def _vector_fact_candidates(
         hit
         for hit in hits
         if hit.vector_score is not None
-           and endpoints_in_same_group(
+        and endpoints_in_same_group(
             hit.source_entity.uuid,
             hit.target_entity.uuid,
             source_uuid,
@@ -108,13 +109,13 @@ async def _vector_fact_candidates(
 
 
 async def retrieve_candidates_for_changes(
-        session: AsyncSession,
-        graph: GraphSessionFactory,
-        embedder_client: EmbedderClient,
-        tenant_id: str,
-        changes: list[FactExtractChange],
-        *,
-        k: int = FACT_CANDIDATE_K,
+    session: AsyncSession,
+    graph: GraphSessionFactory,
+    embedder_client: EmbedderClient,
+    tenant_id: str,
+    changes: list[FactExtractChange],
+    *,
+    k: int = FACT_CANDIDATE_K,
 ) -> list[list[FactClassifyCandidate]]:
     if not changes:
         return []
@@ -165,8 +166,8 @@ async def retrieve_candidates_for_changes(
 
 
 def _build_matched_facts(
-        prev_chunk_facts: list[CarryOverFact],
-        candidates_by_change: list[list[FactClassifyCandidate]],
+    prev_chunk_facts: list[CarryOverFact],
+    candidates_by_change: list[list[FactClassifyCandidate]],
 ) -> dict[str, CarryOverFact | FactClassifyCandidate]:
     matched: dict[str, CarryOverFact | FactClassifyCandidate] = {}
     for fact in prev_chunk_facts:
@@ -178,16 +179,16 @@ def _build_matched_facts(
 
 
 def _build_known_hashes_in_group(
-        prev_chunk_facts: list[CarryOverFact],
-        candidates_by_change: list[list[FactClassifyCandidate]],
+    prev_chunk_facts: list[CarryOverFact],
+    candidates_by_change: list[list[FactClassifyCandidate]],
 ) -> dict[tuple[str, str, str], str]:
     known: dict[tuple[str, str, str], str] = {}
 
     def _register(
-            source_uuid: str,
-            target_uuid: str,
-            fact_text: str,
-            fact_uuid: str,
+        source_uuid: str,
+        target_uuid: str,
+        fact_text: str,
+        fact_uuid: str,
     ) -> None:
         fact_hash = compute_fact_hash(fact_text)
         known[(source_uuid, target_uuid, fact_hash)] = fact_uuid
@@ -209,8 +210,8 @@ def _build_known_hashes_in_group(
 
 
 def _align_classify_response(
-        facts: list[FactClassifyLLMItem],
-        changes: list[FactExtractChange],
+    facts: list[FactClassifyLLMItem],
+    changes: list[FactExtractChange],
 ) -> tuple[list[FactClassifyLLMItem], list[str]]:
     warnings: list[str] = []
     expected = len(changes)
@@ -228,24 +229,23 @@ def _align_classify_response(
 
     for index in range(actual, expected):
         warnings.append(
-            f"Fact classify batch missing item for change {changes[index].fact!r} "
-            f"(index {index})",
+            f"Fact classify batch missing item for change {changes[index].fact!r} (index {index})",
         )
     return facts, warnings
 
 
 async def classify_facts_from_chunk(
-        *,
-        session: AsyncSession,
-        graph: GraphSessionFactory,
-        llm_client: LLMClient,
-        embedder_client: EmbedderClient,
-        tenant_id: str,
-        changes: list[FactExtractChange],
-        prev_chunk_facts: list[CarryOverFact],
-        target_entities: list[CarryOverEntity],
-        domain_vocabulary: DomainVocabulary | None = None,
-        candidates_by_change: list[list[FactClassifyCandidate]] | None = None,
+    *,
+    session: AsyncSession,
+    graph: GraphSessionFactory,
+    llm_client: LLMClient,
+    embedder_client: EmbedderClient,
+    tenant_id: str,
+    changes: list[FactExtractChange],
+    prev_chunk_facts: list[CarryOverFact],
+    target_entities: list[CarryOverEntity],
+    domain_vocabulary: DomainVocabulary | None = None,
+    candidates_by_change: list[list[FactClassifyCandidate]] | None = None,
 ) -> FactClassifyResult:
     if not changes:
         return FactClassifyResult(
@@ -265,11 +265,7 @@ async def classify_facts_from_chunk(
         raise ValueError(
             "candidates_by_change length must match changes",
         )
-    flat_candidates = [
-        candidate
-        for candidates in candidates_by_change
-        for candidate in candidates
-    ]
+    flat_candidates = [candidate for candidates in candidates_by_change for candidate in candidates]
     id_mapper = build_fact_classify_id_mapper(
         flat_candidates,
         prev_chunk_facts,
@@ -282,9 +278,11 @@ async def classify_facts_from_chunk(
         candidates_by_change,
     )
     target_entity_uuids = {entity.uuid for entity in target_entities}
-    graph_predicates, predicate_vocab_capped, predicate_vocab_total = (
-        await graph_facts.list_predicates_for_classify_prompt(session, tenant_id)
-    )
+    (
+        graph_predicates,
+        predicate_vocab_capped,
+        predicate_vocab_total,
+    ) = await graph_facts.list_predicates_for_classify_prompt(session, tenant_id)
     recommended_predicates = (
         domain_vocabulary.recommended_predicates
         if domain_vocabulary is not None and domain_vocabulary.has_predicates()

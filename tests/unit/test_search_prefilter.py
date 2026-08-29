@@ -1,4 +1,11 @@
+from datetime import (
+    UTC,
+    datetime,
+)
+
 import pytest
+from pydantic import ValidationError
+
 from agentmem.graph.prefilter import (
     _build_document_predicates,
     filters_require_pre_filter,
@@ -9,11 +16,6 @@ from agentmem.models.search import (
     DateRange,
     SearchFilters,
 )
-from datetime import (
-    UTC,
-    datetime,
-)
-from pydantic import ValidationError
 
 
 def test_filters_require_pre_filter_detects_metadata():

@@ -13,10 +13,10 @@ from agentmem.pipeline.validate_entity_summary_gen import (
 
 
 async def generate_entity_summaries_from_chunk(
-        *,
-        llm_client: LLMClient,
-        chunk_text: str,
-        target_entities: list[CarryOverEntity],
+    *,
+    llm_client: LLMClient,
+    chunk_text: str,
+    target_entities: list[CarryOverEntity],
 ) -> EntitySummaryGenResult:
     current_summaries = {entity.uuid: entity.summary for entity in target_entities}
     expected_uuids = frozenset(current_summaries)

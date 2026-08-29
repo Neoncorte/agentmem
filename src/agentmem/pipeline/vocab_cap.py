@@ -2,9 +2,9 @@
 
 
 def apply_vocab_cap(
-        frequencies: list[tuple[str, int]],
-        *,
-        cap: int,
+    frequencies: list[tuple[str, int]],
+    *,
+    cap: int,
 ) -> list[str]:
     """Return vocabulary labels for a classify prompt.
 

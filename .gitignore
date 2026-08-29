@@ -11,6 +11,7 @@ tests/fixtures/.prune-trash/
 __pycache__/
 *.py[cod]
 .venv/
+.ruff_cache/
 
 # Temporaty tuning dirs
 researches

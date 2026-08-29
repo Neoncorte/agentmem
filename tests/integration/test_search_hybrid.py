@@ -1,20 +1,20 @@
 import pytest
-
-from agentmem.models.enums import (
-    ContentType,
-    SourceType,
-)
 from tests.helpers import (
     REFERENCE_TIME,
     load_document,
     load_expected,
 )
 
+from agentmem.models.enums import (
+    ContentType,
+    SourceType,
+)
+
 
 @pytest.mark.integration
 async def test_search_hybrid_entity_hit_merges_channels_and_materializes_chunk(
-        knowledge_base,
-        tenant_id,
+    knowledge_base,
+    tenant_id,
 ):
     await knowledge_base.add_document(
         load_document("neoncorte_about.md"),
@@ -33,13 +33,9 @@ async def test_search_hybrid_entity_hit_merges_channels_and_materializes_chunk(
     )
 
     assert results.entities
+    assert any("Neoncorte" in hit.entity.canonical_name for hit in results.entities)
     assert any(
-        "Neoncorte" in hit.entity.canonical_name
-        for hit in results.entities
-    )
-    assert any(
-        "fulltext" in hit.matched_via or "vector" in hit.matched_via
-        for hit in results.entities
+        "fulltext" in hit.matched_via or "vector" in hit.matched_via for hit in results.entities
     )
     assert results.chunks
     assert any("entity_provenance" in hit.matched_via for hit in results.chunks)
@@ -47,8 +43,8 @@ async def test_search_hybrid_entity_hit_merges_channels_and_materializes_chunk(
 
 @pytest.mark.integration
 async def test_search_hybrid_fact_hit_includes_fulltext_and_materialized_chunk(
-        knowledge_base,
-        tenant_id,
+    knowledge_base,
+    tenant_id,
 ):
     await knowledge_base.add_document(
         load_document("company_info.json"),
@@ -67,15 +63,17 @@ async def test_search_hybrid_fact_hit_includes_fulltext_and_materialized_chunk(
     )
 
     assert results.facts
-    assert any("fulltext" in hit.matched_via or "vector" in hit.matched_via for hit in results.facts)
+    assert any(
+        "fulltext" in hit.matched_via or "vector" in hit.matched_via for hit in results.facts
+    )
     assert results.chunks
     assert any("fact_provenance" in hit.matched_via for hit in results.chunks)
 
 
 @pytest.mark.integration
 async def test_search_default_scope_includes_structured_and_materialized_chunks(
-        knowledge_base,
-        tenant_id,
+    knowledge_base,
+    tenant_id,
 ):
     expected = load_expected("company_info.yaml")
     await knowledge_base.add_document(
@@ -94,8 +92,6 @@ async def test_search_default_scope_includes_structured_and_materialized_chunks(
     returned = len(results.chunks) + len(results.entities) + len(results.facts)
     assert results.total_candidates >= returned
     structured_channels = {
-        channel
-        for hit in results.entities + results.facts
-        for channel in hit.matched_via
+        channel for hit in results.entities + results.facts for channel in hit.matched_via
     }
     assert structured_channels.intersection({"fulltext", "vector"})

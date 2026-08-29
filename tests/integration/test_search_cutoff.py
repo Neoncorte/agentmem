@@ -1,4 +1,9 @@
 import pytest
+from tests.helpers import (
+    REFERENCE_TIME,
+    load_document,
+    load_expected,
+)
 
 from agentmem.config import (
     HYBRID_ABSOLUTE_FLOOR,
@@ -8,11 +13,6 @@ from agentmem.config import (
 from agentmem.models.enums import (
     ContentType,
     SourceType,
-)
-from tests.helpers import (
-    REFERENCE_TIME,
-    load_document,
-    load_expected,
 )
 
 
@@ -66,8 +66,8 @@ async def test_search_hybrid_scores_are_ordered_and_non_negative(knowledge_base,
 
 @pytest.mark.integration
 async def test_search_chunks_only_uses_fuzzy_scores_and_cutoff(
-        knowledge_base,
-        tenant_id,
+    knowledge_base,
+    tenant_id,
 ):
     await knowledge_base.add_document(
         load_document("company_info.json"),

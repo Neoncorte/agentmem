@@ -11,8 +11,9 @@ alwaysApply: true
 
 Authoritative design docs (when provided or requested):
 
-- `docs/knowledge-base-specification.md` — data model, pipeline, API, invariants I1–I9
-- `docs/knowledge-base-testing-principles.md` — record/replay, unit + integration, CI policy
+- `docs/architecture/` — data model, ingest pipeline, search, multi-tenancy, provenance
+- `docs/development/testing.md` — record/replay, unit + integration, CI policy
+- `docs/user/` — public API (usage guide, quickstart, API reference)
 
 User task instructions take priority over documentation.
 
@@ -20,9 +21,9 @@ User task instructions take priority over documentation.
 
 | Path | Purpose |
 |------|---------|
-| `agentmem/` | Library source (public `KnowledgeBase` API and internals) |
+| `src/agentmem/` | Library source (public `KnowledgeBase` API and internals) |
 | `tests/` | pytest suite, `fixtures/` (LLM, embeddings, documents, expected) |
-| `docs/` | Specification and planning docs |
+| `docs/` | Published docs (`user/`, `architecture/`, `development/`) |
 | `docs/<FEATURE_NAME>/` | Per-feature `feature-spec.md`, `implementation-spec.md`, `code-review.md` |
 | `code_samples/` | Reference snippets (not production code) |
 
@@ -33,7 +34,7 @@ Package manager: **`uv`**. Never edit `pyproject.toml` directly — use `uv add`
 - **Chunk-first pipeline:** extract → validate → resolve → persist **per chunk**, sequentially; no document-level batch dedup in memory
 - **Multi-tenancy:** every read/write requires `tenant_id`; every Cypher query scopes by `tenant_id`
 - **Tenant ingest lock:** one active `add_document` per `tenant_id` (in-process `asyncio.Lock` in v1)
-- **No LLM on read path:** search uses BM25 + vector + RRF + cutoff only
+- **No LLM on read path:** search uses BM25 + vector + hybrid ranker (facts/entities) or RRF (chunks) + cutoff only
 - **Provenance:** facts carry `source_chunk_uuids` on `RELATES_TO`; document metadata is not copied onto facts
 - **Explicit source descriptor:** `source_type` + `source_actor` on `Document`; no dialog parsing inside the library
 

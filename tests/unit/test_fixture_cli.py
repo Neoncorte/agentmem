@@ -1,5 +1,4 @@
 import pytest
-
 from tests.testutils.fixture_cli import (
     build_parser,
     main,

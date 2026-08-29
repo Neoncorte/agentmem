@@ -1,4 +1,9 @@
 import pytest
+from tests.helpers import (
+    REFERENCE_TIME,
+    load_document,
+)
+
 from agentmem.config import (
     ENTITY_CANDIDATE_K,
     MIN_VECTOR_SCORE,
@@ -11,19 +16,16 @@ from agentmem.models.enums import (
 from agentmem.pipeline.classify_candidates import classify_candidate_fetch_limit
 from agentmem.pipeline.classify_entities import retrieve_entity_candidates
 from agentmem.pipeline.normalize import normalize_entity_name
-from tests.helpers import (
-    REFERENCE_TIME,
-    load_document,
-)
 
 
 @pytest.mark.integration
 async def test_entity_classify_exact_short_circuit_skips_hybrid_search(
-        knowledge_base, graph_store,
-        tenant_id,
-        neo4j_driver,
-        replay_embedder,
-        monkeypatch,
+    knowledge_base,
+    graph_store,
+    tenant_id,
+    neo4j_driver,
+    replay_embedder,
+    monkeypatch,
 ):
     entity = await graph_store.create_entity(
         tenant_id,
@@ -65,10 +67,11 @@ async def test_entity_classify_exact_short_circuit_skips_hybrid_search(
 
 @pytest.mark.integration
 async def test_entity_classify_hybrid_matches_search_entities_scope(
-        knowledge_base, graph_store,
-        tenant_id,
-        replay_embedder,
-        neo4j_driver,
+    knowledge_base,
+    graph_store,
+    tenant_id,
+    replay_embedder,
+    neo4j_driver,
 ):
     await knowledge_base.add_document(
         load_document("company_info.json"),

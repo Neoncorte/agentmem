@@ -1,3 +1,5 @@
+from neo4j import AsyncSession
+
 from agentmem.clients.protocols import (
     EmbedderClient,
     LLMClient,
@@ -19,20 +21,19 @@ from agentmem.pipeline.validate_entity_extract import (
     remap_llm_ids,
     validate_entity_extract_batch,
 )
-from neo4j import AsyncSession
 
 
 async def extract_entities_from_chunk(
-        *,
-        session: AsyncSession,
-        graph: GraphSessionFactory,
-        llm_client: LLMClient,
-        embedder_client: EmbedderClient,
-        tenant_id: str,
-        chunk_text: str,
-        prev_chunk_entities: list[CarryOverEntity],
-        domain_vocabulary: DomainVocabulary | None = None,
-        section_path: str | None = None,
+    *,
+    session: AsyncSession,
+    graph: GraphSessionFactory,
+    llm_client: LLMClient,
+    embedder_client: EmbedderClient,
+    tenant_id: str,
+    chunk_text: str,
+    prev_chunk_entities: list[CarryOverEntity],
+    domain_vocabulary: DomainVocabulary | None = None,
+    section_path: str | None = None,
 ) -> EntityExtractResult:
     search_hits = await search_entity_extract_hint(
         graph,
@@ -45,9 +46,7 @@ async def extract_entities_from_chunk(
         search_hits,
     )
     prev_uuids = {entity.uuid for entity in prev_chunk_entities}
-    graph_similar_entities = [
-        entity for entity in carry_over_hint if entity.uuid not in prev_uuids
-    ]
+    graph_similar_entities = [entity for entity in carry_over_hint if entity.uuid not in prev_uuids]
     id_mapper = build_carry_over_id_mapper(carry_over_hint)
     recommended_entity_types = (
         domain_vocabulary.recommended_entity_types

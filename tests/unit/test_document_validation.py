@@ -1,8 +1,9 @@
 import pytest
+from pydantic import ValidationError
+
 from agentmem.models.document import DocumentCreate
 from agentmem.models.enums import SourceType
 from agentmem.models.errors import AgentMemValidationError
-from pydantic import ValidationError
 
 
 def test_document_create_allows_file_without_source_actor():

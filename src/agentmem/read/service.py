@@ -37,8 +37,8 @@ def _entity_to_summary(entity: Entity) -> EntitySummary:
 
 
 def _entity_with_facts(
-        entity: Entity,
-        fact_rows: list[tuple[Fact, Entity, Entity]],
+    entity: Entity,
+    fact_rows: list[tuple[Fact, Entity, Entity]],
 ) -> EntityWithFacts:
     fact_summaries = [
         EntityFactSummary(
@@ -62,11 +62,11 @@ def _entity_with_facts(
 
 
 async def get_entity_with_facts(
-        graph: GraphSessionFactory,
-        tenant_id: str,
-        entity_uuid: str,
-        *,
-        facts_limit: int = DEFAULT_ENTITY_FACTS_LIMIT,
+    graph: GraphSessionFactory,
+    tenant_id: str,
+    entity_uuid: str,
+    *,
+    facts_limit: int = DEFAULT_ENTITY_FACTS_LIMIT,
 ) -> EntityWithFacts:
     if facts_limit <= 0:
         raise AgentMemValidationError("facts_limit must be positive")
@@ -82,9 +82,9 @@ async def get_entity_with_facts(
 
 
 async def get_fact_with_provenance(
-        graph: GraphSessionFactory,
-        tenant_id: str,
-        fact_uuid: str,
+    graph: GraphSessionFactory,
+    tenant_id: str,
+    fact_uuid: str,
 ) -> FactWithProvenance:
     async with graph.session() as session:
         fact = await facts.get_fact(session, tenant_id, fact_uuid)
@@ -96,8 +96,7 @@ async def get_fact_with_provenance(
             chunk_uuids=list(fact.source_chunk_uuids),
         )
         source_citations = [
-            format_source_citation(document, chunk)
-            for _, chunk, document in chunk_pairs
+            format_source_citation(document, chunk) for _, chunk, document in chunk_pairs
         ]
         return FactWithProvenance(
             fact_uuid=fact.uuid,
@@ -128,9 +127,9 @@ def _chunk_detail_from_nodes(document, chunk) -> ChunkDetail:
 
 
 async def get_chunk_detail(
-        graph: GraphSessionFactory,
-        tenant_id: str,
-        chunk_uuid: str,
+    graph: GraphSessionFactory,
+    tenant_id: str,
+    chunk_uuid: str,
 ) -> ChunkDetail:
     async with graph.session() as session:
         chunk, document = await load_chunk_document_pair(
@@ -142,9 +141,9 @@ async def get_chunk_detail(
 
 
 async def get_document_with_content(
-        graph: GraphSessionFactory,
-        tenant_id: str,
-        document_uuid: str,
+    graph: GraphSessionFactory,
+    tenant_id: str,
+    document_uuid: str,
 ) -> DocumentWithContent:
     async with graph.session() as session:
         document = await documents.get_document(session, tenant_id, document_uuid)

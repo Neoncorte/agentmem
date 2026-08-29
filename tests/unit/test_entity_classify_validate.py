@@ -12,11 +12,11 @@ from agentmem.pipeline.validate_entity_classify import (
 
 
 def _validate(
-        items: list[EntityClassifyLLMItem],
-        *,
-        carry_over: list[CarryOverEntity] | None = None,
-        candidates: list[EntityClassifyCandidate] | None = None,
-        changes: list[EntityExtractChange] | None = None,
+    items: list[EntityClassifyLLMItem],
+    *,
+    carry_over: list[CarryOverEntity] | None = None,
+    candidates: list[EntityClassifyCandidate] | None = None,
+    changes: list[EntityExtractChange] | None = None,
 ):
     carry_over = carry_over or []
     candidates = list(candidates or [])
@@ -77,43 +77,49 @@ def test_insert_empty_qualifier_filled_from_change_by_name():
 
 
 def test_rejects_insert_with_id():
-    classified, warnings = _validate([
-        EntityClassifyLLMItem(
-            action="insert",
-            id="00000001",
-            name="New Entity",
-            qualifier="Summary.",
-            entity_type="Company",
-        ),
-    ])
+    classified, warnings = _validate(
+        [
+            EntityClassifyLLMItem(
+                action="insert",
+                id="00000001",
+                name="New Entity",
+                qualifier="Summary.",
+                entity_type="Company",
+            ),
+        ]
+    )
     assert not classified
     assert any("insert action must not include id" in warning for warning in warnings)
 
 
 def test_rejects_insert_without_entity_type():
-    classified, warnings = _validate([
-        EntityClassifyLLMItem.model_construct(
-            action="insert",
-            id=None,
-            name="New Entity",
-            qualifier="Summary.",
-            entity_type="  ",
-        ),
-    ])
+    classified, warnings = _validate(
+        [
+            EntityClassifyLLMItem.model_construct(
+                action="insert",
+                id=None,
+                name="New Entity",
+                qualifier="Summary.",
+                entity_type="  ",
+            ),
+        ]
+    )
     assert not classified
     assert any("empty entity_type" in warning for warning in warnings)
 
 
 def test_rejects_orphan_merge_id():
-    classified, warnings = _validate([
-        EntityClassifyLLMItem(
-            action="merge",
-            id="deadbeef",
-            name="Acme Corp",
-            qualifier=None,
-            entity_type="Company",
-        ),
-    ])
+    classified, warnings = _validate(
+        [
+            EntityClassifyLLMItem(
+                action="merge",
+                id="deadbeef",
+                name="Acme Corp",
+                qualifier=None,
+                entity_type="Company",
+            ),
+        ]
+    )
     assert not classified
     assert any("unresolved id" in warning for warning in warnings)
 
@@ -149,29 +155,33 @@ def test_merge_with_field_changes_resolves_to_update():
 
 
 def test_rejects_empty_name():
-    classified, warnings = _validate([
-        EntityClassifyLLMItem(
-            action="insert",
-            id=None,
-            name="  ",
-            qualifier="Summary.",
-            entity_type="Company",
-        ),
-    ])
+    classified, warnings = _validate(
+        [
+            EntityClassifyLLMItem(
+                action="insert",
+                id=None,
+                name="  ",
+                qualifier="Summary.",
+                entity_type="Company",
+            ),
+        ]
+    )
     assert not classified
     assert any("empty name" in warning for warning in warnings)
 
 
 def test_rejects_invalid_action():
-    classified, warnings = _validate([
-        EntityClassifyLLMItem.model_construct(
-            action="update",
-            id=None,
-            name="Acme Corp",
-            qualifier="Summary.",
-            entity_type="Company",
-        ),
-    ])
+    classified, warnings = _validate(
+        [
+            EntityClassifyLLMItem.model_construct(
+                action="update",
+                id=None,
+                name="Acme Corp",
+                qualifier="Summary.",
+                entity_type="Company",
+            ),
+        ]
+    )
     assert not classified
     assert any("invalid action" in warning for warning in warnings)
 
@@ -235,15 +245,17 @@ def test_merge_assigns_entity_type_when_candidate_has_none_resolves_to_update():
 
 
 def test_rejects_insert_without_matching_change_for_qualifier():
-    classified, warnings = _validate([
-        EntityClassifyLLMItem(
-            action="insert",
-            id=None,
-            name="Unknown Entity",
-            qualifier=None,
-            entity_type="Company",
-        ),
-    ])
+    classified, warnings = _validate(
+        [
+            EntityClassifyLLMItem(
+                action="insert",
+                id=None,
+                name="Unknown Entity",
+                qualifier=None,
+                entity_type="Company",
+            ),
+        ]
+    )
     assert not classified
     assert any("no matching insert change by name" in warning for warning in warnings)
 

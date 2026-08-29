@@ -31,9 +31,9 @@ def test_no_unused_replay_fixtures(pytestconfig):
 
     unused = unused_replay_fixtures(replay_accessed_fixtures())
     assert not unused, (
-            "Unused replay fixtures:\n"
-            + format_unused(unused)
-            + "\n\nPreview: uv run prune-fixtures"
-            + "\nMove:    uv run prune-fixtures --apply --verify-after  # after green `uv run pytest -q`"
-            + "\nUndo:    uv run restore-fixtures --latest"
+        "Unused replay fixtures:\n"
+        + format_unused(unused)
+        + "\n\nPreview: uv run prune-fixtures"
+        + "\nMove:    uv run prune-fixtures --apply --verify-after  # after green `uv run pytest -q`"
+        + "\nUndo:    uv run restore-fixtures --latest"
     )

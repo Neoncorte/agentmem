@@ -1,6 +1,7 @@
 import pytest
-from agentmem.clients.protocols import ChatMessage
 from pydantic import BaseModel
+
+from agentmem.clients.protocols import ChatMessage
 
 
 class HelloResponse(BaseModel):

@@ -10,11 +10,12 @@ from datetime import (
     datetime,
 )
 from pathlib import Path
+from typing import Any
+
 from tests.testutils.replay import (
     read_replay_access_log,
     replay_accessed,
 )
-from typing import Any
 
 TESTS_ROOT = Path(__file__).resolve().parent
 FIXTURES_ROOT = TESTS_ROOT / "fixtures"
@@ -63,18 +64,14 @@ def _on_disk_json(kind: str) -> set[str]:
 def unused_document_fixtures() -> list[Path]:
     referenced = referenced_document_fixtures()
     return sorted(
-        path
-        for path in DOCUMENTS_DIR.glob("*")
-        if path.is_file() and path.name not in referenced
+        path for path in DOCUMENTS_DIR.glob("*") if path.is_file() and path.name not in referenced
     )
 
 
 def unused_expected_fixtures() -> list[Path]:
     referenced = referenced_expected_fixtures()
     return sorted(
-        path
-        for path in EXPECTED_DIR.glob("*")
-        if path.is_file() and path.name not in referenced
+        path for path in EXPECTED_DIR.glob("*") if path.is_file() and path.name not in referenced
     )
 
 
@@ -110,11 +107,11 @@ def is_full_suite_run(config) -> bool:
 
 
 def save_replay_access_manifest(
-        accessed: set[tuple[str, str]],
-        *,
-        full_suite: bool,
-        tests_collected: int,
-        pytest_exitstatus: int,
+    accessed: set[tuple[str, str]],
+    *,
+    full_suite: bool,
+    tests_collected: int,
+    pytest_exitstatus: int,
 ) -> None:
     log_accessed = read_replay_access_log()
     merged = accessed | log_accessed
@@ -201,9 +198,9 @@ def list_prune_trash_sessions() -> list[Path]:
 
 
 def restore_prune_trash_session(
-        session: Path,
-        *,
-        overwrite: bool = False,
+    session: Path,
+    *,
+    overwrite: bool = False,
 ) -> tuple[int, int]:
     """Move files from a trash session back into tests/fixtures/."""
     restored = 0

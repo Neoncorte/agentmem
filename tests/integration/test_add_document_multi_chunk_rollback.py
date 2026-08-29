@@ -1,4 +1,10 @@
 import pytest
+from tests.helpers import (
+    REFERENCE_TIME,
+    count_nodes,
+    document_exists,
+    load_document,
+)
 
 from agentmem.graph import documents as graph_documents
 from agentmem.models.entity import EntityCreate
@@ -7,19 +13,14 @@ from agentmem.models.enums import (
     SourceType,
 )
 from agentmem.pipeline import ingest as ingest_module
-from tests.helpers import (
-    REFERENCE_TIME,
-    count_nodes,
-    document_exists,
-    load_document,
-)
 
 
 @pytest.mark.integration
 async def test_add_document_multi_chunk_compensating_rollback(
-        knowledge_base, graph_store,
-        tenant_id,
-        monkeypatch,
+    knowledge_base,
+    graph_store,
+    tenant_id,
+    monkeypatch,
 ):
     preexisting = await graph_store.create_entity(
         tenant_id,
@@ -71,9 +72,10 @@ async def test_add_document_multi_chunk_compensating_rollback(
 
 @pytest.mark.integration
 async def test_add_document_multi_chunk_rollback_failure_preserves_original_error(
-        knowledge_base, graph_store,
-        tenant_id,
-        monkeypatch,
+    knowledge_base,
+    graph_store,
+    tenant_id,
+    monkeypatch,
 ):
     call_count = 0
     original_persist = ingest_module._persist_tx

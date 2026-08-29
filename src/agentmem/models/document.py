@@ -1,9 +1,6 @@
-from agentmem.models.common import validate_source_actor
-from agentmem.models.enums import (
-    ContentType,
-    SourceType,
-)
 from datetime import datetime
+from typing import Any
+
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -11,7 +8,12 @@ from pydantic import (
     field_validator,
     model_validator,
 )
-from typing import Any
+
+from agentmem.models.common import validate_source_actor
+from agentmem.models.enums import (
+    ContentType,
+    SourceType,
+)
 
 
 class Document(BaseModel):

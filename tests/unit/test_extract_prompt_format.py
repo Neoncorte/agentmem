@@ -41,18 +41,14 @@ _CHUNK_TEXT = "Neoncorte Bio partners with Nebius for Startups."
 def test_format_current_chunk_text_block_uses_xml_tags():
     block = format_current_chunk_text_block("Line one.\nLine two.")
     assert block == (
-        "Current chunk text:\n"
-        "<current_chunk_text>\n"
-        "Line one.\n"
-        "Line two.\n"
-        "</current_chunk_text>"
+        "Current chunk text:\n<current_chunk_text>\nLine one.\nLine two.\n</current_chunk_text>"
     )
 
 
 def _entity_messages(
-        *,
-        prev_chunk_entities: list[CarryOverEntity],
-        graph_similar_entities: list[CarryOverEntity],
+    *,
+    prev_chunk_entities: list[CarryOverEntity],
+    graph_similar_entities: list[CarryOverEntity],
 ) -> tuple[str, str]:
     carry_over = prev_chunk_entities + graph_similar_entities
     id_mapper = build_carry_over_id_mapper(carry_over)
@@ -79,7 +75,9 @@ def test_entity_extract_user_includes_both_reference_sections():
     assert "Reference list (previous chunk):" in user
     assert "Reference list (similar entities from graph):" in user
     prev_block = user.split("Reference list (previous chunk):\n", maxsplit=1)[1]
-    prev_block = prev_block.split("\n\nReference list (similar entities from graph):\n", maxsplit=1)[0]
+    prev_block = prev_block.split(
+        "\n\nReference list (similar entities from graph):\n", maxsplit=1
+    )[0]
     graph_block = user.split("Reference list (similar entities from graph):\n", maxsplit=1)[1]
     graph_block = graph_block.split("\n\nCurrent chunk text:\n", maxsplit=1)[0]
     assert json.loads(prev_block.strip()) == [
@@ -108,10 +106,7 @@ def test_entity_extract_system_has_blank_lines_between_sections():
     assert "knowledge graph. Entities you return are endpoints" in system
     assert "such a relationship.\n\nENTITY RULES:" in system
     assert "When in doubt, do NOT extract the entity.\n\nEXAMPLES:" in system
-    assert (
-            "Example 2 — deictic org carry-over vs. new generic compound entity\n"
-            in system
-    )
+    assert "Example 2 — deictic org carry-over vs. new generic compound entity\n" in system
     assert "unrelated business\n\nOUTPUT DISCIPLINE:" in system
     assert "ENTITY RULES:\n\nScope and grounding" in system
     assert "Reference lists and deictic carry-over" in system
@@ -120,9 +115,9 @@ def test_entity_extract_system_has_blank_lines_between_sections():
 
 
 def _fact_messages(
-        *,
-        target_entities: list[CarryOverEntity],
-        prev_chunk_facts: list[CarryOverFact] | None = None,
+    *,
+    target_entities: list[CarryOverEntity],
+    prev_chunk_facts: list[CarryOverFact] | None = None,
 ) -> tuple[str, str]:
     prev_chunk_facts = prev_chunk_facts or []
     entity_id_mapper = build_entity_id_mapper(target_entities)
@@ -193,7 +188,9 @@ def test_fact_extract_user_includes_prev_facts_section_only_when_non_empty():
         prev_chunk_facts=[prev_fact],
     )
     assert "Facts from the previous chunk (use id only for updates):" in user
-    facts_block = user.split("Facts from the previous chunk (use id only for updates):\n", maxsplit=1)[1]
+    facts_block = user.split(
+        "Facts from the previous chunk (use id only for updates):\n", maxsplit=1
+    )[1]
     facts_block = facts_block.split("\n\nCurrent chunk text:\n", maxsplit=1)[0]
     assert json.loads(facts_block.strip()) == [
         {

@@ -16,7 +16,9 @@ def test_fact_classify_prompt_uses_short_entity_ids_not_uuids():
 
     target_entities = [
         CarryOverEntity(uuid=_ALICE, name="Nikolay Russkikh", qualifier="CEO", summary="CEO"),
-        CarryOverEntity(uuid=_NEONCORTE, name="Neoncorte Bio", qualifier="Biotech", summary="Biotech"),
+        CarryOverEntity(
+            uuid=_NEONCORTE, name="Neoncorte Bio", qualifier="Biotech", summary="Biotech"
+        ),
     ]
     entity_id_mapper = build_entity_id_mapper(target_entities)
     changes = [
@@ -34,7 +36,9 @@ def test_fact_classify_prompt_uses_short_entity_ids_not_uuids():
         predicates=["WORKS_AT"],
     )
     user = messages[1].content
-    changes_block = user.split("Fact changes to classify:\n", maxsplit=1)[1].split("\n\n", maxsplit=1)[0]
+    changes_block = user.split("Fact changes to classify:\n", maxsplit=1)[1].split(
+        "\n\n", maxsplit=1
+    )[0]
     payload = json.loads(changes_block)
     assert payload[0]["source_id"] == "e1"
     assert payload[0]["target_id"] == "e2"
