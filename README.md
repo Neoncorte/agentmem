@@ -89,6 +89,17 @@ docker compose -f docker-compose.agentmem-test.yml up -d
 
 Full walkthrough: **[quickstart](docs/user/quickstart.md)**. Public API: **[usage guide](docs/user/usage-guide.md)**.
 
+## MCP server
+
+Expose search and read tools (and optional ingest) to LLM clients via [Model Context Protocol](https://modelcontextprotocol.io):
+
+```bash
+export OPENAI_API_KEY=sk-...
+docker compose -f mcp/docker-compose.yml up --build
+```
+
+HTTP endpoint: `http://localhost:8000/mcp`. Details: **[mcp/README.md](mcp/README.md)**.
+
 ## Documentation
 
 | | |

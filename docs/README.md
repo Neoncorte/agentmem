@@ -20,6 +20,10 @@ New here? Start with the [quickstart](user/quickstart.md), then the [usage guide
 2. [Usage guide](user/usage-guide.md) — public API, parameters, errors
 3. [API reference](user/api-reference.md) — methods, models, source files
 
+## MCP server
+
+For LLM clients (Cursor, Claude Desktop, custom agents), use the bundled MCP server: [mcp/README.md](../mcp/README.md). Docker Compose starts Neo4j and the FastMCP HTTP endpoint together.
+
 ## Understand or extend
 
 **Architecture**

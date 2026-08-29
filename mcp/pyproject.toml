@@ -1,0 +1,54 @@
+[project]
+name = "agentmem-mcp"
+version = "0.1.0"
+description = "Model Context Protocol server for agentmem knowledge base"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "agentmem",
+    "fastmcp>=2.12.0",
+    "neo4j>=6.2.0",
+    "python-dotenv>=1.0.0",
+]
+
+[project.scripts]
+agentmem-mcp = "agentmem_mcp.server:main"
+
+[build-system]
+requires = ["hatchling>=1.27.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agentmem_mcp"]
+
+[tool.uv.sources]
+agentmem = { path = "..", editable = true }
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
+    "testcontainers>=4.14.2",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+pythonpath = ["src", "..", "tests"]
+testpaths = ["tests"]
+markers = [
+    "integration: tests requiring Neo4j",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "ASYNC", "RUF"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["agentmem_mcp", "agentmem"]
