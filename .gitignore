@@ -13,5 +13,4 @@ __pycache__/
 .venv/
 
 # Temporaty tuning dirs
-docs/e2e_results
 researches

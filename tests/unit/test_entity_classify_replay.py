@@ -88,6 +88,39 @@ async def test_classify_empty_insert_changes_is_noop():
     assert result.warnings == []
 
 
+def test_entity_classify_prompt_adds_note_when_candidate_name_matches_change():
+    changes = [
+        EntityExtractChange(action="insert", name="  Acme Corp  ", qualifier="New company."),
+    ]
+    candidates = [
+        EntityClassifyCandidate(
+            uuid="00000001-0000-4000-8000-000000000001",
+            name="acme corp",
+            qualifier="Existing company.",
+            summary="Summary.",
+        ),
+        EntityClassifyCandidate(
+            uuid="00000002-0000-4000-8000-000000000002",
+            name="Acme Corporation",
+            qualifier="Similar name.",
+            summary="Summary.",
+        ),
+    ]
+    id_mapper = build_classify_id_mapper(candidates, changes)
+    messages = build_entity_classify_messages(
+        changes,
+        [candidates],
+        id_mapper,
+        entity_types=[],
+    )
+    payload = json.loads(
+        messages[1].content.split("Entity changes to classify:\n", maxsplit=1)[1].split("\n\n", maxsplit=1)[0],
+    )
+    assert "note" in payload[0]["candidates"][0]
+    assert "merge if they are the same entity" in payload[0]["candidates"][0]["note"]
+    assert "note" not in payload[0]["candidates"][1]
+
+
 def test_entity_classify_prompt_omits_summary_from_candidates():
     changes = [
         EntityExtractChange(action="insert", name="Acme Corp", qualifier="New company."),

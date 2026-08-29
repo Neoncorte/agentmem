@@ -5,7 +5,14 @@ from agentmem.models.extraction import (
     EntityClassifyCandidate,
     EntityExtractChange,
 )
+from agentmem.pipeline.normalize import normalize_entity_name
 from agentmem.pipeline.short_id import CarryOverIdMapper
+
+_CANONICAL_NAME_MATCH_NOTE = (
+    "The candidate's name matches the change item's name exactly; "
+    "merge if they are the same entity, or rename the change item if it "
+    "refers to a distinct entity."
+)
 
 _CLASSIFY_RULES = """
 CLASSIFY RULES:
@@ -43,24 +50,24 @@ def build_entity_classify_messages(
 
     items_payload = []
     for change, candidates in zip(changes, candidates_by_change, strict=True):
-        candidate_payload = [
-            {
+        candidate_payload = []
+        for candidate in candidates:
+            entry: dict[str, object] = {
                 "id": id_mapper.to_prompt_id(candidate.uuid),
                 "name": candidate.name,
                 "qualifier": candidate.qualifier,
-                **(
-                    {"entity_type": candidate.entity_type}
-                    if candidate.entity_type is not None
-                    else {}
-                ),
-                **(
-                    {"similarity_score": round(candidate.similarity_score, 4)}
-                    if candidate.similarity_score is not None
-                    else {}
-                ),
             }
-            for candidate in candidates
-        ]
+            if candidate.entity_type is not None:
+                entry["entity_type"] = candidate.entity_type
+            if candidate.similarity_score is not None:
+                entry["similarity_score"] = round(candidate.similarity_score, 4)
+            if (
+                    change.name is not None
+                    and normalize_entity_name(change.name)
+                    == normalize_entity_name(candidate.name)
+            ):
+                entry["note"] = _CANONICAL_NAME_MATCH_NOTE
+            candidate_payload.append(entry)
         items_payload.append(
             {
                 "name": change.name,
