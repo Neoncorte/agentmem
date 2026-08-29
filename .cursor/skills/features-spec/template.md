@@ -1,56 +1,56 @@
-# [Название фичи / сущности]
+# [Feature / entity name]
 
-## Контекст
-[Зачем это нужно. Какую проблему решает. Где это место в системе.
-Один–два абзаца, без деталей реализации.]
-
----
-
-## Ограничения
-
-**MUST** (обязательно)
-- [Жёсткое требование]
-- [Жёсткое требование]
-
-**MUST NOT** (запрещено) — только продуктовые запреты **этого** шага; будущие шаги / соседние фичи → «Вне scope». Если нет — секцию не писать.
-- [Явный запрет]
-- [Явный запрет]
-
-**INVARIANTS** (инварианты)
-- [Что всегда истинно независимо от действий]
-- [Что всегда истинно независимо от действий]
+## Context
+[Why this is needed. What problem it solves. Where it fits in the system.
+One or two paragraphs, no implementation details.]
 
 ---
 
-## Сценарии
+## Constraints
 
-### [Название — happy path]
-**Given** [начальное состояние системы]  
-**When** [действие]  
-**Then** [ожидаемый результат]  
-**And** [дополнительный результат при необходимости]  
+**MUST** (required)
+- [Hard requirement]
+- [Hard requirement]
 
----
+**MUST NOT** (forbidden) — product-level prohibitions for **this** step only; future steps / adjacent features → "Out of scope". Omit this section if none apply.
+- [Explicit prohibition]
+- [Explicit prohibition]
 
-### [Название — негативный случай]
-**Given** [состояние, в котором действие невозможно]  
-**When** [то же действие]  
-**Then** [ошибка или отказ]  
-**And** [система осталась в согласованном состоянии]  
+**INVARIANTS**
+- [What is always true regardless of actions]
+- [What is always true regardless of actions]
 
 ---
 
-### [Название — граничный случай]
-**Given** [пограничное или нетипичное состояние]  
-**When** [действие]  
-**Then** [ожидаемый результат]  
+## Scenarios
+
+### [Name — happy path]
+**Given** [initial system state]  
+**When** [action]  
+**Then** [expected outcome]  
+**And** [additional outcome if needed]  
 
 ---
 
-## Вне scope
-- [Границы этой фичи / итерации — что не входит в план]
-- [Без истории отказов и упоминаний удалённых черновиков]
+### [Name — negative case]
+**Given** [state where the action is not possible]  
+**When** [same action]  
+**Then** [error or rejection]  
+**And** [system remains in a consistent state]  
 
-## Открытые вопросы
-- [Вопрос, на который пока нет ответа]
-- [Неоднозначность, которую нужно снять до реализации]
+---
+
+### [Name — edge case]
+**Given** [borderline or atypical state]  
+**When** [action]  
+**Then** [expected outcome]  
+
+---
+
+## Out of scope
+- [Boundaries of this feature / iteration — what is not in the plan]
+- [No history of rejections or references to deleted drafts]
+
+## Open questions
+- [Question that does not yet have an answer]
+- [Ambiguity that must be resolved before implementation]

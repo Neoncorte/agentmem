@@ -1,115 +1,115 @@
-# IMPL: [Название фичи / сущности]
+# IMPL: [Feature / entity name]
 
-## Ссылка на спецификацию
-[`docs/<FEATURE_NAME>/feature-spec.md` или раздел `docs/knowledge-base-specification.md`]
-
----
-
-<!-- Включать только разделы, где есть изменения. Секции без изменений — не писать. -->
-
-## Граф (Neo4j)
-
-### Новые / изменённые узлы и связи
-[Метки, ключевые свойства, связи]
-
-| Элемент | Изменение | Свойства / направление |
-|---------|-----------|------------------------|
-| `Document` / `Chunk` / `Entity` / `Fact` / … | новый / изменён | … |
-
-### Индексы и ограничения
-[Composite-индексы с `tenant_id` первым; vector/fulltext]
-
-### Миграция схемы
-[Файл: `agentmem/graph/...` или `migrations/neo4j/NNNN_description.cypher`]
-[Кратко: что создаётся / меняется]
+## Specification reference
+[`docs/<FEATURE_NAME>/feature-spec.md` or section in `docs/knowledge-base-specification.md`]
 
 ---
 
-## Модели (`agentmem/models/`)
+<!-- Include only sections with changes. Omit sections with no changes. -->
 
-### Новые / изменённые Pydantic-модели
-[Имя модели — ключевые поля, enum'ы, валидация]
+## Graph (Neo4j)
 
-### Ошибки
-[Новые или изменённые исключения из `AgentMemError` — поля `tenant_id`, `active_document_uuid` и т.д.]
+### New / changed nodes and relationships
+[Labels, key properties, relationships]
+
+| Element | Change | Properties / direction |
+|---------|--------|------------------------|
+| `Document` / `Chunk` / `Entity` / `Fact` / … | new / changed | … |
+
+### Indexes and constraints
+[Composite indexes with `tenant_id` first; vector/fulltext]
+
+### Schema migration
+[File: `agentmem/graph/...` or `migrations/neo4j/NNNN_description.cypher`]
+[Briefly: what is created / changed]
+
+---
+
+## Models (`agentmem/models/`)
+
+### New / changed Pydantic models
+[Model name — key fields, enums, validation]
+
+### Errors
+[New or changed exceptions from `AgentMemError` — fields such as `tenant_id`, `active_document_uuid`, etc.]
 
 ---
 
 ## Graph layer (`agentmem/graph/`)
 
-[Методы принимают и возвращают DTO; каждый запрос с `$tenant_id`.]
+[Methods accept and return DTOs; every query uses `$tenant_id`.]
 
-| Метод | Назначение |
-|-------|------------|
+| Method | Purpose |
+|--------|---------|
 | `async def ...` | … |
 
-### Cypher (ключевые фрагменты)
-[Только нетривиальные MATCH/MERGE/CREATE]
+### Cypher (key fragments)
+[Non-trivial MATCH/MERGE/CREATE only]
 
 ---
 
 ## Pipeline / Search (`agentmem/pipeline/` | `agentmem/search/`)
 
-### Чистая логика (без I/O)
-[Функции validate / fuzzy / temporal / normalize — сигнатуры и правила]
+### Pure logic (no I/O)
+[validate / fuzzy / temporal / normalize functions — signatures and rules]
 
-### Оркестрация
-[Как встраивается в ingest (Extract → Validate → Resolve → Temporal → Persist) или в search (pre-filter → BM25 + vector → RRF → cutoff)]
+### Orchestration
+[How it fits into ingest (Extract → Validate → Resolve → Temporal → Persist) or search (pre-filter → BM25 + vector → RRF → cutoff)]
 
-| Функция / класс | Этап пайплайна | Кратко |
-|-----------------|----------------|--------|
+| Function / class | Pipeline stage | Summary |
+|------------------|----------------|---------|
 | … | extract / validate / resolve / persist / search | … |
 
-### LLM и embeddings (`agentmem/clients/`)
-[Нужны ли новые промпты; `prompt_version` (bump при изменении текста); structured output schema]
+### LLM and embeddings (`agentmem/clients/`)
+[Whether new prompts are needed; `prompt_version` (bump when text changes); structured output schema]
 
-### Дефолты (`agentmem/config.py`)
-[Константы библиотеки с defaults; runtime — через DI у caller]
-
----
-
-## Публичный API (`agentmem/api/` — `KnowledgeBase`)
-
-| Метод | Вход | Выход | Lock / async |
-|-------|------|-------|--------------|
-| `async def ...` | … | … | ingest lock / без lock |
-
-[Новые методы или изменения существующих из spec §9]
+### Defaults (`agentmem/config.py`)
+[Library constants with defaults; runtime values via DI at the caller]
 
 ---
 
-## Тестирование
+## Public API (`agentmem/api/` — `KnowledgeBase`)
 
-| Слой | Файл(ы) | Маркер | Fixtures / Neo4j |
-|------|---------|--------|------------------|
-| Unit (pure) | `tests/unit/...` | — | нет |
+| Method | Input | Output | Lock / async |
+|--------|-------|--------|--------------|
+| `async def ...` | … | … | ingest lock / no lock |
+
+[New methods or changes to existing ones from spec §9]
+
+---
+
+## Testing
+
+| Layer | File(s) | Marker | Fixtures / Neo4j |
+|-------|---------|--------|------------------|
+| Unit (pure) | `tests/unit/...` | — | none |
 | Unit (replay) | `tests/unit/...` | `@pytest.mark.replay` | LLM/embeddings record-replay |
-| Integration | `tests/integration/...` | `@pytest.mark.integration` | Neo4j + replay; corpus docs в `fixtures/documents/` |
+| Integration | `tests/integration/...` | `@pytest.mark.integration` | Neo4j + replay; corpus docs in `fixtures/documents/` |
 
 ### Record/replay
-[Нужна ли запись fixtures; изменился ли `prompt_version` → локально `AGENTMEM_FIXTURE_MODE=record-missing`]
+[Whether fixture recording is needed; if `prompt_version` changed → locally `AGENTMEM_FIXTURE_MODE=record-missing`]
 
-### Regression corpus (если применимо)
-[~10 docs в `tests/fixtures/documents/`; semantic YAML в `fixtures/expected/` — покрывается integration, не отдельный слой]
+### Regression corpus (if applicable)
+[~10 docs in `tests/fixtures/documents/`; semantic YAML in `fixtures/expected/` — covered by integration, not a separate layer]
 
 ---
 
-## Шаги реализации
+## Implementation steps
 
-- [ ] 1. Миграция схемы Neo4j и индексы
-- [ ] 2. Pydantic-модели и ошибки
-- [ ] 3. Graph layer — методы и Cypher
-- [ ] 4. Unit-тесты чистой логики
-- [ ] 5. Pipeline / search — бизнес-логика
-- [ ] 6. Replay-тесты (+ запись fixtures при необходимости)
+- [ ] 1. Neo4j schema migration and indexes
+- [ ] 2. Pydantic models and errors
+- [ ] 3. Graph layer — methods and Cypher
+- [ ] 4. Unit tests for pure logic
+- [ ] 5. Pipeline / search — business logic
+- [ ] 6. Replay tests (+ record fixtures if needed)
 - [ ] 7. `KnowledgeBase` — wiring, tenant guard, ingest lock
-- [ ] 8. Integration-тесты (Neo4j)
-- [ ] 9. Прогон: `uv run pytest -m "not integration"`; `uv run pytest -m integration`
+- [ ] 8. Integration tests (Neo4j)
+- [ ] 9. Run: `uv run pytest -m "not integration"`; `uv run pytest -m integration`
 
 ---
 
-## Вне scope
-[Границы этой итерации — что не входит в план. Без истории отказов и без упоминания удалённых черновиков.]
+## Out of scope
+[Boundaries of this iteration — what is not in the plan. No history of rejections or references to deleted drafts.]
 
-## Открытые вопросы
-[Нерешённые решения, влияющие на реализацию]
+## Open questions
+[Unresolved decisions that affect implementation]
