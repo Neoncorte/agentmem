@@ -1,5 +1,6 @@
 from neo4j import AsyncSession
 
+from agentmem.graph.schema import CHUNK_SEARCH_FIELD_COUNT
 from agentmem.graph.utils import node_to_dict
 from agentmem.models.chunk import Chunk
 from agentmem.models.document import Document
@@ -9,7 +10,7 @@ from agentmem.search.fuzzy import (
     build_alignment_snippet,
     fuzzy_token_set_score,
 )
-from agentmem.search.lucene import escape_lucene_query
+from agentmem.search.lucene import build_fulltext_query
 
 
 async def search_chunks(
@@ -23,7 +24,7 @@ async def search_chunks(
     allowed_chunk_uuids: frozenset[str] | None = None,
 ) -> list[ChunkHit]:
     params: dict[str, object] = {
-        "search_query": escape_lucene_query(query),
+        "search_query": build_fulltext_query(query, field_count=CHUNK_SEARCH_FIELD_COUNT),
         "tenant_id": tenant_id,
         "limit": limit,
     }

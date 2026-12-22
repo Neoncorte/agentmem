@@ -2,6 +2,7 @@ from typing import Any
 
 from openai import AsyncOpenAI
 
+from agentmem.clients.openrouter_retry import call_with_in_flight_retry
 from agentmem.models.errors import AgentMemValidationError
 
 
@@ -41,7 +42,9 @@ class OpenAIEmbedderClient:
         if self._embedding_dimensions is not None:
             create_kwargs["dimensions"] = self._embedding_dimensions
         create_kwargs.update(self._openrouter_extra_body(self._embedding_model_provider))
-        response = await self._client.embeddings.create(**create_kwargs)
+        response = await call_with_in_flight_retry(
+            lambda: self._client.embeddings.create(**create_kwargs),
+        )
         ordered = sorted(response.data, key=lambda item: item.index)
         vectors = [item.embedding for item in ordered]
         if self._embedding_dimensions is not None:

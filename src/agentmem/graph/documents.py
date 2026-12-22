@@ -107,6 +107,27 @@ async def document_exists_by_content_hash(
     return int(record["count"]) > 0
 
 
+async def find_incomplete_document_uuid(
+    session: AsyncSession,
+    tenant_id: str,
+    content_hash: str,
+) -> str | None:
+    """Return the document left with missing chunks by an ingest that was killed midway."""
+    result = await session.run(
+        """
+        MATCH (d:Document {tenant_id: $tenant_id, content_hash: $content_hash})
+        OPTIONAL MATCH (c:Chunk {tenant_id: $tenant_id, document_uuid: d.uuid})
+        WITH d, count(c) AS persisted_chunks
+        WHERE persisted_chunks < d.chunk_count
+        RETURN d.uuid AS uuid
+        """,
+        tenant_id=tenant_id,
+        content_hash=content_hash,
+    )
+    record = await result.single()
+    return record["uuid"] if record is not None else None
+
+
 async def get_document(
     session: AsyncSession,
     tenant_id: str,

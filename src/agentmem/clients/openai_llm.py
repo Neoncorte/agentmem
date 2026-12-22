@@ -12,6 +12,7 @@ from pydantic import (
 )
 
 from agentmem.clients.llm_json_schema import compact_llm_json_schema
+from agentmem.clients.openrouter_retry import call_with_in_flight_retry
 from agentmem.clients.protocols import ChatMessage
 from agentmem.config import LLM_MAX_RETRIES
 from agentmem.models.llm_coerce import normalize_llm_null_sentinels
@@ -76,7 +77,7 @@ class OpenAIJsonObjectClient:
             self._small_llm_model,
             json.dumps(openai_messages, ensure_ascii=False),
         )
-        response = await self._client.chat.completions.create(
+        response = await self._create_completion(
             model=self._small_llm_model,
             messages=openai_messages,
             **self._completion_request_kwargs(
@@ -109,7 +110,7 @@ class OpenAIJsonObjectClient:
                 json.dumps(openai_messages, ensure_ascii=False),
             )
             try:
-                response = await self._client.chat.completions.create(
+                response = await self._create_completion(
                     model=self._model,
                     messages=openai_messages,
                     response_format={"type": "json_object"},
@@ -146,6 +147,11 @@ class OpenAIJsonObjectClient:
 
         assert last_error is not None
         raise last_error
+
+    async def _create_completion(self, **kwargs: Any) -> Any:
+        return await call_with_in_flight_retry(
+            lambda: self._client.chat.completions.create(**kwargs),
+        )
 
     def _openrouter_extra_body(self, provider: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
         if provider is None:

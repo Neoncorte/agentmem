@@ -108,6 +108,20 @@ async def run_add_document(
 
         content_hash = compute_content_hash(normalized)
         async with graph.session() as session:
+            # The tenant lock is held, so an incomplete document cannot be an active ingest.
+            incomplete_uuid = await graph_documents.find_incomplete_document_uuid(
+                session,
+                tenant_id,
+                content_hash,
+            )
+            if incomplete_uuid is not None:
+                logger.warning(
+                    "Removing incomplete document %s of tenant %s left by an interrupted ingest",
+                    incomplete_uuid,
+                    tenant_id,
+                )
+                await graph_documents.delete_document(session, tenant_id, incomplete_uuid)
+
             if await graph_documents.document_exists_by_content_hash(
                 session,
                 tenant_id,
