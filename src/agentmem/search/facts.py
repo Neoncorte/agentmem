@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 from neo4j import AsyncSession
 
+from agentmem.graph.schema import FACT_SEARCH_FIELD_COUNT
 from agentmem.graph.utils import (
     node_to_dict,
     relationship_to_dict,
@@ -16,7 +17,7 @@ from agentmem.search.hybrid_rank import (
     rank_hybrid_candidates,
     union_channel_candidates,
 )
-from agentmem.search.lucene import escape_lucene_query
+from agentmem.search.lucene import build_fulltext_query
 
 
 @dataclass(frozen=True)
@@ -44,7 +45,7 @@ async def _fact_fts_hits(
     allowed_chunk_uuids: frozenset[str] | None,
 ) -> list[_FactChannelHit]:
     params: dict[str, object] = {
-        "search_query": escape_lucene_query(query),
+        "search_query": build_fulltext_query(query, field_count=FACT_SEARCH_FIELD_COUNT),
         "tenant_id": tenant_id,
         "limit": limit,
     }

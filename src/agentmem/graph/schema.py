@@ -3,6 +3,11 @@ from neo4j import (
     AsyncTransaction,
 )
 
+# Number of properties in each fulltext index below; keep in sync with the index definitions.
+CHUNK_SEARCH_FIELD_COUNT = 1
+ENTITY_SEARCH_FIELD_COUNT = 3
+FACT_SEARCH_FIELD_COUNT = 1
+
 
 async def apply_schema(session: AsyncSession, *, embedding_dimensions: int) -> None:
     """Create tenant-scoped constraints and indexes idempotently."""
