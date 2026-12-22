@@ -12,12 +12,16 @@ from __future__ import annotations
 
 import math
 import re
+from collections import Counter
 from dataclasses import (
     dataclass,
     field,
 )
 
-from rapidfuzz import fuzz
+from rapidfuzz import (
+    fuzz,
+    process,
+)
 
 from agentmem.config import (
     HYBRID_ABSOLUTE_FLOOR,
@@ -26,10 +30,13 @@ from agentmem.config import (
     MIN_VECTOR_SCORE,
     RRF_K,
 )
-from agentmem.search.fuzzy import fuzzy_token_matches
+from agentmem.search.fuzzy import FUZZY_TOKEN_MATCH_THRESHOLD
 
 CHANNEL_FULLTEXT = "fulltext"
 CHANNEL_VECTOR = "vector"
+
+MIN_APPROX_TOKEN_LEN = 4
+MIN_PHRASE_LEN = 4
 
 
 @dataclass
@@ -67,41 +74,56 @@ def tokenize(text: str) -> list[str]:
     return [t for t in re.findall(r"\w+", text.lower(), flags=re.UNICODE) if len(t) >= 2]
 
 
-def _token_match(query_tok: str, text_tokens: set[str]) -> bool:
-    if query_tok in text_tokens:
-        return True
-    if len(query_tok) < 4:
-        return False
-    for tt in text_tokens:
-        if len(tt) < 4:
+def _matched_query_tokens(query_tokens: set[str], text_tokens: set[str]) -> frozenset[str]:
+    """Query tokens found in the text exactly, by shared prefix, or by fuzzy ratio."""
+    matched = query_tokens & text_tokens
+    long_text_tokens = [tok for tok in text_tokens if len(tok) >= MIN_APPROX_TOKEN_LEN]
+    text_prefixes = {
+        tok[:end] for tok in long_text_tokens for end in range(MIN_APPROX_TOKEN_LEN, len(tok) + 1)
+    }
+    for tok in query_tokens - matched:
+        if len(tok) < MIN_APPROX_TOKEN_LEN:
             continue
-        if fuzzy_token_matches(query_tok, tt):
-            return True
-        if tt.startswith(query_tok) or query_tok.startswith(tt):
-            if min(len(tt), len(query_tok)) >= 4:
-                return True
-    return False
+        if (
+            tok in text_prefixes
+            or any(tok[:end] in text_tokens for end in range(MIN_APPROX_TOKEN_LEN, len(tok)))
+            or process.extractOne(
+                tok,
+                long_text_tokens,
+                scorer=fuzz.ratio,
+                score_cutoff=FUZZY_TOKEN_MATCH_THRESHOLD,
+            )
+            is not None
+        ):
+            matched.add(tok)
+    return frozenset(matched)
 
 
 def _longest_query_substring_ratio(query: str, text: str) -> float:
+    """Length of the longest query substring found in the text, relative to the query.
+
+    The query can be a whole chunk, so the best length only ever grows while the start
+    moves forward: about 2 * len(query) substring checks instead of len(query) ** 2.
+    """
     q = query.strip().lower()
     t = text.lower()
     if not q or not t:
         return 0.0
     if q in t:
         return 1.0
-    best = 0
     n = len(q)
-    for length in range(n, 2, -1):
-        for start in range(n - length + 1):
-            sub = q[start : start + length]
-            if " " not in sub and length < 4:
-                continue
-            if sub in t and length > best:
-                best = length
-        if best > 0:
-            break
-    return best / n if n else 0.0
+    best = MIN_PHRASE_LEN - 1
+    for start in range(n):
+        while start + best < n and q[start : start + best + 1] in t:
+            best += 1
+    if best >= MIN_PHRASE_LEN:
+        return best / n
+    # Three characters only count when they span a word boundary.
+    for start in range(n - 2):
+        sub = q[start : start + 3]
+        if " " in sub and sub in t:
+            return 3 / n
+    return 0.0
 
 
 def _phrase_score(query: str, text: str) -> float:
@@ -114,82 +136,87 @@ def _phrase_score_fuzzy(query: str, text: str) -> float:
     return fuzz.partial_ratio(query, text) / 100.0
 
 
-def _pool_idf_weights(query_tokens: list[str], texts: list[str]) -> dict[str, float]:
-    if not query_tokens:
-        return {}
-    n = len(texts)
-    token_sets = [set(tokenize(tx)) for tx in texts]
-    weights: dict[str, float] = {}
-    for tok in query_tokens:
-        df = sum(1 for ts in token_sets if _token_match(tok, ts))
-        weights[tok] = math.log((n + 1) / (df + 1)) + 1.0
-    return weights
+@dataclass(frozen=True)
+class _LexicalFeatures:
+    phrase: float
+    exact: bool
+    idf_coverage: float
+    anchor_coverage: float
+
+    @property
+    def absolute_score(self) -> float:
+        if self.exact:
+            return 1.0
+        return min(
+            1.0,
+            0.40 * self.idf_coverage + 0.35 * self.phrase + 0.25 * self.anchor_coverage,
+        )
+
+    @property
+    def rescue_score(self) -> float:
+        """Cutoff rescue: max(exact, idf, phrase) — no RapidFuzz in rescue."""
+        return max(1.0 if self.exact else 0.0, self.idf_coverage, self.phrase)
 
 
-def _anchor_token_coverage(query_tokens: list[str], text: str, idf: dict[str, float]) -> float:
-    if not query_tokens or not idf:
-        return 1.0
-    weights = list(idf.values())
-    median_idf = sorted(weights)[len(weights) // 2]
-    anchor_tokens = [t for t in query_tokens if idf.get(t, 0.0) >= median_idf]
-    if not anchor_tokens:
-        anchor_tokens = query_tokens
-    text_tokens = set(tokenize(text))
-    matched = sum(1 for t in anchor_tokens if _token_match(t, text_tokens))
-    return matched / len(anchor_tokens)
+def _pool_idf_weights(
+    query_tokens: list[str],
+    matched_by_key: dict[str, frozenset[str]],
+) -> dict[str, float]:
+    n = len(matched_by_key)
+    df = Counter(tok for matched in matched_by_key.values() for tok in matched)
+    return {tok: math.log((n + 1) / (df[tok] + 1)) + 1.0 for tok in query_tokens}
 
 
-def _idf_coverage(query_tokens: list[str], text: str, idf: dict[str, float]) -> float:
-    if not query_tokens or not idf:
-        return 0.0
-    text_tokens = set(tokenize(text))
-    num = sum(idf[t] for t in query_tokens if _token_match(t, text_tokens))
-    den = sum(idf.values())
-    return num / den if den > 0 else 0.0
+def _anchor_tokens(query_tokens: list[str], idf: dict[str, float]) -> list[str]:
+    """Query tokens at least as rare in the pool as the median one."""
+    if not idf:
+        return []
+    median_idf = sorted(idf.values())[len(idf) // 2]
+    return [tok for tok in query_tokens if idf[tok] >= median_idf]
 
 
-def _lexical_absolute_score(
+def _lexical_features(
     query: str,
-    text: str,
+    cands: dict[str, HybridCandidate],
     q_tokens: list[str],
-    idf: dict[str, float],
-) -> float:
+) -> dict[str, _LexicalFeatures]:
+    unique_tokens = set(q_tokens)
+    matched_by_key = {
+        uid: _matched_query_tokens(unique_tokens, set(tokenize(c.text))) for uid, c in cands.items()
+    }
+    idf = _pool_idf_weights(q_tokens, matched_by_key)
+    idf_total = sum(idf.values())
+    anchor_tokens = _anchor_tokens(q_tokens, idf)
     ql = query.strip().lower()
-    phrase = _phrase_score(query, text)
-    exact = 1.0 if ql and ql in text.lower() else 0.0
-    idf_cov = _idf_coverage(q_tokens, text, idf)
-    anchor_cov = _anchor_token_coverage(q_tokens, text, idf)
-    return min(1.0, 0.40 * idf_cov + 0.35 * phrase + 0.25 * anchor_cov) if exact < 1.0 else 1.0
 
-
-def _lexical_rescue_score(
-    query: str,
-    text: str,
-    q_tokens: list[str],
-    idf: dict[str, float],
-) -> float:
-    """Cutoff rescue: max(exact, idf, phrase) — no RapidFuzz in rescue."""
-    ql = query.strip().lower()
-    exact = 1.0 if ql and ql in text.lower() else 0.0
-    phrase = _phrase_score(query, text)
-    idf_cov = _idf_coverage(q_tokens, text, idf)
-    return max(exact, idf_cov, phrase)
+    features: dict[str, _LexicalFeatures] = {}
+    for uid, c in cands.items():
+        matched = matched_by_key[uid]
+        features[uid] = _LexicalFeatures(
+            phrase=_phrase_score(query, c.text),
+            exact=bool(ql) and ql in c.text.lower(),
+            idf_coverage=(
+                sum(idf[tok] for tok in q_tokens if tok in matched) / idf_total
+                if idf_total > 0
+                else 0.0
+            ),
+            anchor_coverage=(
+                sum(1 for tok in anchor_tokens if tok in matched) / len(anchor_tokens)
+                if anchor_tokens
+                else 1.0
+            ),
+        )
+    return features
 
 
 def _fts_lexical_anchor(
-    cands: dict[str, HybridCandidate],
+    features: dict[str, _LexicalFeatures],
     fts_scores: dict[str, float],
-    *,
-    query: str,
-    q_tokens: list[str],
-    idf: dict[str, float],
 ) -> tuple[float, float]:
     if not fts_scores:
         return 0.0, 0.0
     top_uid = max(fts_scores, key=lambda uid: fts_scores[uid])
-    top_bm25 = fts_scores[top_uid]
-    lex = _lexical_absolute_score(query, cands[top_uid].text, q_tokens, idf)
-    return lex, top_bm25
+    return features[top_uid].absolute_score, fts_scores[top_uid]
 
 
 def _lexical_anchored_bm25(
@@ -318,16 +345,8 @@ def rank_hybrid_candidates(
     vec_ranks = _rank_by(vec_scores)
 
     q_tokens = tokenize(query)
-    ql = query.strip().lower()
-    idf = _pool_idf_weights(q_tokens, [c.text for c in cands.values()])
-
-    lex_top1, bm25_top1 = _fts_lexical_anchor(
-        cands,
-        fts_scores,
-        query=query,
-        q_tokens=q_tokens,
-        idf=idf,
-    )
+    features = _lexical_features(query, cands, q_tokens)
+    lex_top1, bm25_top1 = _fts_lexical_anchor(features, fts_scores)
 
     vec_vals = list(vec_scores.values())
     vec_anchor = cfg.min_vector_score
@@ -361,13 +380,11 @@ def rank_hybrid_candidates(
     scored_lex: list[tuple[str, float, float]] = []
 
     for uid, c in cands.items():
-        phrase = _phrase_score(query, c.text)
-        exact = 1.0 if ql and ql in c.text.lower() else 0.0
-        if exact < 1.0 and fuzz.token_set_ratio(query, c.text) >= 98:
-            exact = 1.0
-        idf_cov = _idf_coverage(q_tokens, c.text, idf)
-        anchor_cov = _anchor_token_coverage(q_tokens, c.text, idf)
-        lex_rescue = _lexical_rescue_score(query, c.text, q_tokens, idf)
+        lex = features[uid]
+        phrase = lex.phrase
+        idf_cov = lex.idf_coverage
+        anchor_cov = lex.anchor_coverage
+        exact = 1.0 if lex.exact or fuzz.token_set_ratio(query, c.text) >= 98 else 0.0
 
         v_raw = c.vector_score or 0.0
         v_norm = max(0.0, (v_raw - vec_anchor) / vec_span) if v_raw >= vec_anchor else 0.0
@@ -413,7 +430,7 @@ def rank_hybrid_candidates(
         )
         if anchor_cov < 1.0 and len(q_tokens) >= 2:
             score *= 0.55 + 0.45 * anchor_cov
-        scored_lex.append((uid, score, lex_rescue))
+        scored_lex.append((uid, score, lex.rescue_score))
 
     kept = _apply_cutoff(
         scored_lex,
