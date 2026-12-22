@@ -20,14 +20,6 @@ def fuzzy_token_set_score(query: str, text: str) -> float:
     return fuzzy_gate_score(query, text)
 
 
-def fuzzy_token_matches(query_token: str, text_token: str) -> bool:
-    if query_token == text_token:
-        return True
-    if len(query_token) < 3 or len(text_token) < 3:
-        return False
-    return fuzz.ratio(query_token, text_token) >= FUZZY_TOKEN_MATCH_THRESHOLD
-
-
 def entity_text_for_fuzzy(
     *,
     canonical_name: str,
