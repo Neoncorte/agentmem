@@ -49,6 +49,35 @@ async def test_openai_client_passes_model_provider_via_extra_body():
 
 
 @pytest.mark.asyncio
+async def test_openai_client_omits_unset_sampling_parameters():
+    client = OpenAIJsonObjectClient(
+        api_key="test-key",
+        model="gpt-4o",
+        small_llm_model="openai/gpt-oss-120b:nitro",
+    )
+    mock_response = MagicMock()
+    mock_response.choices = [MagicMock(message=MagicMock(content='{"message":"hi"}'))]
+    create = AsyncMock(return_value=mock_response)
+
+    with patch.object(client._client.chat.completions, "create", create):
+        await client.complete_json(
+            [ChatMessage(role="user", content="hello")],
+            HelloResponse,
+        )
+        await client.complete_text([ChatMessage(role="user", content="hello")])
+
+    assert create.await_count == 2
+    for call in create.await_args_list:
+        assert not {
+            "temperature",
+            "top_p",
+            "frequency_penalty",
+            "presence_penalty",
+            "seed",
+        } & set(call.kwargs)
+
+
+@pytest.mark.asyncio
 async def test_openai_client_passes_sampling_parameters():
     client = OpenAIJsonObjectClient(
         api_key="test-key",
