@@ -17,6 +17,8 @@ def _validate(
     carry_over: list[CarryOverEntity] | None = None,
     candidates: list[EntityClassifyCandidate] | None = None,
     changes: list[EntityExtractChange] | None = None,
+    candidates_by_change: list[set[str]] | None = None,
+    name_owners: dict[str, set[str]] | None = None,
 ):
     carry_over = carry_over or []
     candidates = list(candidates or [])
@@ -33,6 +35,8 @@ def _validate(
         insert_changes=changes,
         id_mapper=id_mapper,
         matched_entities=matched,
+        candidate_uuids_by_change=candidates_by_change or [set(matched) for _ in changes],
+        name_owners=name_owners or {},
     )
 
 
@@ -315,3 +319,62 @@ def test_merge_empty_name_keeps_matched_name_on_update():
     assert classified[0].action == "update"
     assert classified[0].name == "Nikolay Russkikh"
     assert classified[0].qualifier == "Updated qualifier."
+
+
+def _candidate(uuid: str, name: str, entity_type: str = "Company") -> EntityClassifyCandidate:
+    return EntityClassifyCandidate(
+        uuid=uuid,
+        name=name,
+        qualifier=f"{name} qualifier.",
+        summary="",
+        entity_type=entity_type,
+    )
+
+
+def _merge_item(prompt_id: str, name: str) -> EntityClassifyLLMItem:
+    return EntityClassifyLLMItem(
+        action="merge",
+        id=prompt_id,
+        name=name,
+        qualifier="Merged qualifier.",
+        entity_type="Company",
+    )
+
+
+def test_merge_with_candidate_of_another_item_becomes_insert():
+    classified, warnings = _validate(
+        [_merge_item("e1", "Pfizer"), _merge_item("e1", "Eli Lilly")],
+        candidates=[_candidate("u-pfizer", "Pfizer")],
+        changes=[
+            EntityExtractChange(action="insert", name="Pfizer", qualifier="Pharma."),
+            EntityExtractChange(action="insert", name="Eli Lilly", qualifier="Lilly pharma."),
+        ],
+        candidates_by_change=[{"u-pfizer"}, set()],
+    )
+    assert [(item.action, item.name) for item in classified] == [
+        ("update", "Pfizer"),
+        ("insert", "Eli Lilly"),
+    ]
+    assert classified[1].uuid != "u-pfizer"
+    assert classified[1].qualifier == "Lilly pharma."
+    assert any("not among its candidates" in warning for warning in warnings)
+
+
+def test_merge_keeps_candidate_name_when_new_name_is_unrelated():
+    classified, warnings = _validate(
+        [_merge_item("e1", "RMH AG")],
+        candidates=[_candidate("u1", "Akribion Genomics")],
+        changes=[EntityExtractChange(action="insert", name="RMH AG", qualifier="Q.")],
+    )
+    assert (classified[0].uuid, classified[0].name) == ("u1", "Akribion Genomics")
+    assert any("name kept" in warning for warning in warnings)
+
+
+def test_merge_keeps_candidate_name_when_new_name_is_taken():
+    classified, _ = _validate(
+        [_merge_item("e1", "Telexos GmbH")],
+        candidates=[_candidate("u1", "Telexos")],
+        changes=[EntityExtractChange(action="insert", name="Telexos GmbH", qualifier="Q.")],
+        name_owners={"telexos gmbh": {"u2"}},
+    )
+    assert (classified[0].uuid, classified[0].name) == ("u1", "Telexos")

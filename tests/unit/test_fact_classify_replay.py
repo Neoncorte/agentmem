@@ -66,9 +66,13 @@ def empty_graph(monkeypatch):
         del session, tenant_id
         return [], False, 0
 
-    async def _no_entity_exact_match(session, tenant_id, normalized):
-        del session, tenant_id, normalized
-        return None
+    async def _no_entity_exact_match(session, tenant_id, normalized, *, limit):
+        del session, tenant_id, normalized, limit
+        return []
+
+    async def _no_name_owners(session, tenant_id, normalized_names):
+        del session, tenant_id, normalized_names
+        return {}
 
     async def _no_entity_vector_candidates(graph, embedder_client, tenant_id, name, *, k=3):
         del graph, embedder_client, tenant_id, name, k
@@ -91,8 +95,12 @@ def empty_graph(monkeypatch):
         _no_predicates,
     )
     monkeypatch.setattr(
-        "agentmem.pipeline.classify_entities.graph_entities.find_entity_by_normalized_name",
+        "agentmem.pipeline.classify_entities.graph_entities.find_entities_by_normalized_name",
         _no_entity_exact_match,
+    )
+    monkeypatch.setattr(
+        "agentmem.pipeline.classify_entities.graph_entities.find_canonical_name_owners",
+        _no_name_owners,
     )
     monkeypatch.setattr(
         "agentmem.pipeline.classify_entities._vector_entity_candidates",

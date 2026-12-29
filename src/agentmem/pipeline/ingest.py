@@ -16,7 +16,12 @@ from agentmem.clients.protocols import (
     EmbedderClient,
     LLMClient,
 )
-from agentmem.graph import documents as graph_documents
+from agentmem.graph import (
+    documents as graph_documents,
+)
+from agentmem.graph import (
+    entities as graph_entities,
+)
 from agentmem.graph.driver import GraphSessionFactory
 from agentmem.graph.ingest_persist import (
     IngestPersistPlan,
@@ -51,12 +56,14 @@ from agentmem.pipeline.apply_entity_summary_changes import (
 from agentmem.pipeline.chunking import build_chunk_drafts
 from agentmem.pipeline.classify_entities import classify_entities_from_chunk
 from agentmem.pipeline.classify_facts import classify_facts_from_chunk
+from agentmem.pipeline.entity_rename import guard_extract_renames
 from agentmem.pipeline.extract_entities import extract_entities_from_chunk
 from agentmem.pipeline.extract_facts import extract_facts_from_chunk
 from agentmem.pipeline.generate_entity_summaries import generate_entity_summaries_from_chunk
 from agentmem.pipeline.normalize import (
     compute_content_hash,
     normalize_content,
+    normalize_entity_name,
 )
 from agentmem.pipeline.persist_chunk import build_chunk_persist_plan
 from agentmem.pipeline.target_entity_set import resolve_extract_entities
@@ -190,16 +197,31 @@ async def run_add_document(
                     _elapsed_ms(entity_extract_started),
                 )
 
+                name_owners = await graph_entities.find_canonical_name_owners(
+                    session,
+                    tenant_id,
+                    sorted(
+                        {
+                            normalize_entity_name(change.name)
+                            for change in extract_result.changes
+                            if change.action == "update" and change.name
+                        }
+                    ),
+                )
+                entity_changes, rename_warnings = guard_extract_renames(
+                    extract_result.changes,
+                    extract_result.carry_over_hint,
+                    name_owners,
+                )
+                warnings.extend(rename_warnings)
                 resolved_extract, extract_persist_updates, resolve_warnings = (
                     resolve_extract_entities(
-                        extract_result.changes,
+                        entity_changes,
                         extract_result.carry_over_hint,
                     )
                 )
                 warnings.extend(resolve_warnings)
-                insert_changes = [
-                    change for change in extract_result.changes if change.action == "insert"
-                ]
+                insert_changes = [change for change in entity_changes if change.action == "insert"]
 
                 entity_classify_started = time.perf_counter()
                 classify_result = await classify_entities_from_chunk(

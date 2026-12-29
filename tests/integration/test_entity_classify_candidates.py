@@ -8,18 +8,27 @@ from agentmem.config import (
     ENTITY_CANDIDATE_K,
     MIN_VECTOR_SCORE,
 )
+from agentmem.graph.entities import find_canonical_name_owners
 from agentmem.models.entity import EntityCreate
 from agentmem.models.enums import (
     ContentType,
     SourceType,
 )
+from agentmem.models.extraction import EntityClassifyCandidate
 from agentmem.pipeline.classify_candidates import classify_candidate_fetch_limit
 from agentmem.pipeline.classify_entities import retrieve_entity_candidates
 from agentmem.pipeline.normalize import normalize_entity_name
 
 
+async def _create(graph_store, tenant_id, name, *, aliases=()):
+    return await graph_store.create_entity(
+        tenant_id,
+        EntityCreate(canonical_name=name, aliases=list(aliases), summary=f"{name} summary."),
+    )
+
+
 @pytest.mark.integration
-async def test_entity_classify_exact_short_circuit_skips_hybrid_search(
+async def test_canonical_match_returns_all_same_name_entities_without_search(
     knowledge_base,
     graph_store,
     tenant_id,
@@ -27,27 +36,55 @@ async def test_entity_classify_exact_short_circuit_skips_hybrid_search(
     replay_embedder,
     monkeypatch,
 ):
-    entity = await graph_store.create_entity(
-        tenant_id,
-        EntityCreate(
-            canonical_name="Acme Corporation",
-            aliases=["ACME"],
-            summary="Known entity for exact lookup.",
-        ),
-    )
-    normalized = normalize_entity_name("ACME")
+    foreign = await _create(graph_store, tenant_id, "Eli Lilly", aliases=["Pfizer"])
+    first = await _create(graph_store, tenant_id, "Pfizer")
+    second = await _create(graph_store, tenant_id, "Pfizer")
 
-    hybrid_called = False
-
-    async def _fail_hybrid(*args, **kwargs):
+    async def _fail_search(*args, **kwargs):
         del args, kwargs
-        nonlocal hybrid_called
-        hybrid_called = True
-        raise AssertionError("unified search must not run on exact match")
+        raise AssertionError("unified search must not run on a canonical name match")
+
+    monkeypatch.setattr("agentmem.pipeline.classify_entities.run_search", _fail_search)
+
+    async with neo4j_driver.session() as session:
+        candidates = await retrieve_entity_candidates(
+            session,
+            neo4j_driver,
+            replay_embedder,
+            tenant_id,
+            normalize_entity_name("Pfizer"),
+        )
+
+    assert [candidate.uuid for candidate in candidates] == [first.uuid, second.uuid, foreign.uuid]
+
+
+@pytest.mark.integration
+async def test_alias_match_is_supplemented_with_similar_entities(
+    knowledge_base,
+    graph_store,
+    tenant_id,
+    neo4j_driver,
+    replay_embedder,
+    monkeypatch,
+):
+    foreign = await _create(graph_store, tenant_id, "Eli Lilly", aliases=["Pfizer"])
+    similar = EntityClassifyCandidate(
+        uuid="similar",
+        name="Pfizer Inc.",
+        qualifier="Pharma.",
+        summary="",
+        entity_type="Company",
+        similarity_score=0.9,
+    )
+    duplicate = similar.model_copy(update={"uuid": foreign.uuid, "name": "Eli Lilly"})
+
+    async def _similar(*args, **kwargs):
+        del args, kwargs
+        return [duplicate, similar]
 
     monkeypatch.setattr(
-        "agentmem.pipeline.classify_entities.run_search",
-        _fail_hybrid,
+        "agentmem.pipeline.classify_entities._vector_entity_candidates",
+        _similar,
     )
 
     async with neo4j_driver.session() as session:
@@ -56,13 +93,27 @@ async def test_entity_classify_exact_short_circuit_skips_hybrid_search(
             neo4j_driver,
             replay_embedder,
             tenant_id,
-            normalized,
-            k=ENTITY_CANDIDATE_K,
+            normalize_entity_name("Pfizer"),
         )
 
-    assert not hybrid_called
-    assert len(candidates) == 1
-    assert candidates[0].uuid == entity.uuid
+    assert [candidate.uuid for candidate in candidates] == [foreign.uuid, "similar"]
+
+
+@pytest.mark.integration
+async def test_find_canonical_name_owners_ignores_aliases_and_other_tenants(
+    knowledge_base,
+    graph_store,
+    tenant_id,
+    neo4j_driver,
+):
+    await _create(graph_store, tenant_id, "Eli Lilly", aliases=["Pfizer"])
+    owner = await _create(graph_store, tenant_id, "Pfizer")
+    await _create(graph_store, f"{tenant_id}-other", "Pfizer")
+
+    async with neo4j_driver.session() as session:
+        owners = await find_canonical_name_owners(session, tenant_id, ["pfizer", "unknown"])
+
+    assert owners == {"pfizer": {owner.uuid}}
 
 
 @pytest.mark.integration

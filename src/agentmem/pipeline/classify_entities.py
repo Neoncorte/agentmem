@@ -4,7 +4,10 @@ from agentmem.clients.protocols import (
     EmbedderClient,
     LLMClient,
 )
-from agentmem.config import ENTITY_CANDIDATE_K
+from agentmem.config import (
+    ENTITY_CANDIDATE_K,
+    ENTITY_SAME_NAME_CANDIDATE_LIMIT,
+)
 from agentmem.graph import entities as graph_entities
 from agentmem.graph.driver import GraphSessionFactory
 from agentmem.models.domain_vocabulary import DomainVocabulary
@@ -99,6 +102,64 @@ async def _vector_entity_candidates(
     return [_entity_hit_to_classify_candidate(hit) for hit in selected]
 
 
+async def _same_name_candidates(
+    session: AsyncSession,
+    tenant_id: str,
+    normalized_name: str,
+) -> tuple[list[EntityClassifyCandidate], bool]:
+    """Return same-name candidates and whether any of them matched by canonical name."""
+    entities = await graph_entities.find_entities_by_normalized_name(
+        session,
+        tenant_id,
+        normalized_name,
+        limit=ENTITY_SAME_NAME_CANDIDATE_LIMIT,
+    )
+    candidates = [
+        _entity_to_classify_candidate(
+            entity,
+            similarity_score=EXACT_MATCH_SIMILARITY_SCORE,
+        )
+        for entity in entities
+    ]
+    has_canonical_match = any(
+        normalize_entity_name(entity.canonical_name) == normalized_name for entity in entities
+    )
+    return candidates, has_canonical_match
+
+
+async def _entity_candidates(
+    session: AsyncSession,
+    graph: GraphSessionFactory,
+    embedder_client: EmbedderClient,
+    tenant_id: str,
+    normalized_name: str,
+    query_text: str,
+    *,
+    k: int,
+) -> list[EntityClassifyCandidate]:
+    """Collect every same-name entity, plus similar ones unless a canonical name matched.
+
+    An alias alone is weak evidence: it may belong to a different entity.
+    """
+    candidates, has_canonical_match = await _same_name_candidates(
+        session,
+        tenant_id,
+        normalized_name,
+    )
+    if has_canonical_match:
+        return candidates
+
+    seen_uuids = {candidate.uuid for candidate in candidates}
+    similar = await _vector_entity_candidates(
+        graph,
+        embedder_client,
+        tenant_id,
+        query_text,
+        k=k,
+    )
+    return candidates + [item for item in similar if item.uuid not in seen_uuids]
+
+
 async def retrieve_entity_candidates(
     session: AsyncSession,
     graph: GraphSessionFactory,
@@ -108,23 +169,12 @@ async def retrieve_entity_candidates(
     *,
     k: int = ENTITY_CANDIDATE_K,
 ) -> list[EntityClassifyCandidate]:
-    exact_match = await graph_entities.find_entity_by_normalized_name(
+    return await _entity_candidates(
         session,
-        tenant_id,
-        normalized_name,
-    )
-    if exact_match is not None:
-        return [
-            _entity_to_classify_candidate(
-                exact_match,
-                similarity_score=EXACT_MATCH_SIMILARITY_SCORE,
-            ),
-        ]
-
-    return await _vector_entity_candidates(
         graph,
         embedder_client,
         tenant_id,
+        normalized_name,
         normalized_name,
         k=k,
     )
@@ -139,45 +189,21 @@ async def retrieve_candidates_for_changes(
     *,
     k: int = ENTITY_CANDIDATE_K,
 ) -> list[list[EntityClassifyCandidate]]:
-    if not changes:
-        return []
-
-    candidates_by_change: list[list[EntityClassifyCandidate] | None] = [None] * len(changes)
-    embed_queue: list[tuple[int, str]] = []
-
-    for index, change in enumerate(changes):
+    candidates_by_change: list[list[EntityClassifyCandidate]] = []
+    for change in changes:
         name = (change.name or "").strip()
-        normalized = normalize_entity_name(name)
-        exact_match = await graph_entities.find_entity_by_normalized_name(
-            session,
-            tenant_id,
-            normalized,
+        candidates_by_change.append(
+            await _entity_candidates(
+                session,
+                graph,
+                embedder_client,
+                tenant_id,
+                normalize_entity_name(name),
+                entity_embedding_text(name, change.qualifier or ""),
+                k=k,
+            ),
         )
-        if exact_match is not None:
-            candidates_by_change[index] = [
-                _entity_to_classify_candidate(
-                    exact_match,
-                    similarity_score=EXACT_MATCH_SIMILARITY_SCORE,
-                ),
-            ]
-        else:
-            embed_queue.append(
-                (
-                    index,
-                    entity_embedding_text(name, change.qualifier or ""),
-                ),
-            )
-
-    for index, query_text in embed_queue:
-        candidates_by_change[index] = await _vector_entity_candidates(
-            graph,
-            embedder_client,
-            tenant_id,
-            query_text,
-            k=k,
-        )
-
-    return [candidates or [] for candidates in candidates_by_change]
+    return candidates_by_change
 
 
 def _build_matched_entities(
@@ -295,11 +321,20 @@ async def classify_entities_from_chunk(
         insert_changes,
     )
     remapped = remap_classify_llm_ids(aligned_entities, id_mapper)
+    name_owners = await graph_entities.find_canonical_name_owners(
+        session,
+        tenant_id,
+        sorted({normalize_entity_name(item.name) for item in remapped if item.name}),
+    )
     classify_batch, validation_warnings = validate_entity_classify_batch(
         remapped,
         insert_changes=insert_changes,
         id_mapper=id_mapper,
         matched_entities=matched_entities,
+        candidate_uuids_by_change=[
+            {candidate.uuid for candidate in candidates} for candidates in candidates_by_change
+        ],
+        name_owners=name_owners,
     )
     classified = _merge_classified_for_persist(
         extract_persist_updates,

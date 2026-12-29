@@ -36,7 +36,7 @@ flowchart TD
 4. **Chunk.** `src/agentmem/pipeline/chunking.py` — heading splits plus LLM text splitter (`small_llm_model`). Token budgets in `config.py`.
 5. **Per chunk:**
    1. **Entity extract** (`src/agentmem/pipeline/extract_entities.py`) with previous-chunk carry-over, optional warm-graph hint (`src/agentmem/pipeline/entity_extract_hint.py` — entity search over chunk text), and domain vocabulary hints.
-   2. **Entity classify** (`src/agentmem/pipeline/classify_entities.py`) — vector candidates + LLM; builds the chunk target entity set (`src/agentmem/pipeline/target_entity_set.py`).
+   2. **Entity classify** (`src/agentmem/pipeline/classify_entities.py`) — same-name and vector candidates + LLM; builds the chunk target entity set (`src/agentmem/pipeline/target_entity_set.py`).
    3. If the target set is empty, skip facts/summaries; persist mentions-empty chunk.
    4. Else **in parallel** (`asyncio.TaskGroup`): entity summary generation (`src/agentmem/pipeline/generate_entity_summaries.py`) and fact extract + classify (`extract_facts.py`, `classify_facts.py`).
    5. **Persist** (`src/agentmem/pipeline/persist_chunk.py` → `src/agentmem/graph/ingest_persist.py`) in one write transaction: document (first chunk only), chunk, `HAS_CHUNK` / `NEXT_CHUNK`, entity creates/updates, `RELATES_TO` create/update/merge, `MENTIONS`.
@@ -45,6 +45,18 @@ flowchart TD
 Domain vocabulary: `src/agentmem/models/domain_vocabulary.py`, formatted in `src/agentmem/pipeline/domain_vocabulary.py`. Caps: `src/agentmem/pipeline/vocab_cap.py`.
 
 Validation gates (deterministic, rejected items become `IngestReport.warnings`): `src/agentmem/pipeline/validate_entity_extract.py`, `validate_entity_classify.py`, `validate_fact_extract.py`, `validate_fact_classify.py`, `validate_entity_summary_gen.py`.
+
+### Entity candidates and renames
+
+Classification sees **every** entity whose canonical name or alias equals the mention's name (up to `ENTITY_SAME_NAME_CANDIDATE_LIMIT`, canonical matches first, then by number of mentions). When only an alias matches, or nothing does, vector candidates are added.
+
+The LLM can rename an entity in two places: an extract `update` and a classify `merge`. `src/agentmem/pipeline/entity_rename.py` accepts a new name only if it is evidently a spelling of the old one (case, punctuation, legal form, honorific, added parenthetical, one-letter difference, acronym; for people also a shorter or fuller form) and no other entity has it. Otherwise:
+
+- extract, names share a word: the update is kept, the name is not changed;
+- extract, no common word or the name is taken: the update becomes an insert and goes through classification;
+- classify: the merge is kept, the name is not changed. A merge into a candidate of another change item with no common word becomes an insert.
+
+A rejected name is not added to aliases; it is reported in `IngestReport.warnings`. A real rebranding is therefore not picked up automatically.
 
 ## Invariants and constraints
 

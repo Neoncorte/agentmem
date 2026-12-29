@@ -44,9 +44,13 @@ def deterministic_uuids(monkeypatch):
 
 @pytest.fixture
 def empty_graph(monkeypatch):
-    async def _no_exact_match(session, tenant_id, normalized):
-        del session, tenant_id, normalized
-        return None
+    async def _no_exact_match(session, tenant_id, normalized, *, limit):
+        del session, tenant_id, normalized, limit
+        return []
+
+    async def _no_name_owners(session, tenant_id, normalized_names):
+        del session, tenant_id, normalized_names
+        return {}
 
     async def _no_vector_candidates(session, tenant_id, name, query_embedding, *, k=3):
         del session, tenant_id, name, query_embedding, k
@@ -57,8 +61,12 @@ def empty_graph(monkeypatch):
         return [], False, 0
 
     monkeypatch.setattr(
-        "agentmem.pipeline.classify_entities.graph_entities.find_entity_by_normalized_name",
+        "agentmem.pipeline.classify_entities.graph_entities.find_entities_by_normalized_name",
         _no_exact_match,
+    )
+    monkeypatch.setattr(
+        "agentmem.pipeline.classify_entities.graph_entities.find_canonical_name_owners",
+        _no_name_owners,
     )
     monkeypatch.setattr(
         "agentmem.pipeline.classify_entities._vector_entity_candidates",
