@@ -32,7 +32,7 @@ class OpenAIJsonObjectClient:
         base_url: str | None = None,
         model: str,
         small_llm_model: str,
-        temperature: float = 0.01,
+        temperature: float | None = None,
         top_p: float | None = None,
         frequency_penalty: float | None = None,
         presence_penalty: float | None = None,
@@ -164,9 +164,9 @@ class OpenAIJsonObjectClient:
         *,
         max_tokens: int | None = None,
     ) -> dict[str, Any]:
-        kwargs: dict[str, Any] = {
-            "temperature": self._temperature,
-        }
+        kwargs: dict[str, Any] = {}
+        if self._temperature is not None:
+            kwargs["temperature"] = self._temperature
         if max_tokens is not None:
             kwargs["max_tokens"] = max_tokens
         if self._top_p is not None:
