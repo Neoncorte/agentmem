@@ -9,6 +9,10 @@ from agentmem.models.extraction import (
     EntityClassifyLLMItem,
     EntityExtractChange,
 )
+from agentmem.pipeline.entity_rename import (
+    is_rename_allowed,
+    names_share_word,
+)
 from agentmem.pipeline.normalize import normalize_entity_name
 from agentmem.pipeline.short_id import CarryOverIdMapper
 
@@ -112,14 +116,19 @@ def validate_entity_classify_batch(
     insert_changes: list[EntityExtractChange],
     id_mapper: CarryOverIdMapper,
     matched_entities: dict[str, CarryOverEntity | EntityClassifyCandidate],
+    candidate_uuids_by_change: list[set[str]],
+    name_owners: dict[str, set[str]],
 ) -> tuple[list[ClassifiedEntityChange], list[str]]:
     del id_mapper
+    # Items are positional, so a short response cannot be matched to its change items.
+    is_aligned = len(items) == len(insert_changes) == len(candidate_uuids_by_change)
+    owners = {name: set(uuids) for name, uuids in name_owners.items()}
 
     classified: list[ClassifiedEntityChange] = []
     warnings: list[str] = []
     insert_qualifier_queues = _build_insert_qualifier_queues(insert_changes)
 
-    for item in items:
+    for index, item in enumerate(items):
         action = item.action
         llm_name = _non_empty_stripped(item.name)
         llm_qualifier = _non_empty_stripped(item.qualifier)
@@ -183,10 +192,53 @@ def validate_entity_classify_batch(
             )
             continue
 
+        change = insert_changes[index] if is_aligned else None
+        if (
+            change is not None
+            and change.name
+            and item.resolved_uuid not in candidate_uuids_by_change[index]
+            and not names_share_word(change.name, matched.name)
+        ):
+            # The id belongs to a candidate of another change item.
+            qualifier = _non_empty_stripped(change.qualifier) or llm_qualifier
+            if qualifier is None:
+                warnings.append(
+                    f"Entity {change.name!r} rejected: merge into {matched.name!r} "
+                    f"is not among its candidates and it has no qualifier",
+                )
+                continue
+            warnings.append(
+                f"Entity {change.name!r} inserted: merge into {matched.name!r} "
+                f"is not among its candidates",
+            )
+            classified.append(
+                ClassifiedEntityChange(
+                    action="insert",
+                    uuid=str(uuid.uuid4()),
+                    name=change.name.strip(),
+                    qualifier=qualifier,
+                    entity_type=entity_type,
+                ),
+            )
+            continue
+
         resolved_name, resolved_qualifier, resolved_entity_type = _merge_resolved_fields(
             item,
             matched,
         )
+        if is_rename_allowed(
+            matched.uuid,
+            matched.name,
+            resolved_name,
+            entity_type=matched.entity_type,
+            name_owners=owners,
+        ):
+            owners.setdefault(normalize_entity_name(resolved_name), set()).add(matched.uuid)
+        else:
+            warnings.append(
+                f"Entity rename {matched.name!r} -> {resolved_name!r} rejected: name kept",
+            )
+            resolved_name = matched.name.strip()
 
         if _merge_needs_update(
             resolved_name,

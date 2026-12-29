@@ -134,23 +134,53 @@ async def delete_entity(
         )
 
 
-async def find_entity_by_normalized_name(
+async def find_entities_by_normalized_name(
     session: AsyncSession,
     tenant_id: str,
     normalized: str,
-) -> Entity | None:
+    *,
+    limit: int,
+) -> list[Entity]:
+    """Return entities whose canonical name or alias equals the name.
+
+    Canonical name matches come first, then the most mentioned entities.
+    """
     query = """
     MATCH (e:Entity {tenant_id: $tenant_id})
     WHERE toLower(trim(e.canonical_name)) = $normalized
        OR ANY(a IN e.aliases WHERE toLower(trim(a)) = $normalized)
+    WITH e,
+         toLower(trim(e.canonical_name)) = $normalized AS is_canonical,
+         COUNT { (:Chunk)-[:MENTIONS]->(e) } AS mentions
     RETURN e
-    LIMIT 1
+    ORDER BY is_canonical DESC, mentions DESC, e.created_at, e.uuid
+    LIMIT $limit
     """
-    result = await session.run(query, tenant_id=tenant_id, normalized=normalized)
-    record = await result.single()
-    if record is None:
-        return None
-    return Entity.model_validate(node_to_dict(record["e"]))
+    result = await session.run(
+        query,
+        tenant_id=tenant_id,
+        normalized=normalized,
+        limit=limit,
+    )
+    return [Entity.model_validate(node_to_dict(record["e"])) async for record in result]
+
+
+async def find_canonical_name_owners(
+    session: AsyncSession,
+    tenant_id: str,
+    normalized_names: list[str],
+) -> dict[str, set[str]]:
+    """Map each normalized name to the UUIDs of the entities that have it as canonical name."""
+    if not normalized_names:
+        return {}
+    query = """
+    MATCH (e:Entity {tenant_id: $tenant_id})
+    WITH e.uuid AS uuid, toLower(trim(e.canonical_name)) AS name
+    WHERE name IN $names
+    RETURN name, collect(uuid) AS uuids
+    """
+    result = await session.run(query, tenant_id=tenant_id, names=normalized_names)
+    return {record["name"]: set(record["uuids"]) async for record in result}
 
 
 async def list_entity_type_frequencies(
